@@ -1,135 +1,24 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import {
-  HeroSection,
-  SkeletonCard,
-  Card,
-  EmptyState,
   Button,
-  Badge,
-  LiveIndicator,
+  EmptyState,
+  PageTitle,
+  SkeletonCard,
+  StatusBadge,
 } from '@czechcanoe/rvp-design-system';
-import { useLocation } from 'wouter';
 import { getEvents, ApiError, type EventListItem } from '../services/api';
+import { AppShell } from '../components/AppShell';
 import { EventList } from '../components/EventList';
 import { branding } from '../config/branding';
+import { STATUS_SECTIONS, groupEventsByStatus, sectionDescription } from '../utils/eventList';
+import styles from './EventListPage.module.css';
 
 type LoadingState = 'idle' | 'loading' | 'success' | 'error';
-
-interface EventGroups {
-  running: EventListItem[];
-  upcoming: EventListItem[];
-  finished: EventListItem[];
-}
-
-interface StatusSectionConfig {
-  key: keyof EventGroups;
-  title: string;
-  isLive?: boolean;
-}
-
-const STATUS_SECTIONS: StatusSectionConfig[] = [
-  { key: 'running', title: 'Probíhá živě', isLive: true },
-  { key: 'upcoming', title: 'Nadcházející' },
-  { key: 'finished', title: 'Skončené' },
-];
-
-/** Czech pluralization for "závod" (race). */
-function raceCountLabel(count: number): string {
-  if (count === 1) return '1 závod';
-  if (count >= 2 && count <= 4) return `${count} závody`;
-  return `${count} závodů`;
-}
-
-const SECTION_DESCRIPTIONS: Record<keyof EventGroups, (n: number) => string> = {
-  running: (n) => `${raceCountLabel(n)} běží právě teď`,
-  upcoming: (n) => `${raceCountLabel(n)} v nejbližší době`,
-  finished: (n) => `${raceCountLabel(n)} už máme za sebou`,
-};
-
-function groupEventsByStatus(events: EventListItem[]): EventGroups {
-  const groups: EventGroups = { running: [], upcoming: [], finished: [] };
-  for (const event of events) {
-    switch (event.status) {
-      case 'running':
-        groups.running.push(event);
-        break;
-      case 'startlist':
-        groups.upcoming.push(event);
-        break;
-      case 'finished':
-      case 'official':
-        groups.finished.push(event);
-        break;
-    }
-  }
-  return groups;
-}
-
-interface SectionHeadingProps {
-  title: string;
-  description: string;
-  isLive?: boolean;
-}
-
-/**
- * Custom section heading with stronger visual hierarchy than the
- * design-system `SectionHeader` (which is intentionally subtle).
- *
- * Live sections get a coral accent bar, an inline pulsing live dot,
- * and a slightly larger title — so spectators immediately spot the
- * "Probíhá živě" block when they land on the page.
- */
-function SectionHeading({ title, description, isLive }: SectionHeadingProps) {
-  return (
-    <header
-      style={{
-        display: 'flex',
-        flexDirection: 'column',
-        gap: '0.25rem',
-        marginBottom: '0.875rem',
-        paddingLeft: isLive ? '0.875rem' : 0,
-        borderLeft: isLive
-          ? '4px solid var(--color-energy-500, #f97316)'
-          : undefined,
-      }}
-    >
-      <h2
-        style={{
-          margin: 0,
-          display: 'flex',
-          alignItems: 'center',
-          gap: '0.625rem',
-          fontSize: isLive ? '1.5rem' : '1.25rem',
-          fontWeight: 800,
-          letterSpacing: '-0.01em',
-          lineHeight: 1.2,
-          color: 'var(--csk-color-on-surface, var(--color-text-primary))',
-        }}
-      >
-        {title}
-        {isLive && (
-          <LiveIndicator variant="live" size="md" energyGlow pulse />
-        )}
-      </h2>
-      <p
-        style={{
-          margin: 0,
-          fontSize: '0.9375rem',
-          color:
-            'var(--csk-color-on-surface-muted, var(--color-text-secondary))',
-        }}
-      >
-        {description}
-      </p>
-    </header>
-  );
-}
 
 export function EventListPage() {
   const [events, setEvents] = useState<EventListItem[]>([]);
   const [state, setState] = useState<LoadingState>('idle');
   const [error, setError] = useState<string | null>(null);
-  const [, navigate] = useLocation();
 
   const fetchEvents = useCallback(async () => {
     setState('loading');
@@ -152,13 +41,6 @@ export function EventListPage() {
     fetchEvents();
   }, [fetchEvents]);
 
-  const handleSelectEvent = useCallback(
-    (eventId: string) => {
-      navigate(`/events/${eventId}`);
-    },
-    [navigate]
-  );
-
   const groups = useMemo(() => groupEventsByStatus(events), [events]);
   const hasAnyEvents = events.length > 0;
   const liveCount = groups.running.length;
@@ -166,84 +48,66 @@ export function EventListPage() {
     (s) => groups[s.key].length > 0
   ).length;
   // When only a single status group is non-empty, the section heading is
-  // redundant — the hero badge + the cards' own status badges already
+  // redundant — the title's live count + the cards' own status badges already
   // tell the user what they're looking at. Skip headings in that case.
   const showHeadings = visibleSectionCount > 1;
+  const isLoading = state === 'idle' || state === 'loading';
 
   return (
-    <>
-      <HeroSection
-        variant="compact"
-        section="dv"
-        title={branding.appSubtitle}
-        titleAccent={branding.appSubtitleAccent}
-        meshBackground
-        patternOverlay
-        badges={
-          liveCount > 0 ? (
-            <Badge variant="energy" size="lg" glow>
-              LIVE • {liveCount}
-            </Badge>
-          ) : undefined
-        }
-        className="csk-reveal csk-reveal-1"
-      />
+    <AppShell maxWidth="md">
+      <div className={styles.page}>
+        <PageTitle
+          title={branding.appSubtitle}
+          badges={
+            liveCount > 0 ? (
+              <StatusBadge state="live" label={`LIVE • ${liveCount}`} />
+            ) : undefined
+          }
+        />
 
-      <div
-        className="csk-mesh-bg--subtle"
-        style={{
-          display: 'flex',
-          flexDirection: 'column',
-          gap: '2.25rem',
-          paddingBlock: '2rem',
-          paddingInline: '1rem',
-        }}
-      >
-        {state === 'loading' && <SkeletonCard />}
+        {isLoading && (
+          // SkeletonCard has no busy semantics of its own; the wrapper announces the load.
+          <div role="status" aria-label="Načítám závody">
+            <SkeletonCard hasImage={false} lines={2} />
+          </div>
+        )}
 
         {state === 'error' && (
-          <Card>
-            <EmptyState
-              title="Chyba připojení"
-              description={error ?? 'Nepodařilo se připojit k serveru'}
-              action={<Button onClick={fetchEvents}>Zkusit znovu</Button>}
-            />
-          </Card>
+          <EmptyState
+            variant="card"
+            title="Chyba připojení"
+            description={error ?? 'Nepodařilo se připojit k serveru'}
+            action={<Button onClick={fetchEvents}>Zkusit znovu</Button>}
+          />
         )}
 
         {state === 'success' && !hasAnyEvents && (
-          <Card>
-            <EmptyState
-              title="Žádné závody nejsou k dispozici"
-              description="Momentálně nejsou vypsány žádné závody."
-            />
-          </Card>
+          <EmptyState
+            variant="card"
+            title="Žádné závody nejsou k dispozici"
+            description="Momentálně nejsou vypsány žádné závody."
+          />
         )}
 
         {state === 'success' &&
           hasAnyEvents &&
-          STATUS_SECTIONS.map(({ key, title, isLive }, idx) =>
+          STATUS_SECTIONS.map(({ key, title, isLive }) =>
             groups[key].length > 0 ? (
-              <section
-                key={key}
-                className={`csk-reveal csk-reveal-${idx + 2}`}
-              >
+              <section key={key} className={styles.section} aria-label={title}>
                 {showHeadings && (
-                  <SectionHeading
+                  <PageTitle
+                    as="h2"
+                    size="md"
                     title={title}
-                    description={SECTION_DESCRIPTIONS[key](groups[key].length)}
-                    isLive={isLive}
+                    titleAfter={isLive ? <StatusBadge state="live" /> : undefined}
+                    meta={sectionDescription(key, groups[key].length)}
                   />
                 )}
-                <EventList
-                  events={groups[key]}
-                  onSelectEvent={handleSelectEvent}
-                  emphasised={isLive}
-                />
+                <EventList events={groups[key]} emphasised={isLive} />
               </section>
             ) : null
           )}
       </div>
-    </>
+    </AppShell>
   );
 }

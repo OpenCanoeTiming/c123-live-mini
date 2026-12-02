@@ -1,0 +1,7 @@
+/* App frame: page-level rules only, DS components are never restyled. */
+
+/* What the page scrolls to (class carousel, a focused row, a deep-linked race)
+   lands below the sticky condensed EventHeader, not under it (as in the DS Live stories). */
+html:has(.withStickyHeader) {
+  scroll-padding-top: var(--csk-event-header-condensed-h);
+}

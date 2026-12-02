@@ -25,6 +25,7 @@ import {
 } from '../services/api';
 import { groupRaces, extractDays, getDisplayRaces, pickDefaultDay, type ClassGroup, type DayInfo } from '../utils/groupRaces';
 import { isBestRunRace } from '../utils/raceTypeLabels';
+import { AppShell } from '../components/AppShell';
 import { EventHeader } from '../components/EventHeader';
 import { ClassTabs } from '../components/ClassTabs';
 import { DataViewSelector } from '../components/DataViewSelector';
@@ -719,6 +720,7 @@ export function EventDetailPage({ eventId, raceId: urlRaceId }: EventDetailPageP
   // 404 / error
   if (eventState === 'error') {
     return (
+      <AppShell>
       <section>
         <Card>
           <EmptyState
@@ -736,14 +738,17 @@ export function EventDetailPage({ eventId, raceId: urlRaceId }: EventDetailPageP
           />
         </Card>
       </section>
+      </AppShell>
     );
   }
 
   if (eventState === 'loading' || eventState === 'idle') {
     return (
+      <AppShell>
       <section>
         <SkeletonCard />
       </section>
+      </AppShell>
     );
   }
 
@@ -765,7 +770,9 @@ export function EventDetailPage({ eventId, raceId: urlRaceId }: EventDetailPageP
     : false;
   const isBR = selectedRace ? isBestRunRace(selectedRace.raceType) : false;
 
+  // Interim frame until the event page is rebuilt on EventHeader + nav band (#270).
   return (
+    <AppShell>
     <section className={styles.pageWrapper}>
       {eventDetail && (
         <EventHeader event={eventDetail} connectionState={shouldConnect ? connectionState : undefined} />
@@ -944,5 +951,6 @@ export function EventDetailPage({ eventId, raceId: urlRaceId }: EventDetailPageP
         </Card>
       )}
     </section>
+    </AppShell>
   );
 }
