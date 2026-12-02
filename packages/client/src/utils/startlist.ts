@@ -29,9 +29,14 @@ export interface StartlistMapOptions {
   isFavorite?: (bib: number, classId: string) => boolean;
 }
 
+/** A bare time of day, "H:MM" or "HH:MM:SS" (the start times of a Canoe123 start list). */
+const TIME_OF_DAY = /^(\d{1,2}):(\d{2})(?::\d{2}(?:[.,]\d+)?)?$/;
+
 /** Local HH:MM; '—' when missing, the raw text when it cannot be parsed. */
 export function formatStartTime(isoString: string | null | undefined): string {
   if (!isoString) return '—';
+  const bare = TIME_OF_DAY.exec(isoString);
+  if (bare) return `${bare[1].padStart(2, '0')}:${bare[2]}`;
   const date = new Date(isoString);
   if (isNaN(date.getTime())) return isoString;
   return `${date.getHours().toString().padStart(2, '0')}:${date.getMinutes().toString().padStart(2, '0')}`;
