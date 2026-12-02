@@ -20,6 +20,12 @@ describe('formatStartTime', () => {
     expect(formatStartTime('2026-04-11T09:05:00')).toBe('09:05');
   });
 
+  it('shortens a bare time of day (as Canoe123 sends it) to HH:MM', () => {
+    expect(formatStartTime('8:30:00')).toBe('08:30');
+    expect(formatStartTime('10:06:45')).toBe('10:06');
+    expect(formatStartTime('10:06')).toBe('10:06');
+  });
+
   it('shows a dash for a missing time and the raw text when it cannot be parsed', () => {
     expect(formatStartTime(null)).toBe('—');
     expect(formatStartTime(undefined)).toBe('—');
