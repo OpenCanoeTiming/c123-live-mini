@@ -16,26 +16,36 @@ function race(raceId: string, overrides: Partial<RaceInfo> = {}): RaceInfo {
 
 const OPTIONS = { eventId: 'e1', classNameMap: { K1M: 'K1 muži', C1Z: 'C1 ženy' }, currentRaceId: null };
 
-describe('programState (C123 race status: 10 unofficial, 11 official, 12 cancelled)', () => {
-  it('shows nothing before the race is on the start', () => {
-    for (const s of [1, 2, 3, 4]) expect(programState(s)).toBeUndefined();
+describe('programState (race status read by the CONTRACTS §3.1 closed set)', () => {
+  it('shows nothing for a scheduled race', () => {
+    for (const s of [0, 1, 8, 12]) expect(programState(s)).toBeUndefined();
   });
 
   it('shows a running race as live', () => {
-    for (const s of [5, 6, 7, 8]) expect(programState(s)).toEqual({ state: 'live', label: 'Probíhá' });
+    expect(programState(3)).toEqual({ state: 'live', label: 'Probíhá' });
   });
 
-  it('shows a race on hold as stopped', () => {
-    expect(programState(9)).toEqual({ state: 'stale', label: 'Přerušeno' });
+  it('shows a delayed or interrupted race as stopped', () => {
+    expect(programState(2)).toEqual({ state: 'stale', label: 'Přerušeno' });
+    expect(programState(11)).toEqual({ state: 'stale', label: 'Přerušeno' });
   });
 
-  it('shows 10 as provisional and 11 as official, like the results panel', () => {
-    expect(programState(10)).toEqual({ state: 'provisional' });
-    expect(programState(11)).toEqual({ state: 'official' });
+  it('shows unofficial as provisional and official as official, like the results panel', () => {
+    expect(programState(4)).toEqual({ state: 'provisional' });
+    expect(programState(9)).toEqual({ state: 'provisional' });
+    expect(programState(5)).toEqual({ state: 'official' });
   });
 
-  it('shows a cancelled race as cancelled', () => {
-    expect(programState(12)).toEqual({ state: 'unknown', label: 'Zrušeno' });
+  it('shows revised, protested, postponed and cancelled races by name', () => {
+    expect(programState(6)).toEqual({ state: 'provisional', label: 'Revidováno' });
+    expect(programState(10)).toEqual({ state: 'review', label: 'Protest' });
+    expect(programState(13)).toEqual({ state: 'unknown', label: 'Odloženo' });
+    expect(programState(7)).toEqual({ state: 'unknown', label: 'Zrušeno' });
+  });
+
+  it('shows nothing for an unknown status', () => {
+    expect(programState(99)).toBeUndefined();
+    expect(programState(null)).toBeUndefined();
   });
 });
 

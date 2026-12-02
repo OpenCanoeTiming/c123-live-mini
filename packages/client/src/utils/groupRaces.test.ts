@@ -281,6 +281,19 @@ describe('pickDefaultDay', () => {
     expect(pickDefaultDay(days, [], clock)).toBe('2026-04-10');
   });
 
+  it('does not take a day with finished races for a running day', () => {
+    const days = [
+      makeDay('2026-04-20', ['race-official']),
+      makeDay('2026-04-21', ['race-running']),
+    ];
+    const races: RaceInfo[] = [
+      { raceId: 'race-official', classId: 'K1M', raceType: 'final', raceOrder: 1, raceStatus: 5, startTime: null },
+      { raceId: 'race-running', classId: 'K1M', raceType: 'final', raceOrder: 2, raceStatus: 3, startTime: null },
+    ];
+    const clock = createTestClock({ now: new Date(2026, 3, 22, 10, 0).getTime() });
+    expect(pickDefaultDay(days, races, clock)).toBe('2026-04-21');
+  });
+
   it('ignores raceStatus=1 (not yet running)', () => {
     const days = [
       makeDay('2026-04-20', ['race-pending']),

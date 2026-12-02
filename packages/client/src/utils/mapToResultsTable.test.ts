@@ -396,13 +396,17 @@ describe('toGates', () => {
 });
 
 describe('raceState', () => {
-  it('maps the C123 race status to the state of the shown results', () => {
-    expect(raceState(3)).toBeUndefined();
-    expect(raceState(5)).toBe('provisional');
-    expect(raceState(8)).toBe('provisional');
-    expect(raceState(10)).toBe('provisional');
-    expect(raceState(11)).toBe('official');
-    expect(raceState(12)).toBeUndefined();
+  it('reads the race status by the CONTRACTS §3.1 closed set for the state of the shown results', () => {
+    expect(raceState(1)).toBeUndefined(); // scheduled
+    expect(raceState(3)).toBe('provisional'); // running
+    expect(raceState(11)).toBe('provisional'); // paused
+    expect(raceState(4)).toBe('provisional'); // unofficial
+    expect(raceState(9)).toBe('provisional'); // unofficial
+    expect(raceState(6)).toBe('provisional'); // revised
+    expect(raceState(5)).toBe('official');
+    expect(raceState(10)).toBe('review'); // protested
+    expect(raceState(7)).toBeUndefined(); // cancelled
+    expect(raceState(13)).toBeUndefined(); // postponed
     expect(raceState(null)).toBeUndefined();
   });
 });

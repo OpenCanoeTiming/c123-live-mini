@@ -137,7 +137,7 @@ describe('EventDetailPage shell', () => {
     vi.mocked(api.getEventDetails).mockResolvedValue({
       event: makeEvent('running'),
       classes: [{ classId: 'K1M', name: 'K1 muži', longTitle: null, categories: [] }],
-      races: [{ ...race('K1M_Q', 'K1M', 'qualification', 1), raceStatus: 8 }],
+      races: [{ ...race('K1M_Q', 'K1M', 'qualification', 1), raceStatus: 3 }],
     } as unknown as Awaited<ReturnType<typeof api.getEventDetails>>);
     await renderPage();
     expect(screen.getByText('Předběžné')).toBeInTheDocument();

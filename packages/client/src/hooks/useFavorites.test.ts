@@ -277,10 +277,10 @@ describe('useFavorites — race status notifications', () => {
   it('sends notification when race status changes to official', () => {
     setupFavorites([{ bib: 5, classId: 'K1M-ZS' }]);
     const runningRaces: PublicRace[] = [
-      { raceId: 'K1M-ZS_BR1_26', classId: 'K1M-ZS', raceType: 'best-run-1', raceOrder: 1, startTime: null, raceStatus: 7 },
+      { raceId: 'K1M-ZS_BR1_26', classId: 'K1M-ZS', raceType: 'best-run-1', raceOrder: 1, startTime: null, raceStatus: 3 },
     ];
     const officialRaces: PublicRace[] = [
-      { raceId: 'K1M-ZS_BR1_26', classId: 'K1M-ZS', raceType: 'best-run-1', raceOrder: 1, startTime: null, raceStatus: 11 },
+      { raceId: 'K1M-ZS_BR1_26', classId: 'K1M-ZS', raceType: 'best-run-1', raceOrder: 1, startTime: null, raceStatus: 5 },
     ];
 
     const { rerender } = renderHook(
@@ -299,10 +299,10 @@ describe('useFavorites — race status notifications', () => {
   it('sends notification when race status changes to unofficial', () => {
     setupFavorites([{ bib: 5, classId: 'K1M-ZS' }]);
     const runningRaces: PublicRace[] = [
-      { raceId: 'K1M-ZS_BR1_26', classId: 'K1M-ZS', raceType: 'best-run-1', raceOrder: 1, startTime: null, raceStatus: 7 },
+      { raceId: 'K1M-ZS_BR1_26', classId: 'K1M-ZS', raceType: 'best-run-1', raceOrder: 1, startTime: null, raceStatus: 3 },
     ];
     const unofficialRaces: PublicRace[] = [
-      { raceId: 'K1M-ZS_BR1_26', classId: 'K1M-ZS', raceType: 'best-run-1', raceOrder: 1, startTime: null, raceStatus: 10 },
+      { raceId: 'K1M-ZS_BR1_26', classId: 'K1M-ZS', raceType: 'best-run-1', raceOrder: 1, startTime: null, raceStatus: 4 },
     ];
 
     const { rerender } = renderHook(
@@ -316,6 +316,33 @@ describe('useFavorites — race status notifications', () => {
 
     expect(notifSpy).toHaveBeenCalledTimes(1);
     expect(notifSpy.mock.calls[0][1].body).toContain('neoficiální');
+  });
+
+  it('does not notify again while the results stay unofficial', () => {
+    setupFavorites([{ bib: 5, classId: 'K1M-ZS' }]);
+    const at = (raceStatus: number): PublicRace[] => [
+      { raceId: 'K1M-ZS_BR1_26', classId: 'K1M-ZS', raceType: 'best-run-1', raceOrder: 1, startTime: null, raceStatus },
+    ];
+    const { rerender } = renderHook(({ r }) => useFavorites('event-1', r, emptyOncourse, []), {
+      initialProps: { r: at(4) },
+    });
+    notifSpy.mockClear();
+    rerender({ r: at(9) }); // unconfirmed: still unofficial
+    expect(notifSpy).not.toHaveBeenCalled();
+  });
+
+  it('does not notify for a protest or an interruption', () => {
+    setupFavorites([{ bib: 5, classId: 'K1M-ZS' }]);
+    const at = (raceStatus: number): PublicRace[] => [
+      { raceId: 'K1M-ZS_BR1_26', classId: 'K1M-ZS', raceType: 'best-run-1', raceOrder: 1, startTime: null, raceStatus },
+    ];
+    const { rerender } = renderHook(({ r }) => useFavorites('event-1', r, emptyOncourse, []), {
+      initialProps: { r: at(3) },
+    });
+    notifSpy.mockClear();
+    rerender({ r: at(11) });
+    rerender({ r: at(10) });
+    expect(notifSpy).not.toHaveBeenCalled();
   });
 });
 

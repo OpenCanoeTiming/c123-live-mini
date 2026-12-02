@@ -22,8 +22,8 @@ function race(raceId: string, overrides: Partial<RaceInfo> = {}): RaceInfo {
 }
 
 const races = [
-  race('K1M_Q', { raceType: 'qualification', raceStatus: 11 }),
-  race('K1M_F', { raceOrder: 2, startTime: '2026-04-18T13:00:00', raceStatus: 7 }),
+  race('K1M_Q', { raceType: 'qualification', raceStatus: 5 }),
+  race('K1M_F', { raceOrder: 2, startTime: '2026-04-18T13:00:00', raceStatus: 3 }),
 ];
 
 function renderSchedule(onRaceClick = vi.fn(), currentRaceId: string | null = 'K1M_F') {
@@ -48,7 +48,7 @@ describe('ScheduleView', () => {
     expect(within(day).getAllByRole('link', { name: 'K1 muži' })).toHaveLength(2);
   });
 
-  it('shows the state of each race from the C123 race status', () => {
+  it('shows the state of each race from its race status', () => {
     renderSchedule(vi.fn(), null);
     expect(screen.getByText('Oficiální')).toBeInTheDocument();
     expect(screen.getByText('Probíhá')).toBeInTheDocument();
