@@ -6,6 +6,7 @@ import {
   Button,
   Tabs,
   SearchInput,
+  useClock,
   type TabItem,
 } from '@czechcanoe/rvp-design-system';
 import { useLocation } from 'wouter';
@@ -74,6 +75,7 @@ function dispatchDetailedBulk(
 
 export function EventDetailPage({ eventId, raceId: urlRaceId }: EventDetailPageProps) {
   const [, navigate] = useLocation();
+  const clock = useClock();
 
   // Live state reducer
   const [liveState, dispatch] = useEventLiveState();
@@ -343,7 +345,7 @@ export function EventDetailPage({ eventId, raceId: urlRaceId }: EventDetailPageP
         //   4. First day (past event fallback)
         if (dayInfos.length > 1 && !dayAutoSelectedRef.current) {
           dayAutoSelectedRef.current = true;
-          const defaultDay = pickDefaultDay(dayInfos, eventData.races);
+          const defaultDay = pickDefaultDay(dayInfos, eventData.races, clock);
           if (defaultDay) setSelectedDay(defaultDay);
         }
 

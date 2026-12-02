@@ -1,4 +1,5 @@
 import { useState, useCallback, useMemo, useRef, useEffect } from 'react';
+import { useClock } from '@czechcanoe/rvp-design-system';
 import type { PublicRace, PublicOnCourseEntry, PublicResult } from '@c123-live-mini/shared';
 
 const COOLDOWN_MS = 30_000;
@@ -130,17 +131,19 @@ export function useFavorites(
   // --- Notification logic ---
 
   const lastNotified = useRef<Map<string, number>>(new Map());
+  // Cooldown time comes from the injected Clock (TEST-ARCHITECTURE §5), never Date.now.
+  const clock = useClock();
 
   const sendNotification = useCallback((title: string, body: string, tag: string) => {
     if (typeof Notification === 'undefined') return;
     if (Notification.permission !== 'granted') return;
 
-    const now = Date.now();
-    const lastTime = lastNotified.current.get(tag) ?? 0;
-    if (now - lastTime < COOLDOWN_MS) return;
+    const now = clock.now();
+    const lastTime = lastNotified.current.get(tag);
+    if (lastTime !== undefined && now - lastTime < COOLDOWN_MS) return;
     lastNotified.current.set(tag, now);
     new Notification(title, { body, tag });
-  }, []);
+  }, [clock]);
 
   // Track previous oncourse state
   const prevOncourseRef = useRef<Map<string, PublicOnCourseEntry>>(new Map());
