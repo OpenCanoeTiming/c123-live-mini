@@ -145,8 +145,10 @@ describe('category rank', () => {
       0,
       { ...SINGLE, selectedCatId: 'U23' }
     );
-    expect(row.categoryRank).toEqual({ rank: known(2), category: 'U23' });
-    expect(row.rank).toEqual(known(5));
+    // With a category filter the server re-ranks rnk within the category, so no "N. celk." under it:
+    // the category rank is the row's only rank, as before.
+    expect(row.rank).toEqual(known(2));
+    expect(row.categoryRank).toBeUndefined();
     expect(row.diff).toEqual(known(1.5));
     expect(row.podium).toBe(2);
   });
@@ -157,7 +159,7 @@ describe('category rank', () => {
       0,
       { ...SINGLE, selectedCatId: 'U23' }
     );
-    expect(row.categoryRank?.rank).toEqual(known(5));
+    expect(row.rank).toEqual(known(5));
     expect(row.diff).toEqual(known(3));
   });
 
