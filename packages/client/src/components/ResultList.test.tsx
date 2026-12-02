@@ -223,6 +223,22 @@ describe('ResultList — toolbar', () => {
     expect(onToggleFavorite).toHaveBeenCalledWith(2, 'K1M');
   });
 
+  it('does not expand the row when the star is clicked', async () => {
+    const onToggleExpand = vi.fn();
+    render(
+      <ResultList
+        data={buildData()}
+        raceClassId="K1M"
+        isFavorite={() => false}
+        onToggleFavorite={vi.fn()}
+        expandedRows={new Set()}
+        onToggleExpand={onToggleExpand}
+      />
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Oblíbený: Beta B.' }));
+    expect(onToggleExpand).not.toHaveBeenCalled();
+  });
+
   it('has no stars without a race class', () => {
     render(<ResultList data={buildData()} raceClassId={null} isFavorite={() => false} onToggleFavorite={vi.fn()} />);
     expect(screen.queryByRole('button', { name: /Oblíbený/ })).not.toBeInTheDocument();
