@@ -129,7 +129,36 @@ describe('EventDetailPage shell', () => {
   it('shows how old the data is, measured from the REST load on the injected clock', async () => {
     await renderPage();
     act(() => clock.advance(5_000));
-    expect(screen.getByText(/před 5 s/)).toBeInTheDocument();
+    // In the header and in the status line of the results panel.
+    expect(screen.getAllByText(/před 5 s/)).toHaveLength(2);
+  });
+
+  it('shows the state of the results and the progress of the race in the status line', async () => {
+    vi.mocked(api.getEventDetails).mockResolvedValue({
+      event: makeEvent('running'),
+      classes: [{ classId: 'K1M', name: 'K1 muži', longTitle: null, categories: [] }],
+      races: [{ ...race('K1M_Q', 'K1M', 'qualification', 1), raceStatus: 8 }],
+    } as unknown as Awaited<ReturnType<typeof api.getEventDetails>>);
+    await renderPage();
+    expect(screen.getByText('Předběžné')).toBeInTheDocument();
+    expect(screen.getByText(/Kvalifikace · 1 z 1 v cíli/)).toBeInTheDocument();
+  });
+
+  it('keeps the category filter reachable when the category has no athletes in the race', async () => {
+    vi.mocked(api.getCategories).mockResolvedValue([
+      { catId: 'U23', name: 'U23', firstYear: null, lastYear: null, classIds: [] },
+    ] as unknown as Awaited<ReturnType<typeof api.getCategories>>);
+    vi.mocked(api.getEventResults).mockImplementation(async (_e, raceId, options) =>
+      options?.catId ? { ...results(raceId), results: [] } : results(raceId)
+    );
+    await renderPage();
+    await userEvent.click(screen.getByRole('button', { name: /Kategorie/ }));
+    await userEvent.click(screen.getByRole('menuitem', { name: /U23/ }));
+    expect(await screen.findByText('V této kategorii nejsou žádní závodníci v tomto závodě')).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: /U23/ }));
+    await userEvent.click(screen.getByRole('menuitem', { name: /Vše/ }));
+    expect(await screen.findByText('Novák Jan')).toBeInTheDocument();
   });
 
   it('always offers the four views in the BottomBar, linked to the current race', async () => {
