@@ -75,7 +75,10 @@ describe('EventHeader', () => {
 
   it('shows the event poster as the logo when there is an image', () => {
     renderHeader(<EventHeader event={{ ...event, imageUrl: 'https://example.test/poster.png' }} />);
-    expect(screen.getByRole('img', { name: 'Logo závodu' })).toHaveAttribute('src', 'https://example.test/poster.png');
+    // Decorative next to the event's name: alt="" (presentation), not announced twice.
+    const logo = document.querySelector('img');
+    expect(logo).toHaveAttribute('src', 'https://example.test/poster.png');
+    expect(logo).toHaveAttribute('alt', '');
   });
 
   it('shows the initials as the logo without an image', () => {

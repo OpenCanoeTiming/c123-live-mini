@@ -55,9 +55,9 @@ describe('EventNav', () => {
     expect(screen.queryByRole('radiogroup', { name: 'Den' })).not.toBeInTheDocument();
   });
 
-  it('switches classes with nav tabs in a named landmark', async () => {
+  it('switches classes with nav tabs in a named tab list', async () => {
     const props = renderNav({ classes, selectedClassId: 'K1M' });
-    const nav = screen.getByRole('navigation', { name: 'Třída' });
+    const nav = screen.getByRole('tablist', { name: 'Třída' });
     expect(within(nav).getByRole('tab', { name: 'K1 muži' })).toHaveAttribute('aria-selected', 'true');
     await userEvent.click(within(nav).getByRole('tab', { name: 'C1 ženy' }));
     expect(props.onClassChange).toHaveBeenCalledWith('C1Z');
@@ -65,7 +65,7 @@ describe('EventNav', () => {
 
   it('shows no class tabs without classes', () => {
     renderNav();
-    expect(screen.queryByRole('navigation', { name: 'Třída' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('tablist', { name: 'Třída' })).not.toBeInTheDocument();
   });
 
   it('switches rounds with a radio group', async () => {

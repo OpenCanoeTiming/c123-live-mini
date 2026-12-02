@@ -105,16 +105,14 @@ describe('OnCoursePanel', () => {
     expect(within(item).queryByText(/=/)).not.toBeInTheDocument();
   });
 
-  it('shows "time +pen = total" with the total emphasised when there is a penalty (G1)', () => {
+  it('shows "time +pen = total" when there is a penalty, the penalty only once (G1)', () => {
     renderPanel({ riders: [rider({ time: 64.12, penalty: 2, total: 66.12 })] });
     const item = riderItem('NOVÁK Jan');
     const [time, total] = within(item).getAllByRole('timer');
     expect(time).toHaveTextContent('64.1');
     expect(total).toHaveTextContent('66.1');
-    expect(within(item).getByText(/\+2/)).toBeInTheDocument();
+    expect(within(item).getAllByText(/\+2/)).toHaveLength(1);
     expect(within(item).getByText(/=/)).toBeInTheDocument();
-    expect(total.closest('strong')).not.toBeNull();
-    expect(time.closest('strong')).toBeNull();
   });
 
   it('ticks the time and the total in step on the injected clock', () => {
@@ -140,17 +138,32 @@ describe('OnCoursePanel', () => {
     expect(total).toHaveTextContent('69.1');
   });
 
-  it('shows the finished time standing, with two decimals', () => {
+  it('shows the finished time standing, with two decimals, while the result is pending', () => {
     renderPanel({ riders: [rider({ running: false, time: 95.23, penalty: 2, total: 97.23 })] });
     const item = riderItem('NOVÁK Jan');
     expect(within(item).queryByRole('timer')).not.toBeInTheDocument();
     expect(within(item).getByText('95.23')).toBeInTheDocument();
-    expect(within(item).getByText('97.23').closest('strong')).not.toBeNull();
+    expect(within(item).getByText('97.23')).toBeInTheDocument();
+    expect(within(item).getByText('v cíli · čeká na výsledek')).toBeInTheDocument();
   });
 
-  it('shows a dash when there is no total', () => {
+  it('falls back to the running time when no total is delivered', () => {
     renderPanel({ riders: [rider({ total: null })] });
-    expect(within(riderItem('NOVÁK Jan')).getByText('—')).toBeInTheDocument();
+    expect(within(riderItem('NOVÁK Jan')).getByRole('timer')).toHaveTextContent('64.1');
+  });
+
+  it('shows a dash when neither a time nor a total is delivered', () => {
+    renderPanel({ riders: [rider({ time: null, total: null })] });
+    const item = riderItem('NOVÁK Jan');
+    expect(within(item).queryByRole('timer')).not.toBeInTheDocument();
+    expect(within(item).getByText('—')).toBeInTheDocument();
+  });
+
+  it('keeps riders of two races with the same bib apart', () => {
+    renderPanel({
+      riders: [rider({ key: 'K1M-12' }), rider({ key: 'C1M-12', name: 'DVOŘÁK Jiří' })],
+    });
+    expect(within(panel()).getAllByRole('listitem')).toHaveLength(2);
   });
 
   it('shows the live rank as #N when it is delivered (G2)', () => {

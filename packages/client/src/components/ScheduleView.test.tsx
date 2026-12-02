@@ -42,7 +42,7 @@ function renderSchedule(onRaceClick = vi.fn(), currentRaceId: string | null = 'K
 describe('ScheduleView', () => {
   it('lists the races of a day under the day heading', () => {
     renderSchedule();
-    const day = screen.getByRole('group', { name: 'Sobota 18.4.' });
+    const day = screen.getByRole('region', { name: 'Sobota 18.4.' });
     expect(within(day).getByText('09:30')).toBeInTheDocument();
     expect(within(day).getByText('Kvalifikace')).toBeInTheDocument();
     expect(within(day).getAllByRole('link', { name: 'K1 muži' })).toHaveLength(2);

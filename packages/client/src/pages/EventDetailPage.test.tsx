@@ -172,16 +172,15 @@ describe('EventDetailPage shell', () => {
     expect(await screen.findByText('Novák Jan')).toBeInTheDocument();
   });
 
-  it('always offers the four views in the BottomBar, linked to the current race', async () => {
+  it('always offers the four views in the BottomBar, as view buttons', async () => {
     await renderPage();
-    const links = within(bottomBar()).getAllByRole('link');
-    expect(links.map((a) => a.textContent)).toEqual(['Výsledky', 'Startovka', 'Na trati', 'Program']);
-    for (const link of links) expect(link).toHaveAttribute('href', '#/events/e1/race/K1M_Q');
+    const items = within(bottomBar()).getAllByRole('button');
+    expect(items.map((b) => b.textContent)).toEqual(['Výsledky', 'Startovka', 'Na trati', 'Program']);
   });
 
   it('switches classes with the class tabs and puts the race into the URL', async () => {
     await renderPage();
-    const classes = screen.getByRole('navigation', { name: 'Třída' });
+    const classes = screen.getByRole('tablist', { name: 'Třída' });
     await userEvent.click(within(classes).getByRole('tab', { name: 'C1 ženy' }));
     expect(window.location.hash).toBe('#/events/e1/race/C1Z_F');
   });
@@ -195,22 +194,22 @@ describe('EventDetailPage shell', () => {
 
   it('opens a deep-linked race with its class selected', async () => {
     await renderPage('C1Z_F');
-    const classes = screen.getByRole('navigation', { name: 'Třída' });
+    const classes = screen.getByRole('tablist', { name: 'Třída' });
     expect(within(classes).getByRole('tab', { name: 'C1 ženy' })).toHaveAttribute('aria-selected', 'true');
   });
 
   it('shows an empty on-course view when nobody is on the water', async () => {
     await renderPage();
-    await userEvent.click(within(bottomBar()).getByRole('link', { name: 'Na trati' }));
+    await userEvent.click(within(bottomBar()).getByRole('button', { name: 'Na trati' }));
     expect(screen.getByText('Na trati nikdo není')).toBeInTheDocument();
     expect(screen.queryByText('Novák Jan')).not.toBeInTheDocument();
     // The on-course view covers the whole event: no class tabs.
-    expect(screen.queryByRole('navigation', { name: 'Třída' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('tablist', { name: 'Třída' })).not.toBeInTheDocument();
   });
 
   it('shows an empty start-list view when there is no start list', async () => {
     await renderPage();
-    await userEvent.click(within(bottomBar()).getByRole('link', { name: 'Startovka' }));
+    await userEvent.click(within(bottomBar()).getByRole('button', { name: 'Startovka' }));
     expect(screen.getByText('Startovní listina není k dispozici')).toBeInTheDocument();
   });
 
@@ -220,7 +219,7 @@ describe('EventDetailPage shell', () => {
       { startOrder: 2, bib: 8, athleteId: 'a8', name: 'Dvořák Petr', club: null, noc: null, catId: null, startTime: null },
     ]);
     await renderPage();
-    await userEvent.click(within(bottomBar()).getByRole('link', { name: 'Startovka' }));
+    await userEvent.click(within(bottomBar()).getByRole('button', { name: 'Startovka' }));
     const table = screen.getByRole('table', { name: 'Startovní listina' });
     expect(within(table).getByText('Dvořák Petr')).toBeInTheDocument();
     expect(within(table).queryByRole('columnheader', { name: 'Start' })).not.toBeInTheDocument();
@@ -229,10 +228,10 @@ describe('EventDetailPage shell', () => {
 
   it('keeps the results view in the desktop view switch in sync with the BottomBar', async () => {
     await renderPage();
-    await userEvent.click(within(bottomBar()).getByRole('link', { name: 'Program' }));
+    await userEvent.click(within(bottomBar()).getByRole('button', { name: 'Program' }));
     const views = screen.getByRole('radiogroup', { name: 'Zobrazení dat' });
     expect(within(views).getByRole('radio', { name: 'Program' })).toHaveAttribute('aria-checked', 'true');
-    expect(within(bottomBar()).getByRole('link', { name: 'Program' })).toHaveAttribute('aria-current', 'page');
+    expect(within(bottomBar()).getByRole('button', { name: 'Program' })).toHaveAttribute('aria-current', 'true');
   });
 
   it('switches the view from the desktop view switch, and the BottomBar follows', async () => {
@@ -241,7 +240,7 @@ describe('EventDetailPage shell', () => {
     await userEvent.click(within(views).getByRole('radio', { name: 'Startovka' }));
     expect(screen.getByText('Startovní listina není k dispozici')).toBeInTheDocument();
     expect(screen.queryByText('Novák Jan')).not.toBeInTheDocument();
-    expect(within(bottomBar()).getByRole('link', { name: 'Startovka' })).toHaveAttribute('aria-current', 'page');
+    expect(within(bottomBar()).getByRole('button', { name: 'Startovka' })).toHaveAttribute('aria-current', 'true');
   });
 
   it('keeps the class when switching to another day and opens its race of that day', async () => {
@@ -279,7 +278,7 @@ describe('EventDetailPage shell', () => {
       ],
     } as unknown as Awaited<ReturnType<typeof api.getEventDetails>>);
     await renderPage();
-    await userEvent.click(within(bottomBar()).getByRole('link', { name: view }));
+    await userEvent.click(within(bottomBar()).getByRole('button', { name: view }));
 
     const daySwitch = screen.getByRole('radiogroup', { name: 'Den' });
     await userEvent.click(within(daySwitch).getByRole('radio', { name: 'Ne 19.4.' }));
@@ -287,14 +286,14 @@ describe('EventDetailPage shell', () => {
     await waitFor(() => expect(api.getEventResults).toHaveBeenCalledWith('e1', 'K1M_F', expect.anything()));
     await act(async () => {});
 
-    expect(within(bottomBar()).getByRole('link', { name: view })).toHaveAttribute('aria-current', 'page');
+    expect(within(bottomBar()).getByRole('button', { name: view })).toHaveAttribute('aria-current', 'true');
     const views = screen.getByRole('radiogroup', { name: 'Zobrazení dat' });
     expect(within(views).getByRole('radio', { name: view })).toHaveAttribute('aria-checked', 'true');
   });
 
   it('marks the selected race in the programme and opens another race from it in the results', async () => {
     await renderPage();
-    await userEvent.click(within(bottomBar()).getByRole('link', { name: 'Program' }));
+    await userEvent.click(within(bottomBar()).getByRole('button', { name: 'Program' }));
     const program = screen.getByRole('group', { name: 'Program' });
     const links = within(program).getAllByRole('link');
     expect(links.map((a) => a.getAttribute('aria-current'))).toEqual(['page', null, null]);
@@ -305,7 +304,7 @@ describe('EventDetailPage shell', () => {
     expect(window.location.hash).toBe('#/events/e1/race/C1Z_F');
     const views = screen.getByRole('radiogroup', { name: 'Zobrazení dat' });
     expect(within(views).getByRole('radio', { name: 'Výsledky' })).toHaveAttribute('aria-checked', 'true');
-    const classes = screen.getByRole('navigation', { name: 'Třída' });
+    const classes = screen.getByRole('tablist', { name: 'Třída' });
     expect(within(classes).getByRole('tab', { name: 'C1 ženy' })).toHaveAttribute('aria-selected', 'true');
   });
 
@@ -346,7 +345,7 @@ describe('EventDetailPage on course', () => {
     expect(within(panel).getByText('C1 ženy · Finále')).toBeInTheDocument();
     expect(within(panel).getByText('Svobodová Eva')).toBeInTheDocument();
     expect(within(panel).getByText('#3')).toBeInTheDocument();
-    const nav = screen.getByRole('navigation', { name: 'Třída' });
+    const nav = screen.getByRole('tablist', { name: 'Třída' });
     const resultRow = screen.getByText('Novák Jan');
     expect(nav.compareDocumentPosition(panel) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(panel.compareDocumentPosition(resultRow) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -369,10 +368,11 @@ describe('EventDetailPage on course', () => {
     await renderPage();
     await screen.findByRole('region', { name: 'Na trati' });
     await userEvent.click(within(region()).getByRole('button', { name: 'Sbalit panel Na trati' }));
-    expect(within(region()).queryByText('Svobodová Eva')).not.toBeInTheDocument();
+    // Collapsed: the DS keeps the riders mounted but hidden.
+    expect(within(region()).getByText('Svobodová Eva')).not.toBeVisible();
 
-    await userEvent.click(within(bottomBar()).getByRole('link', { name: 'Na trati' }));
-    expect(within(region()).getByText('Svobodová Eva')).toBeInTheDocument();
+    await userEvent.click(within(bottomBar()).getByRole('button', { name: 'Na trati' }));
+    expect(within(region()).getByText('Svobodová Eva')).toBeVisible();
     expect(screen.queryByText('Na trati nikdo není')).not.toBeInTheDocument();
     expect(screen.queryByText('Novák Jan')).not.toBeInTheDocument();
   });

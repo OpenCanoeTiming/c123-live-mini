@@ -161,7 +161,7 @@ describe('ResultList — table', () => {
     expect(screen.getByText('Detail není k dispozici')).toBeInTheDocument();
   });
 
-  it('shows the category rank next to the bib in the run detail, a dash when the rank is not known', () => {
+  it('shows the category rank next to the bib in the run detail, the category alone when the rank is not known', () => {
     const detail = {
       time: 8520, pen: 200, total: 8720, prevTime: null, prevPen: null, prevTotal: null, prevGates: null, gates: [],
     };
@@ -177,9 +177,11 @@ describe('ResultList — table', () => {
         detailedCache={{ 'R1-1': detail, 'R1-2': detail }}
       />
     );
-    const ranks = screen.getAllByText((_, el) => el?.firstElementChild?.tagName === 'B' && /^(\S+) DM$/.test(el.textContent ?? ''));
-    // Changed from #159 (', DM' without a rank): the DS RunDetail shows an unknown rank as '–'.
-    expect(ranks.map((el) => el.textContent)).toEqual(['2. DM', '– DM']);
+    // As in #159: a category without a rank is shown without a number (DS RunDetailRank.rank omitted).
+    const byText = (text: string) => (_: string, el: Element | null) =>
+      el?.firstElementChild?.tagName === 'B' && el.textContent === text;
+    expect(screen.getAllByText(byText('2. DM'))).toHaveLength(1);
+    expect(screen.queryAllByText((_, el) => /–\s*DM$/.test(el?.textContent ?? '') && el?.children.length === 1)).toHaveLength(0);
   });
 
   it('expands every row in the detailed view', () => {

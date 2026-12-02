@@ -97,6 +97,8 @@ describe('toResultRow — single-run race', () => {
     expect(toResultRow(makeResult(), 0, { ...SINGLE, isFavorite }).favorite).toBe(true);
     expect(toResultRow(makeResult({ bib: 2 }), 0, { ...SINGLE, isFavorite }).favorite).toBe(false);
     expect(toResultRow(makeResult(), 0, { ...SINGLE, classId: null, isFavorite }).favorite).toBe(false);
+    expect(toResultRow(makeResult(), 0, SINGLE).canFavorite).toBe(true);
+    expect(toResultRow(makeResult({ bib: null }), 0, SINGLE).canFavorite).toBe(false);
   });
 });
 
@@ -312,7 +314,7 @@ describe('toRunDetail — header', () => {
 
   it('shows the category without a rank when catRnk is null', () => {
     const d = toRunDetail(makeResult({ bib: 25, catRnk: null, catId: 'DM' }), detail, false);
-    expect(d.ranks).toEqual([{ rank: null, label: 'DM' }]);
+    expect(d.ranks).toEqual([{ label: 'DM' }]);
   });
 
   it('suppresses the rank when catId is missing, even if catRnk is set', () => {
