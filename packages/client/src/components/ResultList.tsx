@@ -4,12 +4,11 @@ import {
   EmptyState,
   SearchInput,
 } from '@czechcanoe/rvp-design-system';
-import type { ResultEntry, ResultsResponse, RaceInfo, CategoryInfo } from '../services/api';
+import type { ResultEntry, ResultsResponse, CategoryInfo } from '../services/api';
 import type { RunDetailData } from '../hooks/useEventLiveState';
 import { formatTime, formatPenalty } from '../utils/formatTime';
 import { RunDetailExpand } from './RunDetailExpand';
 import { ViewModeToggle, type ViewMode } from './ViewModeToggle';
-import { RoundTabs } from './RoundTabs';
 import { CategoryFilter } from './CategoryFilter';
 import { StarButton } from './StarButton';
 import { FavoritesToggle } from './FavoritesToggle';
@@ -354,12 +353,6 @@ interface ResultListProps {
   detailedLoading?: Set<string>;
   viewMode?: ViewMode;
   onViewModeChange?: (mode: ViewMode) => void;
-  // Round tabs
-  roundRaces?: RaceInfo[];
-  selectedRaceId?: string | null;
-  onRaceChange?: (raceId: string) => void;
-  hasMergedBR?: boolean;
-  showRoundTabs?: boolean;
   // Search (uncontrolled — no value prop, just onChange callback)
   onSearchChange?: (q: string) => void;
   /** Forces SearchInput to remount, resetting its uncontrolled internal value. Change this
@@ -388,11 +381,6 @@ export function ResultList({
   detailedLoading = new Set(),
   viewMode = 'simple',
   onViewModeChange,
-  roundRaces,
-  selectedRaceId,
-  onRaceChange,
-  hasMergedBR = false,
-  showRoundTabs = false,
   onSearchChange,
   searchResetKey,
   categories = [],
@@ -424,7 +412,7 @@ export function ResultList({
     ? buildBestRunColumns(selectedCatId ?? null, favoritesParam)
     : buildStandardColumns(selectedCatId ?? null, favoritesParam);
 
-  const hasToolbar = onViewModeChange || showRoundTabs || onSearchChange || categories.length > 0 || onToggleShowFavorites;
+  const hasToolbar = onViewModeChange || onSearchChange || categories.length > 0 || onToggleShowFavorites;
 
   if (sorted.length === 0 && !hasToolbar) {
     return (
@@ -439,14 +427,6 @@ export function ResultList({
     <div className={styles.tableWrapper}>
       {hasToolbar && (
         <div className={styles.tableToolbar}>
-          {showRoundTabs && roundRaces && onRaceChange && (
-            <RoundTabs
-              races={roundRaces}
-              selectedRaceId={selectedRaceId ?? null}
-              onRaceChange={onRaceChange}
-              hasMergedBR={hasMergedBR}
-            />
-          )}
           {onSearchChange && (
             <div className={styles.searchWrapper}>
               <SearchInput

@@ -4,10 +4,8 @@ import {
   Card,
   EmptyState,
   Button,
-  Tabs,
   SearchInput,
   useClock,
-  type TabItem,
 } from '@czechcanoe/rvp-design-system';
 import { useLocation } from 'wouter';
 import styles from './EventDetailPage.module.css';
@@ -25,10 +23,20 @@ import {
 } from '../services/api';
 import { groupRaces, extractDays, getDisplayRaces, pickDefaultDay, type ClassGroup, type DayInfo } from '../utils/groupRaces';
 import { isBestRunRace } from '../utils/raceTypeLabels';
+import { autoDataView, resultsShown, type DataView } from '../utils/dataView';
+import {
+  classGroupsForDay,
+  classTabItems,
+  dayItems,
+  isClassTabsStandalone,
+  navVisibility,
+  roundItems,
+} from '../utils/eventNav';
+import { startedOnCourse } from '../utils/onCourse';
 import { AppShell } from '../components/AppShell';
 import { EventHeader } from '../components/EventHeader';
-import { ClassTabs } from '../components/ClassTabs';
-import { DataViewSelector } from '../components/DataViewSelector';
+import { EventNav } from '../components/EventNav';
+import { ViewBottomBar } from '../components/ViewBottomBar';
 import { ResultList } from '../components/ResultList';
 import { StartlistTable } from '../components/StartlistTable';
 import { FavoritesToggle } from '../components/FavoritesToggle';
@@ -122,8 +130,7 @@ export function EventDetailPage({ eventId, raceId: urlRaceId }: EventDetailPageP
   const [resultsState, setResultsState] = useState<LoadingState>('idle');
   const [currentRaceInfo, setCurrentRaceInfo] = useState<ResultsResponse['race'] | null>(null);
 
-  // Data view toggle
-  type DataView = 'results' | 'startlist' | 'schedule';
+  // Data view (fixed set: results, startlist, on course, programme)
   const [dataView, setDataView] = useState<DataView>('results');
 
   // Search — uncontrolled input with deferred filtering
@@ -470,11 +477,8 @@ export function EventDetailPage({ eventId, raceId: urlRaceId }: EventDetailPageP
         setCurrentRaceInfo(resultsData.race);
         setStartlist(startlistData.length > 0 ? startlistData : null);
 
-        if (resultsData.results.length > 0 && eventDetail?.status !== 'startlist') {
-          setDataView('results');
-        } else if (startlistData.length > 0) {
-          setDataView('startlist');
-        }
+        const view = autoDataView(resultsData.results.length, startlistData.length, eventDetail?.status);
+        if (view) setDataView(view);
 
         setResultsState('success');
       } catch {
@@ -665,17 +669,6 @@ export function EventDetailPage({ eventId, raceId: urlRaceId }: EventDetailPageP
     return categories.filter((c) => present.has(c.catId));
   }, [categories, startlist, results]);
 
-  // Data view tabs
-  const hasResults = results && results.results.length > 0;
-  const hasStartlist = startlist && startlist.length > 0;
-  const dataViewTabs: TabItem[] = useMemo(() => {
-    const tabs: TabItem[] = [];
-    if (hasResults && eventDetail?.status !== 'startlist') tabs.push({ id: 'results', label: 'Výsledky', content: null });
-    if (hasStartlist) tabs.push({ id: 'startlist', label: 'Startovka', content: null });
-    tabs.push({ id: 'schedule', label: 'Program', content: null });
-    return tabs;
-  }, [hasResults, hasStartlist, eventDetail?.status]);
-
   // Search results count for startlist search input
   const searchResultsCount = useMemo(() => {
     if (!searchQuery.trim()) return undefined;
@@ -683,15 +676,11 @@ export function EventDetailPage({ eventId, raceId: urlRaceId }: EventDetailPageP
     return undefined;
   }, [searchQuery, dataView, filteredStartlist]);
 
-  // Filter classGroups by selected day
-  const filteredClassGroups = useMemo(() => {
-    if (!selectedDay) return classGroups;
-    const dayInfo = days.find((d) => d.date === selectedDay);
-    if (!dayInfo) return classGroups;
-    return classGroups.filter((g) =>
-      g.races.some((r) => dayInfo.raceIds.has(r.raceId))
-    );
-  }, [classGroups, selectedDay, days]);
+  // Classes racing on the selected day
+  const filteredClassGroups = useMemo(
+    () => classGroupsForDay(classGroups, days, selectedDay),
+    [classGroups, selectedDay, days]
+  );
 
   // Safety net: when filteredClassGroups changes (day switch), ensure selected class/race
   // is valid. handleDayChange covers the common case but doesn't handle the edge case
@@ -720,15 +709,11 @@ export function EventDetailPage({ eventId, raceId: urlRaceId }: EventDetailPageP
     }
   }, [filteredClassGroups, selectedDay, selectedClassId, selectedRaceId, days, pickDayRaceId]);
 
-  // Day selector tabs (no "Vše")
-  const dayTabs: TabItem[] = useMemo(() => {
-    return days.map((d) => ({ id: d.date, label: d.label, content: null }));
-  }, [days]);
-
-  // Clear search when switching data view
-  const handleDataViewChange = useCallback((id: string) => {
-    setDataView(id as DataView);
+  // Clear search when switching data view; the on-course view opens the panel
+  const handleDataViewChange = useCallback((view: DataView) => {
+    setDataView(view);
     setSearchQuery('');
+    if (view === 'oncourse') setOncoursePanelOpen(true);
   }, []);
 
   // 404 / error
@@ -770,19 +755,23 @@ export function EventDetailPage({ eventId, raceId: urlRaceId }: EventDetailPageP
   const selectedGroup = filteredClassGroups.find((g) => g.classId === selectedClassId);
   const selectedRace = races.find((r) => r.raceId === selectedRaceId);
   const selectedRaceClassId = selectedRace?.classId ?? null;
-  const showClassTabs = filteredClassGroups.length > 1;
-  const classTabsStandalone =
-    filteredClassGroups.length > 3 ||
-    filteredClassGroups.reduce(
-      (sum, g) => sum + (classNameMap[g.classId] ?? g.classId).length,
-      0
-    ) > 12;
   const displayRaces = selectedGroup?.displayRaces ?? [];
-  const showRoundTabs = displayRaces.length > 1;
   const hasMergedBR = selectedGroup
     ? selectedGroup.races.length !== selectedGroup.displayRaces.length
     : false;
   const isBR = selectedRace ? isBestRunRace(selectedRace.raceType) : false;
+
+  const nav = navVisibility(dataView, {
+    days: days.length,
+    classes: filteredClassGroups.length,
+    rounds: displayRaces.length,
+  });
+  const raceHref = selectedRaceId ? `#/events/${eventId}/race/${selectedRaceId}` : `#/events/${eventId}`;
+  const startedCount = startedOnCourse(liveState.oncourse).length;
+  // Results of a start-list event are start entries: the results view shows its empty state.
+  const showResults = resultsShown(results?.results.length ?? 0, eventDetail?.status);
+  // Results and start list belong to the selected race; on course and programme cover the event.
+  const perRaceView = dataView === 'results' || dataView === 'startlist';
 
   return (
     <AppShell
@@ -798,51 +787,43 @@ export function EventDetailPage({ eventId, raceId: urlRaceId }: EventDetailPageP
           />
         )
       }
+      banner={
+        <EventNav
+          days={nav.days ? dayItems(days) : []}
+          selectedDay={selectedDay}
+          onDayChange={handleDayChange}
+          classes={nav.classes ? classTabItems(filteredClassGroups, classNameMap) : []}
+          selectedClassId={selectedClassId}
+          onClassChange={handleClassChange}
+          classesStandalone={isClassTabsStandalone(filteredClassGroups, classNameMap)}
+          rounds={nav.rounds ? roundItems(displayRaces, hasMergedBR) : []}
+          selectedRaceId={selectedRaceId}
+          onRoundChange={handleRaceChange}
+          view={dataView}
+          onViewChange={handleDataViewChange}
+        />
+      }
+      bottomBar={<ViewBottomBar view={dataView} onViewChange={handleDataViewChange} href={raceHref} />}
     >
     <section className={styles.pageWrapper}>
-
       <OnCoursePanel
         oncourse={liveState.oncourse}
         isOpen={oncoursePanelOpen}
         onToggle={() => setOncoursePanelOpen(!oncoursePanelOpen)}
       />
 
-      {/* NAV ROW: Days (left) + ClassTabs (center, desktop only inline) + Data View (right) */}
-      <div className={styles.navigationRow}>
-        {days.length > 1 && (
-          <div className={styles.dayTabs}>
-            <Tabs
-              tabs={dayTabs}
-              activeTab={selectedDay ?? dayTabs[0]?.id}
-              onChange={handleDayChange}
-              variant="pills"
-              size="sm"
-              energyAccent
-            />
-          </div>
-        )}
-        {dataView !== 'schedule' && showClassTabs && (
-          <div className={`${styles.classTabs} ${classTabsStandalone ? styles.classTabsStandalone : ''}`}>
-            <ClassTabs
-              classGroups={filteredClassGroups}
-              selectedClassId={selectedClassId}
-              onClassChange={handleClassChange}
-              classNameMap={classNameMap}
-            />
-          </div>
-        )}
-        {resultsState === 'success' && (
-          <DataViewSelector
-            tabs={dataViewTabs}
-            activeTab={dataView}
-            onChange={handleDataViewChange}
+      {dataView === 'oncourse' && startedCount === 0 && (
+        <Card>
+          <EmptyState
+            title="Na trati nikdo není"
+            description="Jakmile závodník vyjede, objeví se tady."
           />
-        )}
-      </div>
+        </Card>
+      )}
 
-      {resultsState === 'loading' && <SkeletonCard />}
+      {perRaceView && resultsState === 'loading' && <SkeletonCard />}
 
-      {resultsState === 'error' && (
+      {perRaceView && resultsState === 'error' && (
         <Card>
           <EmptyState
             title="Chyba načítání"
@@ -851,7 +832,7 @@ export function EventDetailPage({ eventId, raceId: urlRaceId }: EventDetailPageP
         </Card>
       )}
 
-      {resultsState === 'success' && dataView === 'results' && filteredResults && filteredResults.results.length === 0 && selectedCatId && (
+      {resultsState === 'success' && dataView === 'results' && showResults && filteredResults && filteredResults.results.length === 0 && selectedCatId && (
         <Card>
           <EmptyState
             title="V této kategorii nejsou žádní závodníci v tomto závodě"
@@ -860,7 +841,7 @@ export function EventDetailPage({ eventId, raceId: urlRaceId }: EventDetailPageP
         </Card>
       )}
 
-      {resultsState === 'success' && dataView === 'results' && filteredResults && (filteredResults.results.length > 0 || !selectedCatId) && (
+      {resultsState === 'success' && dataView === 'results' && showResults && filteredResults && (filteredResults.results.length > 0 || !selectedCatId) && (
         <ResultList
           data={filteredResults}
           isBestRun={isBR}
@@ -871,11 +852,6 @@ export function EventDetailPage({ eventId, raceId: urlRaceId }: EventDetailPageP
           detailedLoading={detailedLoading}
           viewMode={viewMode}
           onViewModeChange={setViewMode}
-          roundRaces={displayRaces}
-          selectedRaceId={selectedRaceId}
-          onRaceChange={handleRaceChange}
-          hasMergedBR={hasMergedBR}
-          showRoundTabs={showRoundTabs}
           onSearchChange={setSearchQuery}
           searchResetKey={`${selectedClassId ?? ''}|${selectedCatId ?? ''}`}
           categories={availableCategories}
@@ -887,6 +863,24 @@ export function EventDetailPage({ eventId, raceId: urlRaceId }: EventDetailPageP
           onToggleShowFavorites={() => favorites.setShowOnlyFavorites(!favorites.showOnlyFavorites)}
           favoritesCount={favorites.favoritesCount}
         />
+      )}
+
+      {resultsState === 'success' && dataView === 'results' && !showResults && selectedCatId && eventDetail?.status !== 'startlist' && (
+        <Card>
+          <EmptyState
+            title="V této kategorii nejsou žádní závodníci v tomto závodě"
+            description="Zkuste vybrat jinou kategorii nebo zrušte filtr."
+          />
+        </Card>
+      )}
+
+      {resultsState === 'success' && dataView === 'results' && !showResults && (!selectedCatId || eventDetail?.status === 'startlist') && (
+        <Card>
+          <EmptyState
+            title="Zatím žádné výsledky"
+            description="Výsledky se zobrazí po zahájení závodu."
+          />
+        </Card>
       )}
 
       {resultsState === 'success' && dataView === 'startlist' && (
@@ -936,7 +930,7 @@ export function EventDetailPage({ eventId, raceId: urlRaceId }: EventDetailPageP
         </Card>
       )}
 
-      {resultsState === 'success' && dataView === 'schedule' && (
+      {dataView === 'schedule' && (
         <ScheduleView
           races={races}
           classNameMap={classNameMap}
@@ -954,15 +948,6 @@ export function EventDetailPage({ eventId, raceId: urlRaceId }: EventDetailPageP
             }
           }}
         />
-      )}
-
-      {resultsState === 'success' && dataView === 'results' && !results && (!startlist || startlist.length === 0) && (
-        <Card>
-          <EmptyState
-            title="Zatím nejsou k dispozici žádná data"
-            description="Výsledky se zobrazí po zahájení závodu."
-          />
-        </Card>
       )}
 
       {races.length === 0 && resultsState !== 'loading' && (
