@@ -3,6 +3,8 @@
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { renderHook, act } from '@testing-library/react';
+import { createElement, type ReactNode } from 'react';
+import { ClockProvider, createTestClock, type TestClock } from '@czechcanoe/rvp-design-system';
 import { useFavorites } from './useFavorites';
 import type { PublicRace, PublicOnCourseEntry } from '@c123-live-mini/shared';
 
@@ -314,5 +316,59 @@ describe('useFavorites — race status notifications', () => {
 
     expect(notifSpy).toHaveBeenCalledTimes(1);
     expect(notifSpy.mock.calls[0][1].body).toContain('neoficiální');
+  });
+});
+
+describe('useFavorites — notification cooldown on the injected Clock', () => {
+  beforeEach(() => {
+    localStorage.clear();
+  });
+
+  // The cooldown reads time through the nearest ClockProvider (TEST-ARCHITECTURE §5),
+  // so the test moves time with the TestClock instead of patching Date.now.
+  function withClock(clock: TestClock) {
+    return ({ children }: { children: ReactNode }) => createElement(ClockProvider, { clock }, children);
+  }
+
+  const startCalls = () =>
+    notifSpy.mock.calls.filter(
+      (call: [string, NotificationOptions | undefined]) => call[1]?.tag?.includes('start')
+    );
+
+  it('notifies at clock time zero (no implicit last-sent time)', () => {
+    setupFavorites([{ bib: 5, classId: 'K1M-ZS' }]);
+    const clock = createTestClock({ now: 0 });
+    const { rerender } = renderHook(
+      ({ oc }) => useFavorites('event-1', races, oc, []),
+      { initialProps: { oc: [] as PublicOnCourseEntry[] }, wrapper: withClock(clock) }
+    );
+
+    rerender({ oc: [makeOncourse({ bib: 5, completed: false })] });
+
+    expect(startCalls()).toHaveLength(1);
+  });
+
+  it('suppresses a repeat inside 30 s and sends it again once the clock passes 30 s', () => {
+    setupFavorites([{ bib: 5, classId: 'K1M-ZS' }]);
+    const clock = createTestClock({ now: 1_000_000 });
+    const { rerender } = renderHook(
+      ({ oc }) => useFavorites('event-1', races, oc, []),
+      { initialProps: { oc: [] as PublicOnCourseEntry[] }, wrapper: withClock(clock) }
+    );
+
+    rerender({ oc: [makeOncourse({ bib: 5, completed: false })] });
+    expect(startCalls()).toHaveLength(1);
+
+    // Leaves and returns 29.999 s later: same tag inside the cooldown
+    rerender({ oc: [] as PublicOnCourseEntry[] });
+    act(() => clock.advance(29_999));
+    rerender({ oc: [makeOncourse({ bib: 5, completed: false })] });
+    expect(startCalls()).toHaveLength(1);
+
+    // Leaves and returns once the cooldown has passed on the clock
+    rerender({ oc: [] as PublicOnCourseEntry[] });
+    act(() => clock.advance(1));
+    rerender({ oc: [makeOncourse({ bib: 5, completed: false })] });
+    expect(startCalls()).toHaveLength(2);
   });
 });

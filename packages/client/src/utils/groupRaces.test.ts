@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import { createTestClock } from '@czechcanoe/rvp-design-system';
 import {
   groupRaces,
   getPairedBrRaceId,
@@ -174,6 +175,7 @@ describe('formatLocalDateYMD', () => {
 });
 
 describe('pickDefaultDay', () => {
+  // "Today" is read through the injected Clock (TEST-ARCHITECTURE §5), never from `new Date()`.
   /** Helper to make a DayInfo stub */
   function makeDay(date: string, raceIds: string[] = []): DayInfo {
     const [, m, day] = date.split('-');
@@ -185,7 +187,15 @@ describe('pickDefaultDay', () => {
   }
 
   it('returns null for empty day list', () => {
-    expect(pickDefaultDay([], [])).toBeNull();
+    expect(pickDefaultDay([], [], createTestClock())).toBeNull();
+  });
+
+  it('follows the injected clock across midnight', () => {
+    const days = [makeDay('2026-04-21', ['race-a']), makeDay('2026-04-22', ['race-b'])];
+    const clock = createTestClock({ now: new Date(2026, 3, 21, 23, 0).getTime() });
+    expect(pickDefaultDay(days, [], clock)).toBe('2026-04-21');
+    clock.advance(2 * 60 * 60 * 1000); // 01:00 on April 22
+    expect(pickDefaultDay(days, [], clock)).toBe('2026-04-22');
   });
 
   it("picks today when today's date matches a day", () => {
@@ -194,8 +204,8 @@ describe('pickDefaultDay', () => {
       makeDay('2026-04-22', ['race-day2']),
       makeDay('2026-04-23', ['race-day3']),
     ];
-    const now = new Date(2026, 3, 22, 14, 0); // April 22
-    expect(pickDefaultDay(days, [], now)).toBe('2026-04-22');
+    const clock = createTestClock({ now: new Date(2026, 3, 22, 14, 0).getTime() }); // April 22
+    expect(pickDefaultDay(days, [], clock)).toBe('2026-04-22');
   });
 
   it('picks today even if another day has a running race', () => {
@@ -221,8 +231,8 @@ describe('pickDefaultDay', () => {
         startTime: null,
       },
     ];
-    const now = new Date(2026, 3, 22, 10, 0);
-    expect(pickDefaultDay(days, races, now)).toBe('2026-04-22');
+    const clock = createTestClock({ now: new Date(2026, 3, 22, 10, 0).getTime() });
+    expect(pickDefaultDay(days, races, clock)).toBe('2026-04-22');
   });
 
   it('picks day with running race when today does not match', () => {
@@ -248,8 +258,8 @@ describe('pickDefaultDay', () => {
         startTime: null,
       },
     ];
-    const now = new Date(2026, 3, 22, 10, 0); // April 22 — no match
-    expect(pickDefaultDay(days, races, now)).toBe('2026-04-21');
+    const clock = createTestClock({ now: new Date(2026, 3, 22, 10, 0).getTime() }); // April 22 — no match
+    expect(pickDefaultDay(days, races, clock)).toBe('2026-04-21');
   });
 
   it('picks first upcoming day when today is before the event', () => {
@@ -258,8 +268,8 @@ describe('pickDefaultDay', () => {
       makeDay('2026-05-02', ['race-d2']),
       makeDay('2026-05-03', ['race-d3']),
     ];
-    const now = new Date(2026, 3, 22, 10, 0); // April 22 — before event
-    expect(pickDefaultDay(days, [], now)).toBe('2026-05-01');
+    const clock = createTestClock({ now: new Date(2026, 3, 22, 10, 0).getTime() }); // April 22 — before event
+    expect(pickDefaultDay(days, [], clock)).toBe('2026-05-01');
   });
 
   it('picks first day when today is after the event (past event)', () => {
@@ -267,8 +277,8 @@ describe('pickDefaultDay', () => {
       makeDay('2026-04-10', ['race-d1']),
       makeDay('2026-04-11', ['race-d2']),
     ];
-    const now = new Date(2026, 3, 22, 10, 0); // April 22 — after event
-    expect(pickDefaultDay(days, [], now)).toBe('2026-04-10');
+    const clock = createTestClock({ now: new Date(2026, 3, 22, 10, 0).getTime() }); // April 22 — after event
+    expect(pickDefaultDay(days, [], clock)).toBe('2026-04-10');
   });
 
   it('ignores raceStatus=1 (not yet running)', () => {
@@ -286,15 +296,15 @@ describe('pickDefaultDay', () => {
         startTime: null,
       },
     ];
-    const now = new Date(2026, 3, 22, 10, 0);
+    const clock = createTestClock({ now: new Date(2026, 3, 22, 10, 0).getTime() });
     // No today match, no running race — fall through to "first upcoming" (none), then first day
-    expect(pickDefaultDay(days, races, now)).toBe('2026-04-20');
+    expect(pickDefaultDay(days, races, clock)).toBe('2026-04-20');
   });
 
   it('handles single-day event (returned as empty by extractDays, but defensive)', () => {
     const days = [makeDay('2026-04-22', ['race-only'])];
-    const now = new Date(2026, 3, 22, 10, 0);
-    expect(pickDefaultDay(days, [], now)).toBe('2026-04-22');
+    const clock = createTestClock({ now: new Date(2026, 3, 22, 10, 0).getTime() });
+    expect(pickDefaultDay(days, [], clock)).toBe('2026-04-22');
   });
 
   it('prefers today over upcoming when both could apply', () => {
@@ -303,7 +313,7 @@ describe('pickDefaultDay', () => {
       makeDay('2026-04-22', ['race-d1']),
       makeDay('2026-04-23', ['race-d2']),
     ];
-    const now = new Date(2026, 3, 22, 8, 0);
-    expect(pickDefaultDay(days, [], now)).toBe('2026-04-22');
+    const clock = createTestClock({ now: new Date(2026, 3, 22, 8, 0).getTime() });
+    expect(pickDefaultDay(days, [], clock)).toBe('2026-04-22');
   });
 });
