@@ -9,14 +9,20 @@ import { useHashLocation } from 'wouter/use-hash-location';
 import { ClockProvider, createTestClock, type TestClock } from '@czechcanoe/rvp-design-system';
 import type { ConnectionState } from '../hooks/useEventWebSocket';
 import type { EventDetail, RaceInfo, ResultsResponse } from '../services/api';
-import type { PublicOnCourseEntry } from '@c123-live-mini/shared';
+import type { PublicOnCourseEntry, WsMessage } from '@c123-live-mini/shared';
 
 // Assertions use roles and visible text only, never DS-internal class names.
 
-const ws = vi.hoisted(() => ({ state: 'connected' as ConnectionState }));
+const ws = vi.hoisted(() => ({
+  state: 'connected' as ConnectionState,
+  onMessage: null as ((message: WsMessage) => void) | null,
+}));
 
 vi.mock('../hooks/useEventWebSocket', () => ({
-  useEventWebSocket: () => ({ connectionState: ws.state }),
+  useEventWebSocket: (_eventId: string | null, onMessage: (message: WsMessage) => void) => {
+    ws.onMessage = onMessage;
+    return { connectionState: ws.state };
+  },
 }));
 
 vi.mock('../services/api', async (importOriginal) => {
@@ -110,6 +116,7 @@ function bottomBar() {
 
 beforeEach(() => {
   ws.state = 'connected';
+  ws.onMessage = null;
   clock = createTestClock({ now: NOW });
   localStorage.clear();
   mockApi();
@@ -228,6 +235,36 @@ describe('EventDetailPage shell', () => {
     expect(within(bottomBar()).getByRole('link', { name: 'Program' })).toHaveAttribute('aria-current', 'page');
   });
 
+  it('switches the view from the desktop view switch, and the BottomBar follows', async () => {
+    await renderPage();
+    const views = screen.getByRole('radiogroup', { name: 'Zobrazení dat' });
+    await userEvent.click(within(views).getByRole('radio', { name: 'Startovka' }));
+    expect(screen.getByText('Startovní listina není k dispozici')).toBeInTheDocument();
+    expect(screen.queryByText('Novák Jan')).not.toBeInTheDocument();
+    expect(within(bottomBar()).getByRole('link', { name: 'Startovka' })).toHaveAttribute('aria-current', 'page');
+  });
+
+  it('keeps the class when switching to another day and opens its race of that day', async () => {
+    vi.mocked(api.getEventDetails).mockResolvedValue({
+      event: makeEvent('running'),
+      classes: [
+        { classId: 'K1M', name: 'K1 muži', longTitle: null, categories: [] },
+        { classId: 'C1Z', name: 'C1 ženy', longTitle: null, categories: [] },
+      ],
+      races: [
+        race('K1M_Q', 'K1M', 'qualification', 1),
+        race('C1Z_F', 'C1Z', 'final', 2),
+        { ...race('K1M_F', 'K1M', 'final', 3), startTime: '2026-04-19T09:00:00Z' },
+      ],
+    } as unknown as Awaited<ReturnType<typeof api.getEventDetails>>);
+    await renderPage();
+    const daySwitch = screen.getByRole('radiogroup', { name: 'Den' });
+    expect(within(daySwitch).getByRole('radio', { name: 'So 18.4.' })).toHaveAttribute('aria-checked', 'true');
+
+    await userEvent.click(within(daySwitch).getByRole('radio', { name: 'Ne 19.4.' }));
+    expect(window.location.hash).toBe('#/events/e1/race/K1M_F');
+  });
+
   it('marks the selected race in the programme and opens another race from it in the results', async () => {
     await renderPage();
     await userEvent.click(within(bottomBar()).getByRole('link', { name: 'Program' }));
@@ -311,5 +348,40 @@ describe('EventDetailPage on course', () => {
     expect(within(region()).getByText('Svobodová Eva')).toBeInTheDocument();
     expect(screen.queryByText('Na trati nikdo není')).not.toBeInTheDocument();
     expect(screen.queryByText('Novák Jan')).not.toBeInTheDocument();
+  });
+});
+
+describe('EventDetailPage data age', () => {
+  it('measures the data age from the last WebSocket message', async () => {
+    await renderPage();
+    act(() => clock.advance(20_000));
+    expect(screen.getAllByText(/před 20 s/).length).toBeGreaterThan(0);
+
+    act(() => ws.onMessage?.({ type: 'diff', data: { status: 'running' } }));
+    act(() => clock.advance(3_000));
+    expect(screen.queryByText(/před 20 s/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/před 23 s/)).not.toBeInTheDocument();
+    expect(screen.getAllByText(/před 3 s/).length).toBeGreaterThan(0);
+  });
+
+  it('measures the data age from the last successful REST poll while the socket is down', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    try {
+      ws.state = 'disconnected';
+      await renderPage();
+      const loads = vi.mocked(api.getEventResults).mock.calls.length;
+      act(() => clock.advance(15_000));
+      expect(screen.getAllByText(/před 15 s/).length).toBeGreaterThan(0);
+
+      await act(async () => {
+        vi.advanceTimersByTime(15_000);
+      });
+      expect(vi.mocked(api.getEventResults).mock.calls.length).toBe(loads + 1);
+      act(() => clock.advance(2_000));
+      expect(screen.queryByText(/před 17 s/)).not.toBeInTheDocument();
+      expect(screen.getAllByText(/před 2 s/).length).toBeGreaterThan(0);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
