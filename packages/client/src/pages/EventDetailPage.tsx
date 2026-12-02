@@ -38,6 +38,9 @@ import type { ViewMode } from '../components/ViewModeToggle';
 import { useEventLiveState, type EventLiveStateAction } from '../hooks/useEventLiveState';
 import { useFavorites } from '../hooks/useFavorites';
 import { useEventWebSocket } from '../hooks/useEventWebSocket';
+import { useCondensedOnScroll } from '../hooks/useCondensedOnScroll';
+import { useReceivedAt } from '../hooks/useReceivedAt';
+import { useHasConnected } from '../hooks/useHasConnected';
 import { getOnCourse } from '../services/api';
 import type { WsMessage } from '@c123-live-mini/shared';
 
@@ -146,8 +149,13 @@ export function EventDetailPage({ eventId, raceId: urlRaceId }: EventDetailPageP
       }
     : null;
 
+  // Data age of the header (see useReceivedAt: WS message or successful REST load/poll)
+  const [receivedAt, markReceived] = useReceivedAt();
+  const headerCondensed = useCondensedOnScroll();
+
   // WebSocket message handler
   const handleWsMessage = useCallback((message: WsMessage) => {
+    markReceived();
     // Re-fetch results for the active race after WS_FULL/WS_REFRESH. When detail is
     // currently shown for any row (manual expand or detailed view mode) request the
     // detailed=true flavour so the cache replaces stale entries in place — avoids the
@@ -161,6 +169,7 @@ export function EventDetailPage({ eventId, raceId: urlRaceId }: EventDetailPageP
         catId: selectedCatId ?? undefined,
       })
         .then((resultsData) => {
+          markReceived();
           dispatch({
             type: 'SET_RESULTS',
             payload: { raceId: selectedRaceId, results: resultsData.results },
@@ -208,7 +217,7 @@ export function EventDetailPage({ eventId, raceId: urlRaceId }: EventDetailPageP
         }
         break;
     }
-  }, [dispatch, eventId, selectedRaceId, selectedCatId, expandedRows, viewMode]);
+  }, [dispatch, eventId, selectedRaceId, selectedCatId, expandedRows, viewMode, markReceived]);
 
   // Connect WebSocket for running/startlist events
   const shouldConnect = eventDetail && (eventDetail.status === 'running' || eventDetail.status === 'startlist');
@@ -216,6 +225,7 @@ export function EventDetailPage({ eventId, raceId: urlRaceId }: EventDetailPageP
     shouldConnect ? eventId : null,
     handleWsMessage
   );
+  const hasConnected = useHasConnected(connectionState);
 
   // REST polling fallback
   const pollingIntervalRef = useRef<number | null>(null);
@@ -248,6 +258,7 @@ export function EventDetailPage({ eventId, raceId: urlRaceId }: EventDetailPageP
             detailed: wantsDetailed,
             catId: currentCatId ?? undefined,
           });
+          markReceived();
           if (pollingParamsRef.current.raceId === currentRaceId && pollingParamsRef.current.catId === currentCatId) {
             dispatch({
               type: 'SET_RESULTS',
@@ -279,7 +290,7 @@ export function EventDetailPage({ eventId, raceId: urlRaceId }: EventDetailPageP
         pollingIntervalRef.current = null;
       }
     };
-  }, [connectionState, shouldConnect, eventId, selectedRaceId, dispatch]);
+  }, [connectionState, shouldConnect, eventId, selectedRaceId, dispatch, markReceived]);
 
   // Fetch detailed data when view mode changes to 'detailed'
   useEffect(() => {
@@ -322,6 +333,7 @@ export function EventDetailPage({ eventId, raceId: urlRaceId }: EventDetailPageP
         ]);
 
         if (cancelled) return;
+        markReceived();
 
         dispatch({
           type: 'SET_INITIAL',
@@ -449,6 +461,7 @@ export function EventDetailPage({ eventId, raceId: urlRaceId }: EventDetailPageP
         ]);
 
         if (cancelled) return;
+        markReceived();
 
         dispatch({
           type: 'SET_RESULTS',
@@ -469,6 +482,7 @@ export function EventDetailPage({ eventId, raceId: urlRaceId }: EventDetailPageP
         try {
           const startlistData = await getStartlistMaybeBr(eventId, raceId);
           if (cancelled) return;
+          markReceived();
           setStartlist(startlistData);
           setDataView('startlist');
           setResultsState('success');
@@ -770,13 +784,22 @@ export function EventDetailPage({ eventId, raceId: urlRaceId }: EventDetailPageP
     : false;
   const isBR = selectedRace ? isBestRunRace(selectedRace.raceType) : false;
 
-  // Interim frame until the event page is rebuilt on EventHeader + nav band (#270).
   return (
-    <AppShell>
+    <AppShell
+      stickyHeader={
+        eventDetail && (
+          <EventHeader
+            event={eventDetail}
+            live={Boolean(shouldConnect)}
+            connectionState={connectionState}
+            hasConnected={hasConnected}
+            receivedAt={receivedAt}
+            condensed={headerCondensed}
+          />
+        )
+      }
+    >
     <section className={styles.pageWrapper}>
-      {eventDetail && (
-        <EventHeader event={eventDetail} connectionState={shouldConnect ? connectionState : undefined} />
-      )}
 
       <OnCoursePanel
         oncourse={liveState.oncourse}

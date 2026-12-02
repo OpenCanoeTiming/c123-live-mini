@@ -1,71 +1,57 @@
-import { HeroSection, Badge, type HeroSectionMetaItem } from '@czechcanoe/rvp-design-system';
+import {
+  Avatar,
+  DataAge,
+  EventHeader as DsEventHeader,
+  StatusBadge,
+} from '@czechcanoe/rvp-design-system';
 import type { EventDetail } from '../services/api';
 import type { ConnectionState } from '../hooks/useEventWebSocket';
-import styles from './EventHeader.module.css';
+import { eventInitials, eventStatusBadge, eventSubtitle, liveConnection } from '../utils/eventHeader';
 
 interface EventHeaderProps {
   event: EventDetail;
+  /** The event is followed live (socket open or opening); omitted for static events. */
+  live?: boolean;
   connectionState?: ConnectionState;
+  /** The socket has opened at least once on this page. */
+  hasConnected?: boolean;
+  /** `clock.now()` at the last data receipt (see EventDetailPage). */
+  receivedAt?: number | null;
+  /** One-row variant once the page is scrolled. */
+  condensed?: boolean;
 }
 
-function getInitials(title: string): string {
-  const words = title.trim().split(/\s+/);
-  if (words.length >= 2) {
-    return (words[0][0] + words[1][0]).toUpperCase();
-  }
-  return title.slice(0, 2).toUpperCase();
-}
-
-function StatusBadges({ status, connectionState }: { status: EventDetail['status']; connectionState?: ConnectionState }) {
-  // Connection state takes priority for live events
-  if (connectionState === 'reconnecting') {
-    return <Badge variant="warning" size="sm">Obnovování</Badge>;
-  }
-  if (connectionState === 'disconnected') {
-    return <Badge variant="default" size="sm">Offline</Badge>;
-  }
-
-  switch (status) {
-    case 'running':
-      return <Badge variant="energy" size="sm" glow>Live</Badge>;
-    case 'finished':
-      return <Badge variant="default">Dokončeno</Badge>;
-    case 'official':
-      return <Badge variant="success">Oficiální výsledky</Badge>;
-    case 'startlist':
-      return <Badge variant="info">Startovní listina</Badge>;
-    default:
-      return null;
-  }
-}
-
-export function EventHeader({ event, connectionState }: EventHeaderProps) {
-  const subtitle = [event.subTitle, event.location, event.discipline]
-    .filter(Boolean)
-    .join(' · ');
-
-  const metadata: HeroSectionMetaItem[] = [];
-
-  const dates = [event.startDate, event.endDate].filter(Boolean).join(' – ');
-  if (dates) {
-    metadata.push({ key: 'dates', label: 'Termín', value: dates });
-  }
-  // facility omitted — redundant with location in subtitle (#100)
+/** Sticky navy band of the event page: back link, name, status, data age, logo. */
+export function EventHeader({
+  event,
+  live = false,
+  connectionState = 'disconnected',
+  hasConnected = false,
+  receivedAt = null,
+  condensed = false,
+}: EventHeaderProps) {
+  const { connection, stale } = live
+    ? liveConnection(connectionState, hasConnected)
+    : { connection: undefined, stale: false };
+  const badge = eventStatusBadge(event.status, stale);
+  const initials = eventInitials(event.mainTitle);
 
   return (
-    <div className={styles.wrapper}>
-      <HeroSection
-        variant="minimal"
-        section="dv"
-        title={event.mainTitle}
-        subtitle={subtitle || undefined}
-        avatarSrc={event.imageUrl ?? undefined}
-        avatarShape={event.imageUrl ? 'rounded' : undefined}
-        avatarInitials={event.imageUrl ? undefined : getInitials(event.mainTitle)}
-        badges={<StatusBadges status={event.status} connectionState={connectionState} />}
-        metadata={metadata.length > 0 ? metadata : undefined}
-        meshBackground
-      />
-    </div>
+    <DsEventHeader
+      title={event.mainTitle}
+      subtitle={eventSubtitle(event)}
+      backHref="#/"
+      status={badge ? <StatusBadge state={badge.state} label={badge.label} /> : undefined}
+      dataAge={live ? <DataAge receivedAt={receivedAt} connection={connection} /> : undefined}
+      logo={
+        event.imageUrl ? (
+          // Event posters are upright (5 : 7); the initials stay as the fallback of a broken image.
+          <Avatar src={event.imageUrl} alt="Logo závodu" shape="portrait" size="md" initials={initials} />
+        ) : (
+          <Avatar initials={initials} shape="square" size="md" color="primary" />
+        )
+      }
+      condensed={condensed}
+    />
   );
 }
