@@ -25,6 +25,14 @@ export function isDataView(value: string): value is DataView {
 }
 
 /**
+ * Results and start list belong to the selected race; on course and programme
+ * cover the whole event, so a race change (class, day) never leaves them.
+ */
+export function isPerRaceView(view: DataView): boolean {
+  return view === 'results' || view === 'startlist';
+}
+
+/**
  * Whether the results view shows results: there are some, and the event is
  * past the start list (results of a start-list event are start entries).
  */
@@ -34,7 +42,8 @@ export function resultsShown(resultsCount: number, eventStatus: EventDetail['sta
 
 /**
  * The view a freshly loaded race opens on: its results when they are shown,
- * else its start list; `null` keeps the current view.
+ * else its start list; `null` keeps the current view. Applied only while a
+ * per-race view is shown (`isPerRaceView`).
  */
 export function autoDataView(
   resultsCount: number,

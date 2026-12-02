@@ -5,7 +5,7 @@
 import type { SegmentedControlItem, TabItem } from '@czechcanoe/rvp-design-system';
 import type { RaceInfo } from '../services/api';
 import type { ClassGroup, DayInfo } from './groupRaces';
-import type { DataView } from './dataView';
+import { isPerRaceView, type DataView } from './dataView';
 import { getRaceTypeLabel, isBestRunRace } from './raceTypeLabels';
 
 export function dayItems(days: DayInfo[]): SegmentedControlItem[] {
@@ -58,7 +58,7 @@ export function navVisibility(
   view: DataView,
   counts: { days: number; classes: number; rounds: number }
 ): NavVisibility {
-  const perRace = view === 'results' || view === 'startlist';
+  const perRace = isPerRaceView(view);
   return {
     days: counts.days > 1,
     classes: perRace && counts.classes > 1,

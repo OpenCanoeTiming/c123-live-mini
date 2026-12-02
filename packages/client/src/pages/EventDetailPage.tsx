@@ -22,7 +22,7 @@ import {
 } from '../services/api';
 import { groupRaces, extractDays, getDisplayRaces, pickDefaultDay, type ClassGroup, type DayInfo } from '../utils/groupRaces';
 import { isBestRunRace } from '../utils/raceTypeLabels';
-import { autoDataView, resultsShown, type DataView } from '../utils/dataView';
+import { autoDataView, isPerRaceView, resultsShown, type DataView } from '../utils/dataView';
 import {
   classGroupsForDay,
   classTabItems,
@@ -476,7 +476,7 @@ export function EventDetailPage({ eventId, raceId: urlRaceId }: EventDetailPageP
         setStartlist(startlistData.length > 0 ? startlistData : null);
 
         const view = autoDataView(resultsData.results.length, startlistData.length, eventDetail?.status);
-        if (view) setDataView(view);
+        if (view) setDataView((prev) => (isPerRaceView(prev) ? view : prev));
 
         setResultsState('success');
       } catch {
@@ -486,7 +486,7 @@ export function EventDetailPage({ eventId, raceId: urlRaceId }: EventDetailPageP
           if (cancelled) return;
           markReceived();
           setStartlist(startlistData);
-          setDataView('startlist');
+          setDataView((prev) => (isPerRaceView(prev) ? 'startlist' : prev));
           setResultsState('success');
         } catch {
           if (cancelled) return;
@@ -783,8 +783,7 @@ export function EventDetailPage({ eventId, raceId: urlRaceId }: EventDetailPageP
     showResults || (Boolean(selectedCatId) && Boolean(results) && eventDetail?.status !== 'startlist');
   // Boats on the start list (of the selected category): the "z M" of the status line.
   const starters = startlist ? startlist.filter((s) => !selectedCatId || s.catId === selectedCatId).length : 0;
-  // Results and start list belong to the selected race; on course and programme cover the event.
-  const perRaceView = dataView === 'results' || dataView === 'startlist';
+  const perRaceView = isPerRaceView(dataView);
 
   return (
     <AppShell
