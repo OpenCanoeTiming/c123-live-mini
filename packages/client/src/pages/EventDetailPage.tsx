@@ -730,23 +730,19 @@ export function EventDetailPage({ eventId, raceId: urlRaceId }: EventDetailPageP
   if (eventState === 'error') {
     return (
       <AppShell>
-      <section>
-        <Card>
-          <EmptyState
-            title={eventError ?? 'Chyba'}
-            description={
-              eventError === 'Závod nenalezen'
-                ? 'Požadovaný závod nebyl nalezen.'
-                : (eventError ?? 'Neznámá chyba')
-            }
-            action={
-              <Button onClick={() => navigate('/')}>
-                Zpět na přehled závodů
-              </Button>
-            }
-          />
-        </Card>
-      </section>
+        <section>
+          <Card>
+            <EmptyState
+              title={eventError ?? 'Chyba'}
+              description={
+                eventError === 'Závod nenalezen'
+                  ? 'Požadovaný závod nebyl nalezen.'
+                  : (eventError ?? 'Neznámá chyba')
+              }
+              action={<Button onClick={() => navigate('/')}>Zpět na přehled závodů</Button>}
+            />
+          </Card>
+        </section>
       </AppShell>
     );
   }
@@ -754,9 +750,9 @@ export function EventDetailPage({ eventId, raceId: urlRaceId }: EventDetailPageP
   if (eventState === 'loading' || eventState === 'idle') {
     return (
       <AppShell>
-      <section>
-        <SkeletonCard />
-      </section>
+        <section>
+          <SkeletonCard />
+        </section>
       </AppShell>
     );
   }
@@ -822,141 +818,141 @@ export function EventDetailPage({ eventId, raceId: urlRaceId }: EventDetailPageP
       }
       bottomBar={<ViewBottomBar view={dataView} onViewChange={handleDataViewChange} href={raceHref} />}
     >
-    <section className={styles.pageWrapper}>
-      <OnCoursePanel
-        riders={onCourse.riders}
-        phaseLabel={onCourse.phaseLabel}
-        isOpen={oncoursePanelOpen}
-        onToggle={() => setOncoursePanelOpen((open) => !open)}
-        receivedAt={liveState.oncourseReceivedAt}
-        stale={onCourseStale}
-      />
-
-      {dataView === 'oncourse' && startedCount === 0 && (
-        <Card>
-          <EmptyState
-            title="Na trati nikdo není"
-            description="Jakmile závodník vyjede, objeví se tady."
-          />
-        </Card>
-      )}
-
-      {perRaceView && resultsState === 'loading' && <SkeletonCard />}
-
-      {perRaceView && resultsState === 'error' && (
-        <Card>
-          <EmptyState
-            title="Chyba načítání"
-            description="Nepodařilo se načíst výsledky ani startovní listinu."
-          />
-        </Card>
-      )}
-
-      {resultsState === 'success' && dataView === 'results' && showResultList && filteredResults && (
-        <ResultList
-          data={filteredResults}
-          isBestRun={isBR}
-          selectedCatId={selectedCatId}
-          expandedRows={expandedRows}
-          onToggleExpand={handleToggleExpand}
-          detailedCache={liveState.detailedCache}
-          detailedLoading={detailedLoading}
-          viewMode={viewMode}
-          onViewModeChange={setViewMode}
-          onSearchChange={setSearchQuery}
-          searchResetKey={`${selectedClassId ?? ''}|${selectedCatId ?? ''}`}
-          categories={availableCategories}
-          onCategoryChange={handleCategoryChange}
-          isFavorite={favorites.isFavorite}
-          onToggleFavorite={favorites.toggleFavorite}
-          raceClassId={selectedRaceClassId}
-          showOnlyFavorites={favorites.showOnlyFavorites}
-          onShowOnlyFavoritesChange={favorites.setShowOnlyFavorites}
-          favoritesCount={favorites.favoritesCount}
-          state={raceState(selectedRace?.raceStatus ?? filteredResults.race.raceStatus)}
-          progress={resultsProgress({
-            raceType: selectedRace?.raceType ?? filteredResults.race.raceType,
-            results: results?.results ?? [],
-            starters: starters,
-          })}
-          receivedAt={shouldConnect ? receivedAt : undefined}
+      <section className={styles.pageWrapper}>
+        <OnCoursePanel
+          riders={onCourse.riders}
+          phaseLabel={onCourse.phaseLabel}
+          isOpen={oncoursePanelOpen}
+          onToggle={() => setOncoursePanelOpen((open) => !open)}
+          receivedAt={liveState.oncourseReceivedAt}
+          stale={onCourseStale}
         />
-      )}
 
-      {resultsState === 'success' && dataView === 'results' && !showResultList && selectedCatId && eventDetail?.status !== 'startlist' && (
-        <Card>
-          <EmptyState
-            title="V této kategorii nejsou žádní závodníci v tomto závodě"
-            description="Zkuste vybrat jinou kategorii nebo zrušte filtr."
+        {dataView === 'oncourse' && startedCount === 0 && (
+          <Card>
+            <EmptyState
+              title="Na trati nikdo není"
+              description="Jakmile závodník vyjede, objeví se tady."
+            />
+          </Card>
+        )}
+
+        {perRaceView && resultsState === 'loading' && <SkeletonCard />}
+
+        {perRaceView && resultsState === 'error' && (
+          <Card>
+            <EmptyState
+              title="Chyba načítání"
+              description="Nepodařilo se načíst výsledky ani startovní listinu."
+            />
+          </Card>
+        )}
+
+        {resultsState === 'success' && dataView === 'results' && showResultList && filteredResults && (
+          <ResultList
+            data={filteredResults}
+            isBestRun={isBR}
+            selectedCatId={selectedCatId}
+            expandedRows={expandedRows}
+            onToggleExpand={handleToggleExpand}
+            detailedCache={liveState.detailedCache}
+            detailedLoading={detailedLoading}
+            viewMode={viewMode}
+            onViewModeChange={setViewMode}
+            onSearchChange={setSearchQuery}
+            searchResetKey={`${selectedClassId ?? ''}|${selectedCatId ?? ''}`}
+            categories={availableCategories}
+            onCategoryChange={handleCategoryChange}
+            isFavorite={favorites.isFavorite}
+            onToggleFavorite={favorites.toggleFavorite}
+            raceClassId={selectedRaceClassId}
+            showOnlyFavorites={favorites.showOnlyFavorites}
+            onShowOnlyFavoritesChange={favorites.setShowOnlyFavorites}
+            favoritesCount={favorites.favoritesCount}
+            state={raceState(selectedRace?.raceStatus ?? filteredResults.race.raceStatus)}
+            progress={resultsProgress({
+              raceType: selectedRace?.raceType ?? filteredResults.race.raceType,
+              results: results?.results ?? [],
+              starters: starters,
+            })}
+            receivedAt={shouldConnect ? receivedAt : undefined}
           />
-        </Card>
-      )}
+        )}
 
-      {resultsState === 'success' && dataView === 'results' && !showResultList && (!selectedCatId || eventDetail?.status === 'startlist') && (
-        <Card>
-          <EmptyState
-            title="Zatím žádné výsledky"
-            description="Výsledky se zobrazí po zahájení závodu."
+        {resultsState === 'success' && dataView === 'results' && !showResultList && selectedCatId && eventDetail?.status !== 'startlist' && (
+          <Card>
+            <EmptyState
+              title="V této kategorii nejsou žádní závodníci v tomto závodě"
+              description="Zkuste vybrat jinou kategorii nebo zrušte filtr."
+            />
+          </Card>
+        )}
+
+        {resultsState === 'success' && dataView === 'results' && !showResultList && (!selectedCatId || eventDetail?.status === 'startlist') && (
+          <Card>
+            <EmptyState
+              title="Zatím žádné výsledky"
+              description="Výsledky se zobrazí po zahájení závodu."
+            />
+          </Card>
+        )}
+
+        {resultsState === 'success' && dataView === 'startlist' && startlist && startlist.length > 0 && (
+          <StartlistPanel
+            entries={filteredStartlist ?? []}
+            total={startlist.length}
+            filtered={Boolean(deferredSearchQuery.trim()) || favorites.showOnlyFavorites}
+            onSearchChange={setSearchQuery}
+            searchResetKey={`startlist|${selectedClassId ?? ''}|${selectedCatId ?? ''}`}
+            isFavorite={favorites.isFavorite}
+            onToggleFavorite={favorites.toggleFavorite}
+            raceClassId={selectedRaceClassId}
+            showOnlyFavorites={favorites.showOnlyFavorites}
+            onShowOnlyFavoritesChange={favorites.setShowOnlyFavorites}
+            favoritesCount={favorites.favoritesCount}
           />
-        </Card>
-      )}
+        )}
 
-      {resultsState === 'success' && dataView === 'startlist' && startlist && startlist.length > 0 && (
-        <StartlistPanel
-          entries={filteredStartlist ?? []}
-          total={startlist.length}
-          filtered={Boolean(deferredSearchQuery.trim()) || favorites.showOnlyFavorites}
-          onSearchChange={setSearchQuery}
-          searchResetKey={`startlist|${selectedClassId ?? ''}|${selectedCatId ?? ''}`}
-          isFavorite={favorites.isFavorite}
-          onToggleFavorite={favorites.toggleFavorite}
-          raceClassId={selectedRaceClassId}
-          showOnlyFavorites={favorites.showOnlyFavorites}
-          onShowOnlyFavoritesChange={favorites.setShowOnlyFavorites}
-          favoritesCount={favorites.favoritesCount}
-        />
-      )}
+        {resultsState === 'success' && dataView === 'startlist' && (!startlist || startlist.length === 0) && (
+          <Card>
+            <EmptyState
+              title="Startovní listina není k dispozici"
+              description="Startovní listina pro tento závod zatím nebyla zveřejněna."
+            />
+          </Card>
+        )}
 
-      {resultsState === 'success' && dataView === 'startlist' && (!startlist || startlist.length === 0) && (
-        <Card>
-          <EmptyState
-            title="Startovní listina není k dispozici"
-            description="Startovní listina pro tento závod zatím nebyla zveřejněna."
-          />
-        </Card>
-      )}
-
-      {dataView === 'schedule' && (
-        <ScheduleView
-          races={races}
-          classNameMap={classNameMap}
-          eventId={eventId}
-          currentRaceId={selectedRaceId}
-          progress={programProgress}
-          onRaceClick={(raceId) => {
-            const race = races.find((r) => r.raceId === raceId);
-            if (race) {
-              const classId = race.classId || selectedClassId;
-              if (classId && classId !== selectedClassId) {
-                setSelectedClassId(classId);
+        {dataView === 'schedule' && (
+          <ScheduleView
+            races={races}
+            classNameMap={classNameMap}
+            eventId={eventId}
+            currentRaceId={selectedRaceId}
+            progress={programProgress}
+            onRaceClick={(raceId) => {
+              const race = races.find((r) => r.raceId === raceId);
+              if (race) {
+                const classId = race.classId || selectedClassId;
+                if (classId && classId !== selectedClassId) {
+                  setSelectedClassId(classId);
+                }
+                setSelectedRaceId(raceId);
+                setDataView('results');
+                navigate(`/events/${eventId}/race/${raceId}`);
               }
-              setSelectedRaceId(raceId);
-              setDataView('results');
-              navigate(`/events/${eventId}/race/${raceId}`);
-            }
-          }}
-        />
-      )}
-
-      {races.length === 0 && resultsState !== 'loading' && (
-        <Card>
-          <EmptyState
-            title="Žádné závody"
-            description="Pro tuto akci nebyly naplánovány žádné závody."
+            }}
           />
-        </Card>
-      )}
-    </section>
+        )}
+
+        {races.length === 0 && resultsState !== 'loading' && (
+          <Card>
+            <EmptyState
+              title="Žádné závody"
+              description="Pro tuto akci nebyly naplánovány žádné závody."
+            />
+          </Card>
+        )}
+      </section>
     </AppShell>
   );
 }
