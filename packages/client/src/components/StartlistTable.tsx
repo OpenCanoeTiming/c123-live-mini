@@ -1,10 +1,10 @@
 import {
   Table,
   EmptyState,
+  StarButton,
   type ColumnDef,
 } from '@czechcanoe/rvp-design-system';
 import type { StartlistDisplayRow } from '../services/api';
-import { StarButton } from './StarButton';
 import styles from './StartlistTable.module.css';
 
 function formatStartTime(isoString: string | null | undefined): string {
@@ -80,8 +80,9 @@ function buildColumns(
             {row.name}
             {favorites && row.bib != null && favorites.classId && (
               <StarButton
-                active={favorites.isFavorite(row.bib, favorites.classId)}
-                onClick={() => favorites.onToggle(row.bib!, favorites.classId!)}
+                pressed={favorites.isFavorite(row.bib, favorites.classId)}
+                label={`Oblíbený: ${row.name}`}
+                onPressedChange={() => favorites.onToggle(row.bib!, favorites.classId!)}
               />
             )}
           </div>

@@ -4,6 +4,7 @@ import {
   Card,
   EmptyState,
   Button,
+  FavoritesToggle,
   SearchInput,
   useClock,
 } from '@czechcanoe/rvp-design-system';
@@ -33,16 +34,15 @@ import {
   roundItems,
 } from '../utils/eventNav';
 import { startedOnCourse } from '../utils/onCourse';
+import { raceState, resultsProgress } from '../utils/mapToResultsTable';
 import { AppShell } from '../components/AppShell';
 import { EventHeader } from '../components/EventHeader';
 import { EventNav } from '../components/EventNav';
 import { ViewBottomBar } from '../components/ViewBottomBar';
-import { ResultList } from '../components/ResultList';
+import { ResultList, type ViewMode } from '../components/ResultList';
 import { StartlistTable } from '../components/StartlistTable';
-import { FavoritesToggle } from '../components/FavoritesToggle';
 import { OnCoursePanel } from '../components/OnCoursePanel';
 import { ScheduleView } from '../components/ScheduleView';
-import type { ViewMode } from '../components/ViewModeToggle';
 import { useEventLiveState, type EventLiveStateAction } from '../hooks/useEventLiveState';
 import { useFavorites } from '../hooks/useFavorites';
 import { useEventWebSocket } from '../hooks/useEventWebSocket';
@@ -149,12 +149,11 @@ export function EventDetailPage({ eventId, raceId: urlRaceId }: EventDetailPageP
   const dayAutoSelectedRef = useRef(false);
 
   // Get results from reducer
-  const results: ResultsResponse | null = selectedRaceId && liveState.resultsByRace[selectedRaceId] && currentRaceInfo
-    ? {
-        race: currentRaceInfo,
-        results: liveState.resultsByRace[selectedRaceId],
-      }
-    : null;
+  const raceResults = selectedRaceId ? liveState.resultsByRace[selectedRaceId] : undefined;
+  const results: ResultsResponse | null = useMemo(
+    () => (raceResults && currentRaceInfo ? { race: currentRaceInfo, results: raceResults } : null),
+    [raceResults, currentRaceInfo]
+  );
 
   // Data age of the header (see useReceivedAt: WS message or successful REST load/poll)
   const [receivedAt, markReceived] = useReceivedAt();
@@ -770,6 +769,11 @@ export function EventDetailPage({ eventId, raceId: urlRaceId }: EventDetailPageP
   const startedCount = startedOnCourse(liveState.oncourse).length;
   // Results of a start-list event are start entries: the results view shows its empty state.
   const showResults = resultsShown(results?.results.length ?? 0, eventDetail?.status);
+  // With a category selected the panel stays even without rows, so the filter can be cleared in place.
+  const showResultList =
+    showResults || (Boolean(selectedCatId) && Boolean(results) && eventDetail?.status !== 'startlist');
+  // Boats on the start list (of the selected category): the "z M" of the status line.
+  const starters = startlist ? startlist.filter((s) => !selectedCatId || s.catId === selectedCatId).length : 0;
   // Results and start list belong to the selected race; on course and programme cover the event.
   const perRaceView = dataView === 'results' || dataView === 'startlist';
 
@@ -832,16 +836,7 @@ export function EventDetailPage({ eventId, raceId: urlRaceId }: EventDetailPageP
         </Card>
       )}
 
-      {resultsState === 'success' && dataView === 'results' && showResults && filteredResults && filteredResults.results.length === 0 && selectedCatId && (
-        <Card>
-          <EmptyState
-            title="V této kategorii nejsou žádní závodníci v tomto závodě"
-            description="Zkuste vybrat jinou kategorii nebo zrušte filtr."
-          />
-        </Card>
-      )}
-
-      {resultsState === 'success' && dataView === 'results' && showResults && filteredResults && (filteredResults.results.length > 0 || !selectedCatId) && (
+      {resultsState === 'success' && dataView === 'results' && showResultList && filteredResults && (
         <ResultList
           data={filteredResults}
           isBestRun={isBR}
@@ -860,12 +855,19 @@ export function EventDetailPage({ eventId, raceId: urlRaceId }: EventDetailPageP
           onToggleFavorite={favorites.toggleFavorite}
           raceClassId={selectedRaceClassId}
           showOnlyFavorites={favorites.showOnlyFavorites}
-          onToggleShowFavorites={() => favorites.setShowOnlyFavorites(!favorites.showOnlyFavorites)}
+          onShowOnlyFavoritesChange={favorites.setShowOnlyFavorites}
           favoritesCount={favorites.favoritesCount}
+          state={raceState(selectedRace?.raceStatus ?? filteredResults.race.raceStatus)}
+          progress={resultsProgress({
+            raceType: selectedRace?.raceType ?? filteredResults.race.raceType,
+            results: results?.results ?? [],
+            starters: starters,
+          })}
+          receivedAt={shouldConnect ? receivedAt : undefined}
         />
       )}
 
-      {resultsState === 'success' && dataView === 'results' && !showResults && selectedCatId && eventDetail?.status !== 'startlist' && (
+      {resultsState === 'success' && dataView === 'results' && !showResultList && selectedCatId && eventDetail?.status !== 'startlist' && (
         <Card>
           <EmptyState
             title="V této kategorii nejsou žádní závodníci v tomto závodě"
@@ -874,7 +876,7 @@ export function EventDetailPage({ eventId, raceId: urlRaceId }: EventDetailPageP
         </Card>
       )}
 
-      {resultsState === 'success' && dataView === 'results' && !showResults && (!selectedCatId || eventDetail?.status === 'startlist') && (
+      {resultsState === 'success' && dataView === 'results' && !showResultList && (!selectedCatId || eventDetail?.status === 'startlist') && (
         <Card>
           <EmptyState
             title="Zatím žádné výsledky"
@@ -895,11 +897,14 @@ export function EventDetailPage({ eventId, raceId: urlRaceId }: EventDetailPageP
               resultsCount={searchResultsCount}
             />
           </div>
-          <FavoritesToggle
-            active={favorites.showOnlyFavorites}
-            count={favorites.favoritesCount}
-            onToggle={() => favorites.setShowOnlyFavorites(!favorites.showOnlyFavorites)}
-          />
+          {(favorites.favoritesCount > 0 || favorites.showOnlyFavorites) && (
+            <FavoritesToggle
+              pressed={favorites.showOnlyFavorites}
+              count={favorites.favoritesCount}
+              label="Jen oblíbení"
+              onPressedChange={favorites.setShowOnlyFavorites}
+            />
+          )}
         </div>
       )}
 
