@@ -1,3 +1,4 @@
+import type { ComponentProps } from 'react';
 import {
   Avatar,
   DataAge,
@@ -19,6 +20,8 @@ interface EventHeaderProps {
   receivedAt?: number | null;
   /** One-row variant once the page is scrolled. */
   condensed?: boolean;
+  /** The DS EventHeader element (measured by useCondensedOnScroll). */
+  headerRef?: ComponentProps<typeof DsEventHeader>['ref'];
 }
 
 /** Sticky navy band of the event page: back link, name, status, data age, logo. */
@@ -29,6 +32,7 @@ export function EventHeader({
   hasConnected = false,
   receivedAt = null,
   condensed = false,
+  headerRef,
 }: EventHeaderProps) {
   const { connection, stale } = live
     ? liveConnection(connectionState, hasConnected)
@@ -38,6 +42,7 @@ export function EventHeader({
 
   return (
     <DsEventHeader
+      ref={headerRef}
       title={event.mainTitle}
       subtitle={eventSubtitle(event)}
       backHref="#/"

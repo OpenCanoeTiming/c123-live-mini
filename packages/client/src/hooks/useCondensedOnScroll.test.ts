@@ -12,18 +12,20 @@ function scrollTo(y: number) {
   });
 }
 
+const noHeader = { current: null };
+
 afterEach(() => {
   Object.defineProperty(window, 'scrollY', { value: 0, configurable: true });
 });
 
 describe('useCondensedOnScroll', () => {
   it('starts expanded at the top of the page', () => {
-    const { result } = renderHook(() => useCondensedOnScroll());
+    const { result } = renderHook(() => useCondensedOnScroll(noHeader));
     expect(result.current).toBe(false);
   });
 
   it('condenses only past the enter threshold', () => {
-    const { result } = renderHook(() => useCondensedOnScroll());
+    const { result } = renderHook(() => useCondensedOnScroll(noHeader));
     scrollTo(100);
     expect(result.current).toBe(false);
     scrollTo(121);
@@ -31,7 +33,7 @@ describe('useCondensedOnScroll', () => {
   });
 
   it('stays condensed between the thresholds (hysteresis) and expands near the top', () => {
-    const { result } = renderHook(() => useCondensedOnScroll());
+    const { result } = renderHook(() => useCondensedOnScroll(noHeader));
     scrollTo(200);
     expect(result.current).toBe(true);
     // The header shrinking moves the scroll position a little: no flicker back.
@@ -73,7 +75,7 @@ describe('useCondensedOnScroll', () => {
 
   it('starts condensed when the page is already scrolled (reload mid-page)', () => {
     Object.defineProperty(window, 'scrollY', { value: 500, configurable: true });
-    const { result } = renderHook(() => useCondensedOnScroll());
+    const { result } = renderHook(() => useCondensedOnScroll(noHeader));
     expect(result.current).toBe(true);
   });
 });

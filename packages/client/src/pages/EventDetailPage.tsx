@@ -156,7 +156,8 @@ export function EventDetailPage({ eventId, raceId: urlRaceId }: EventDetailPageP
 
   // Data age of the header (see useReceivedAt: WS message or successful REST load/poll)
   const [receivedAt, markReceived] = useReceivedAt();
-  const headerCondensed = useCondensedOnScroll();
+  const headerRef = useRef<HTMLElement>(null);
+  const headerCondensed = useCondensedOnScroll(headerRef);
 
   // WebSocket message handler
   const handleWsMessage = useCallback((message: WsMessage) => {
@@ -796,6 +797,7 @@ export function EventDetailPage({ eventId, raceId: urlRaceId }: EventDetailPageP
             hasConnected={hasConnected}
             receivedAt={receivedAt}
             condensed={headerCondensed}
+            headerRef={headerRef}
           />
         )
       }
