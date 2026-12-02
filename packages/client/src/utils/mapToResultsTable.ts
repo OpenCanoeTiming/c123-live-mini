@@ -25,6 +25,7 @@ import type { PublicGate } from '@c123-live-mini/shared';
 import type { ResultEntry } from '../services/api';
 import type { RunDetailData } from '../hooks/useEventLiveState';
 import { getRaceTypeLabel } from './raceTypeLabels';
+import { phaseStatus } from './raceStatus';
 
 const NOT_YET: Observed<number> = { state: 'not-yet' };
 const UNAVAILABLE: Observed<number> = { state: 'unavailable' };
@@ -79,14 +80,25 @@ export function toMark(status: string | null | undefined): Mark | undefined {
 }
 
 /**
- * State of the shown results from the C123 race status: 5–10 (on start …
- * completed, unofficial) provisional, 11 official; scheduled, announced and
+ * State of the shown results, from the race status read by the contract's
+ * closed set (utils/raceStatus): running, paused, unofficial and revised
+ * results are provisional, protested ones in review; scheduled, postponed and
  * cancelled races show no state.
  */
 export function raceState(raceStatus: number | null | undefined): StatusBadgeState | undefined {
-  if (raceStatus == null) return undefined;
-  if (raceStatus === 11) return 'official';
-  return raceStatus >= 5 && raceStatus <= 10 ? 'provisional' : undefined;
+  switch (phaseStatus(raceStatus)) {
+    case 'running':
+    case 'paused':
+    case 'unofficial':
+    case 'revised':
+      return 'provisional';
+    case 'official':
+      return 'official';
+    case 'protested':
+      return 'review';
+    default:
+      return undefined;
+  }
 }
 
 export function toGates(gates: PublicGate[] | null | undefined): GateGridGate[] | undefined {

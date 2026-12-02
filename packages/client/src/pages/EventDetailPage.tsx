@@ -357,7 +357,7 @@ export function EventDetailPage({ eventId, raceId: urlRaceId }: EventDetailPageP
 
         // Auto-select day on first load:
         //   1. Today (if today is one of the event days) — most common at the venue
-        //   2. Day with a running race (raceStatus >= 2)
+        //   2. Day with a running or paused race (utils/raceStatus)
         //   3. First upcoming day (event hasn't started yet)
         //   4. First day (past event fallback)
         if (dayInfos.length > 1 && !dayAutoSelectedRef.current) {

@@ -5,6 +5,9 @@
 
 import type { Clock } from '@czechcanoe/rvp-design-system';
 import type { RaceInfo } from '../services/api';
+import { phaseStatus, type PhaseStatus } from './raceStatus';
+
+const RUNNING = new Set<PhaseStatus>(['running', 'paused']);
 
 export interface DayInfo {
   date: string; // YYYY-MM-DD
@@ -25,7 +28,8 @@ export function formatLocalDateYMD(d: Date): string {
  *
  * Priority:
  *   1. Day whose date equals today (spectator at the venue — most common case).
- *   2. Day containing a race that's currently running (`raceStatus >= 2`).
+ *   2. Day containing a race that's running or paused now (race status read by the
+ *      contract's closed set, utils/raceStatus).
  *   3. First upcoming day (today is before the event).
  *   4. First day (today is after the event, or no other signal).
  *
@@ -50,7 +54,7 @@ export function pickDefaultDay(
   // 2. A race is currently running on some day
   const runningDay = days.find((d) =>
     races.some(
-      (r) => d.raceIds.has(r.raceId) && r.raceStatus != null && r.raceStatus >= 2
+      (r) => d.raceIds.has(r.raceId) && RUNNING.has(phaseStatus(r.raceStatus) ?? 'other')
     )
   );
   if (runningDay) return runningDay.date;

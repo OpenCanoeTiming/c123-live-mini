@@ -1,6 +1,7 @@
 import { useState, useCallback, useMemo, useRef, useEffect } from 'react';
 import { useClock } from '@czechcanoe/rvp-design-system';
 import type { PublicRace, PublicOnCourseEntry, PublicResult } from '@c123-live-mini/shared';
+import { phaseStatus, type PhaseStatus } from '../utils/raceStatus';
 
 const COOLDOWN_MS = 30_000;
 
@@ -230,30 +231,30 @@ export function useFavorites(
     prevOncourseRef.current = newMap;
   }, [oncourse, notificationsEnabled, data.favorites, raceToClass, sendNotification]);
 
-  // Track previous race statuses for race status notifications
-  const prevRaceStatusRef = useRef<Map<string, number>>(new Map());
+  // Track previous race phases (CONTRACTS §3.1 closed set) for race status notifications
+  const prevRacePhaseRef = useRef<Map<string, PhaseStatus | null>>(new Map());
 
   useEffect(() => {
     if (!notificationsEnabled) {
-      const newMap = new Map<string, number>();
+      const newMap = new Map<string, PhaseStatus | null>();
       for (const race of races) {
-        newMap.set(race.raceId, race.raceStatus);
+        newMap.set(race.raceId, phaseStatus(race.raceStatus));
       }
-      prevRaceStatusRef.current = newMap;
+      prevRacePhaseRef.current = newMap;
       return;
     }
 
-    const prevMap = prevRaceStatusRef.current;
-    const newMap = new Map<string, number>();
+    const prevMap = prevRacePhaseRef.current;
+    const newMap = new Map<string, PhaseStatus | null>();
 
     for (const race of races) {
-      newMap.set(race.raceId, race.raceStatus);
-      const prevStatus = prevMap.get(race.raceId);
-      if (prevStatus === undefined) continue;
+      const phase = phaseStatus(race.raceStatus);
+      newMap.set(race.raceId, phase);
+      if (!prevMap.has(race.raceId)) continue;
 
-      // Only trigger when status CHANGES to 10 or 11
-      if (prevStatus === race.raceStatus) continue;
-      if (race.raceStatus !== 10 && race.raceStatus !== 11) continue;
+      // Only trigger when the results become unofficial or official
+      if (prevMap.get(race.raceId) === phase) continue;
+      if (phase !== 'unofficial' && phase !== 'official') continue;
 
       // Check if any favorite has this classId
       const classId = race.classId;
@@ -261,15 +262,15 @@ export function useFavorites(
       const hasFav = data.favorites.some((f) => f.classId === classId);
       if (!hasFav) continue;
 
-      const statusText = race.raceStatus === 11 ? 'oficiální' : 'neoficiální';
+      const statusText = phase === 'official' ? 'oficiální' : 'neoficiální';
       sendNotification(
         `Výsledky ${classId}`,
         `Výsledky jsou ${statusText}`,
-        `race-status-${race.raceId}-${race.raceStatus}`,
+        `race-status-${race.raceId}-${phase}`,
       );
     }
 
-    prevRaceStatusRef.current = newMap;
+    prevRacePhaseRef.current = newMap;
   }, [races, notificationsEnabled, data.favorites, sendNotification]);
 
   return {
