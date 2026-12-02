@@ -161,6 +161,27 @@ describe('ResultList — table', () => {
     expect(screen.getByText('Detail není k dispozici')).toBeInTheDocument();
   });
 
+  it('shows the category rank next to the bib in the run detail, a dash when the rank is not known', () => {
+    const detail = {
+      time: 8520, pen: 200, total: 8720, prevTime: null, prevPen: null, prevTotal: null, prevGates: null, gates: [],
+    };
+    const data = buildData([
+      result({ name: 'Alpha A.', bib: 1, rnk: 1, catId: 'DM', catRnk: 2, time: 8520, pen: 200, total: 8720 }),
+      result({ name: 'Beta B.', bib: 2, rnk: 2, catId: 'DM', catRnk: null, time: 9000, pen: 0, total: 9000 }),
+    ]);
+    render(
+      <ResultList
+        data={data}
+        onToggleExpand={vi.fn()}
+        expandedRows={new Set(['R1-1', 'R1-2'])}
+        detailedCache={{ 'R1-1': detail, 'R1-2': detail }}
+      />
+    );
+    const ranks = screen.getAllByText((_, el) => el?.firstElementChild?.tagName === 'B' && /^(\S+) DM$/.test(el.textContent ?? ''));
+    // Changed from #159 (', DM' without a rank): the DS RunDetail shows an unknown rank as '–'.
+    expect(ranks.map((el) => el.textContent)).toEqual(['2. DM', '– DM']);
+  });
+
   it('expands every row in the detailed view', () => {
     render(<ResultList data={buildData()} onToggleExpand={vi.fn()} viewMode="detailed" />);
     expect(screen.getByRole('button', { name: 'Detail: Alpha A.' })).toHaveAttribute('aria-expanded', 'true');
