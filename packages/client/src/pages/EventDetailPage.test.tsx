@@ -148,9 +148,12 @@ describe('EventDetailPage shell', () => {
     vi.mocked(api.getCategories).mockResolvedValue([
       { catId: 'U23', name: 'U23', firstYear: null, lastYear: null, classIds: [] },
     ] as unknown as Awaited<ReturnType<typeof api.getCategories>>);
-    vi.mocked(api.getEventResults).mockImplementation(async (_e, raceId, options) =>
-      options?.catId ? { ...results(raceId), results: [] } : results(raceId)
-    );
+    vi.mocked(api.getEventResults).mockImplementation(async (_e, raceId, options) => {
+      const all = results(raceId);
+      return options?.catId
+        ? { ...all, results: [] }
+        : { ...all, results: all.results.map((r) => ({ ...r, catId: 'U23' })) };
+    });
     await renderPage();
     await userEvent.click(screen.getByRole('button', { name: /Kategorie/ }));
     await userEvent.click(screen.getByRole('menuitem', { name: /U23/ }));
