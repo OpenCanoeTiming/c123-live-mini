@@ -206,6 +206,19 @@ describe('EventDetailPage shell', () => {
     expect(screen.getByText('Startovní listina není k dispozici')).toBeInTheDocument();
   });
 
+  it('shows the start list in a panel with its search, without a Start column when nobody has a time', async () => {
+    vi.mocked(api.getStartlistMaybeBr).mockResolvedValue([
+      { startOrder: 1, bib: 7, athleteId: 'a7', name: 'Novák Jan', club: 'USK Praha', noc: null, catId: null, startTime: null },
+      { startOrder: 2, bib: 8, athleteId: 'a8', name: 'Dvořák Petr', club: null, noc: null, catId: null, startTime: null },
+    ]);
+    await renderPage();
+    await userEvent.click(within(bottomBar()).getByRole('link', { name: 'Startovka' }));
+    const table = screen.getByRole('table', { name: 'Startovní listina' });
+    expect(within(table).getByText('Dvořák Petr')).toBeInTheDocument();
+    expect(within(table).queryByRole('columnheader', { name: 'Start' })).not.toBeInTheDocument();
+    expect(screen.getByRole('searchbox', { name: 'Hledat závodníka' })).toBeInTheDocument();
+  });
+
   it('keeps the results view in the desktop view switch in sync with the BottomBar', async () => {
     await renderPage();
     await userEvent.click(within(bottomBar()).getByRole('link', { name: 'Program' }));

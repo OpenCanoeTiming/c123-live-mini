@@ -4,8 +4,6 @@ import {
   Card,
   EmptyState,
   Button,
-  FavoritesToggle,
-  SearchInput,
   useClock,
 } from '@czechcanoe/rvp-design-system';
 import { useLocation } from 'wouter';
@@ -40,7 +38,7 @@ import { EventHeader } from '../components/EventHeader';
 import { EventNav } from '../components/EventNav';
 import { ViewBottomBar } from '../components/ViewBottomBar';
 import { ResultList, type ViewMode } from '../components/ResultList';
-import { StartlistTable } from '../components/StartlistTable';
+import { StartlistPanel } from '../components/StartlistPanel';
 import { OnCoursePanel } from '../components/OnCoursePanel';
 import { ScheduleView } from '../components/ScheduleView';
 import { useEventLiveState, type EventLiveStateAction } from '../hooks/useEventLiveState';
@@ -668,13 +666,6 @@ export function EventDetailPage({ eventId, raceId: urlRaceId }: EventDetailPageP
     return categories.filter((c) => present.has(c.catId));
   }, [categories, startlist, results]);
 
-  // Search results count for startlist search input
-  const searchResultsCount = useMemo(() => {
-    if (!searchQuery.trim()) return undefined;
-    if (dataView === 'startlist') return filteredStartlist?.length;
-    return undefined;
-  }, [searchQuery, dataView, filteredStartlist]);
-
   // Classes racing on the selected day
   const filteredClassGroups = useMemo(
     () => classGroupsForDay(classGroups, days, selectedDay),
@@ -885,45 +876,20 @@ export function EventDetailPage({ eventId, raceId: urlRaceId }: EventDetailPageP
         </Card>
       )}
 
-      {resultsState === 'success' && dataView === 'startlist' && (
-        <div className={styles.startlistToolbar}>
-          <div className={styles.startlistSearch}>
-            <SearchInput
-              key={`startlist|${selectedClassId ?? ''}|${selectedCatId ?? ''}`}
-              size="sm"
-              placeholder="Hledat závodníka..."
-              onChange={setSearchQuery}
-              debounceMs={200}
-              resultsCount={searchResultsCount}
-            />
-          </div>
-          {(favorites.favoritesCount > 0 || favorites.showOnlyFavorites) && (
-            <FavoritesToggle
-              pressed={favorites.showOnlyFavorites}
-              count={favorites.favoritesCount}
-              label="Jen oblíbení"
-              onPressedChange={favorites.setShowOnlyFavorites}
-            />
-          )}
-        </div>
-      )}
-
-      {resultsState === 'success' && dataView === 'startlist' && filteredStartlist && filteredStartlist.length > 0 && (
-        <StartlistTable
-          entries={filteredStartlist}
+      {resultsState === 'success' && dataView === 'startlist' && startlist && startlist.length > 0 && (
+        <StartlistPanel
+          entries={filteredStartlist ?? []}
+          total={startlist.length}
+          filtered={Boolean(deferredSearchQuery.trim()) || favorites.showOnlyFavorites}
+          onSearchChange={setSearchQuery}
+          searchResetKey={`startlist|${selectedClassId ?? ''}|${selectedCatId ?? ''}`}
           isFavorite={favorites.isFavorite}
           onToggleFavorite={favorites.toggleFavorite}
           raceClassId={selectedRaceClassId}
+          showOnlyFavorites={favorites.showOnlyFavorites}
+          onShowOnlyFavoritesChange={favorites.setShowOnlyFavorites}
+          favoritesCount={favorites.favoritesCount}
         />
-      )}
-
-      {resultsState === 'success' && dataView === 'startlist' && startlist && startlist.length > 0 && (!filteredStartlist || filteredStartlist.length === 0) && (
-        <Card>
-          <EmptyState
-            title={favorites.showOnlyFavorites ? 'Žádní oblíbení v této startovce' : 'Žádný závodník neodpovídá hledání'}
-            description="Zkuste upravit filtry nebo hledání."
-          />
-        </Card>
       )}
 
       {resultsState === 'success' && dataView === 'startlist' && (!startlist || startlist.length === 0) && (

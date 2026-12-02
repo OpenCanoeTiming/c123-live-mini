@@ -1,112 +1,15 @@
+import { useMemo } from 'react';
 import {
-  Table,
+  AthleteName,
+  BibBadge,
   EmptyState,
   StarButton,
+  Table,
   type ColumnDef,
 } from '@czechcanoe/rvp-design-system';
 import type { StartlistDisplayRow } from '../services/api';
+import { startColumn, toStartlistRows, type StartColumn, type StartlistTableRow } from '../utils/startlist';
 import styles from './StartlistTable.module.css';
-
-function formatStartTime(isoString: string | null | undefined): string {
-  if (!isoString) return '—';
-  const date = new Date(isoString);
-  if (isNaN(date.getTime())) return isoString;
-  return `${date.getHours().toString().padStart(2, '0')}:${date.getMinutes().toString().padStart(2, '0')}`;
-}
-
-/** Stacked cell showing both BR start times */
-function BrStartTimesCell({ row }: { row: StartlistDisplayRow }) {
-  return (
-    <div className={styles.brStartStacked}>
-      <div className={styles.brStartLine}>
-        <span className={styles.brStartLabel}>1.</span>
-        <span className={styles.startTime}>{formatStartTime(row.run1StartTime)}</span>
-      </div>
-      <div className={styles.brStartLine}>
-        <span className={styles.brStartLabel}>2.</span>
-        <span className={styles.startTime}>{formatStartTime(row.run2StartTime)}</span>
-      </div>
-    </div>
-  );
-}
-
-function buildColumns(
-  hasStartTimes: boolean,
-  hasBothRuns: boolean,
-  favorites?: { isFavorite: (bib: number, classId: string) => boolean; onToggle: (bib: number, classId: string) => void; classId: string | null },
-): ColumnDef<StartlistDisplayRow>[] {
-  const cols: ColumnDef<StartlistDisplayRow>[] = [
-    {
-      key: 'startOrder',
-      header: 'Poř.',
-      width: '44px',
-      align: 'center',
-      cell: (row, rowIndex) => row.startOrder ?? rowIndex + 1,
-    },
-    {
-      key: 'bib',
-      header: 'St.č.',
-      width: '48px',
-      align: 'center',
-      cell: (row) => <span className={styles.bibBadge}>{row.bib ?? '-'}</span>,
-    },
-  ];
-
-  if (hasBothRuns) {
-    cols.push({
-      key: 'startTimes',
-      header: 'Start',
-      width: '70px',
-      cell: (row) => <BrStartTimesCell row={row} />,
-    });
-  } else if (hasStartTimes) {
-    cols.push({
-      key: 'startTime',
-      header: 'Start',
-      width: '70px',
-      cell: (row) => (
-        <span className={styles.startTime}>{formatStartTime(row.startTime)}</span>
-      ),
-    });
-  }
-
-  cols.push(
-    {
-      key: 'name',
-      header: 'Jméno',
-      cell: (row) => (
-        <div className={styles.nameCell}>
-          <div className={styles.athleteName}>
-            {row.name}
-            {favorites && row.bib != null && favorites.classId && (
-              <StarButton
-                pressed={favorites.isFavorite(row.bib, favorites.classId)}
-                label={`Oblíbený: ${row.name}`}
-                onPressedChange={() => favorites.onToggle(row.bib!, favorites.classId!)}
-              />
-            )}
-          </div>
-          {row.club && (
-            <div className={styles.athleteClub}>{row.club}</div>
-          )}
-        </div>
-      ),
-    },
-    {
-      key: 'catId',
-      header: 'Kategorie',
-      width: '80px',
-      cell: (row) =>
-        row.catId ? (
-          <span className={styles.categoryBadge}>{row.catId}</span>
-        ) : (
-          ''
-        ),
-    },
-  );
-
-  return cols;
-}
 
 interface StartlistTableProps {
   entries: StartlistDisplayRow[];
@@ -115,39 +18,91 @@ interface StartlistTableProps {
   raceClassId?: string | null;
 }
 
-export function StartlistTable({ entries, isFavorite, onToggleFavorite, raceClassId }: StartlistTableProps) {
-  if (entries.length === 0) {
-    return (
-      <EmptyState
-        title="Startovní listina je prázdná"
-        description="Zatím nebyli přiřazeni žádní závodníci."
-      />
-    );
-  }
+const EMPTY = (
+  <EmptyState size="sm" title="Startovní listina je prázdná" description="Zatím nebyli přiřazeni žádní závodníci." />
+);
 
-  const hasBothRuns = entries.some(
-    (e) => e.run1StartTime !== undefined || e.run2StartTime !== undefined
+function StartCell({ starts, column }: { starts: string[]; column: StartColumn }) {
+  if (column === 'single') return <span className={styles.time}>{starts[0]}</span>;
+  return (
+    <span className={styles.runs}>
+      {starts.map((time, i) => (
+        <span key={i} className={styles.run}>
+          <span className={styles.runLabel}>{i + 1}.</span>
+          <span className={styles.time}>{time}</span>
+        </span>
+      ))}
+    </span>
   );
-  const hasStartTimes = entries.some((e) => e.startTime != null);
-  const favoritesParam = isFavorite && onToggleFavorite
-    ? { isFavorite, onToggle: onToggleFavorite, classId: raceClassId ?? null }
-    : undefined;
-  const columns = buildColumns(hasStartTimes, hasBothRuns, favoritesParam);
-  const entriesWithKey = entries.map((e, i) => ({
-    ...e,
-    _rowKey: `${e.athleteId ?? 'x'}-${e.catId ?? 'x'}-${e.startOrder ?? i}-${i}`,
-  }));
+}
+
+/**
+ * Start list on the generic DS Table: Poř. · St. č. · ★ · Závodník (club, category tag) · Start.
+ *
+ * Interim until DS StartlistTable can leave out its Start column (see #270, G4): its
+ * columns are fixed, so the start list composes the DS Table from BibBadge, StarButton
+ * and AthleteName, and the Start column appears only when some entry has a start time.
+ */
+export function StartlistTable({ entries, isFavorite, onToggleFavorite, raceClassId = null }: StartlistTableProps) {
+  const rows = useMemo(
+    () => toStartlistRows(entries, { classId: raceClassId, isFavorite }),
+    [entries, raceClassId, isFavorite]
+  );
+  const start = useMemo(() => startColumn(entries), [entries]);
+
+  const columns = useMemo(() => {
+    const cols: ColumnDef<StartlistTableRow>[] = [
+      { key: 'order', header: 'Poř.', align: 'right', cell: (row) => row.order },
+      {
+        key: 'bib',
+        header: 'St. č.',
+        cell: (row) => (row.bib != null ? <BibBadge bib={row.bib} /> : '–'),
+      },
+    ];
+    if (onToggleFavorite && raceClassId) {
+      cols.push({
+        key: 'favorite',
+        header: <span className={styles.srOnly}>Oblíbení</span>,
+        cell: (row) =>
+          row.favorite !== undefined &&
+          row.bib != null && (
+            <StarButton
+              pressed={row.favorite}
+              label={`Oblíbený: ${row.name}`}
+              onPressedChange={() => onToggleFavorite(row.bib!, raceClassId)}
+            />
+          ),
+      });
+    }
+    cols.push({
+      key: 'name',
+      header: 'Závodník',
+      cell: (row) => (
+        <AthleteName
+          name={row.name}
+          categoryTag={row.categoryTag ?? undefined}
+          secondary={row.club ?? undefined}
+        />
+      ),
+    });
+    if (start !== 'none') {
+      cols.push({
+        key: 'start',
+        header: 'Start',
+        cell: (row) => <StartCell starts={row.starts} column={start} />,
+      });
+    }
+    return cols;
+  }, [onToggleFavorite, raceClassId, start]);
 
   return (
-    <div className={styles.startlistCard}>
-      <Table
-        columns={columns}
-        data={entriesWithKey}
-        rowKey="_rowKey"
-        size="sm"
-        hoverable
-        variant="striped"
-      />
-    </div>
+    <Table
+      columns={columns}
+      data={rows}
+      rowKey="id"
+      size="sm"
+      caption="Startovní listina"
+      emptyState={EMPTY}
+    />
   );
 }

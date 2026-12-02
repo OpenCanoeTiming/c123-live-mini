@@ -7,18 +7,3 @@
   gap: var(--csk-space-2);
   padding-block: var(--csk-space-2);
 }
-
-/* Toolbar row above startlist: search input + favorites toggle */
-.startlistToolbar {
-  display: flex;
-  align-items: center;
-  gap: var(--csk-space-2);
-  flex-wrap: wrap;
-}
-
-/* Standalone search for startlist view */
-.startlistSearch {
-  flex: 1;
-  min-width: 8rem;
-  max-width: 20rem;
-}
