@@ -4,6 +4,7 @@ import {
   raceState,
   resolveBrRuns,
   resultsProgress,
+  resultsProgressCounts,
   rowId,
   seconds,
   sortMarksLast,
@@ -403,6 +404,18 @@ describe('raceState', () => {
     expect(raceState(11)).toBe('official');
     expect(raceState(12)).toBeUndefined();
     expect(raceState(null)).toBeUndefined();
+  });
+});
+
+describe('resultsProgressCounts', () => {
+  it('gives the phase and the finished count for the programme', () => {
+    expect(
+      resultsProgressCounts({
+        raceType: 'best-run-1',
+        results: [makeResult({ total: 9000 }), makeResult({ total: null, status: 'DNS' })],
+        starters: 0,
+      })
+    ).toEqual({ phase: 'po 1. jízdě', done: 1, total: 2 });
   });
 });
 

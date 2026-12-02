@@ -227,6 +227,23 @@ describe('EventDetailPage shell', () => {
     expect(within(bottomBar()).getByRole('link', { name: 'Program' })).toHaveAttribute('aria-current', 'page');
   });
 
+  it('marks the selected race in the programme and opens another race from it in the results', async () => {
+    await renderPage();
+    await userEvent.click(within(bottomBar()).getByRole('link', { name: 'Program' }));
+    const program = screen.getByRole('group', { name: 'Program' });
+    const links = within(program).getAllByRole('link');
+    expect(links.map((a) => a.getAttribute('aria-current'))).toEqual(['page', null, null]);
+    // The selected race carries its progress.
+    expect(within(program).getByText(/1 z 1 v cíli/)).toBeInTheDocument();
+
+    await userEvent.click(within(program).getByRole('link', { name: 'C1 ženy' }));
+    expect(window.location.hash).toBe('#/events/e1/race/C1Z_F');
+    const views = screen.getByRole('radiogroup', { name: 'Zobrazení dat' });
+    expect(within(views).getByRole('radio', { name: 'Výsledky' })).toHaveAttribute('aria-checked', 'true');
+    const classes = screen.getByRole('navigation', { name: 'Třída' });
+    expect(within(classes).getByRole('tab', { name: 'C1 ženy' })).toHaveAttribute('aria-selected', 'true');
+  });
+
   it('shows no results before the start of an event that is still a start list', async () => {
     mockApi('startlist');
     window.location.hash = '#/events/e1';
