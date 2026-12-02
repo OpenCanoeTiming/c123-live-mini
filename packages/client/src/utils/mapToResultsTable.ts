@@ -276,13 +276,15 @@ export interface ResultsProgressInput {
   starters: number;
 }
 
-/**
- * Progress note of the status line (MIGRATION note d): "po 2. jízdě · 8 z 24 v cíli".
- * BR races count the run of the race (the second runs on BR2); other races
- * lead with their round. "v cíli" = a run time or a finish status (DNF, DSQ…),
- * not a DNS.
- */
-export function resultsProgress({ raceType, results, starters }: ResultsProgressInput): string {
+export interface ResultsProgressCounts {
+  /** "po 2. jízdě", "po 1. jízdě" or the round label ('' when unknown). */
+  phase: string;
+  done: number;
+  total: number;
+}
+
+/** Phase and "N z M v cíli" counts of a race (status line and programme). */
+export function resultsProgressCounts({ raceType, results, starters }: ResultsProgressInput): ResultsProgressCounts {
   let phase: string;
   let done: number;
   if (raceType === 'best-run-2') {
@@ -292,7 +294,17 @@ export function resultsProgress({ raceType, results, starters }: ResultsProgress
     phase = raceType === 'best-run-1' ? 'po 1. jízdě' : getRaceTypeLabel(raceType);
     done = results.filter((r) => finished({ total: r.total ?? null, pen: null, status: r.status ?? null })).length;
   }
-  const total = starters > 0 ? starters : results.length;
+  return { phase, done, total: starters > 0 ? starters : results.length };
+}
+
+/**
+ * Progress note of the status line (MIGRATION note d): "po 2. jízdě · 8 z 24 v cíli".
+ * BR races count the run of the race (the second runs on BR2); other races
+ * lead with their round. "v cíli" = a run time or a finish status (DNF, DSQ…),
+ * not a DNS.
+ */
+export function resultsProgress(input: ResultsProgressInput): string {
+  const { phase, done, total } = resultsProgressCounts(input);
   const count = `${done} z ${total} v cíli`;
   return phase ? `${phase} · ${count}` : count;
 }

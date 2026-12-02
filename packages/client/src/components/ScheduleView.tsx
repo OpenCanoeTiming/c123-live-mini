@@ -1,120 +1,93 @@
-/**
- * ScheduleView Component
- *
- * Displays the race program/schedule for an event.
- * Groups races by day, shows correct per-race status badges.
- */
-
-import { Card, Badge } from '@czechcanoe/rvp-design-system';
+import { useId, useMemo, type MouseEvent } from 'react';
+import { Badge, Card, StatusBadge } from '@czechcanoe/rvp-design-system';
 import type { RaceInfo } from '../services/api';
-import { getRaceTypeLabel } from '../utils/raceTypeLabels';
+import { toProgramDays, type ProgramOptions, type ProgramRow } from '../utils/program';
 import styles from './ScheduleView.module.css';
 
 interface ScheduleViewProps {
   races: RaceInfo[];
   classNameMap: Record<string, string>;
+  eventId: string;
   currentRaceId?: string | null;
+  /** Finished / total of the selected race, from its loaded results. */
+  progress?: ProgramOptions['progress'];
+  /** A plain click on a race opens it in place (class, race, results view). */
   onRaceClick?: (raceId: string) => void;
 }
 
-function formatStartTime(isoString: string | null): string {
-  if (!isoString) return '—';
-  const date = new Date(isoString);
-  if (isNaN(date.getTime())) return isoString;
-  return `${date.getHours().toString().padStart(2, '0')}:${date.getMinutes().toString().padStart(2, '0')}`;
+function isPlainClick(e: MouseEvent): boolean {
+  return !e.defaultPrevented && e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey;
 }
 
-function formatDayHeader(isoString: string): string {
-  const date = new Date(isoString + 'T00:00:00');
-  if (isNaN(date.getTime())) return isoString;
-  const dayNames = ['Neděle', 'Pondělí', 'Úterý', 'Středa', 'Čtvrtek', 'Pátek', 'Sobota'];
-  const dayName = dayNames[date.getDay()];
-  return `${dayName} ${date.getDate()}.${date.getMonth() + 1}.`;
-}
+/**
+ * Event programme: one card per day, one row per race (time · class and round ·
+ * state), every row a real link to the race.
+ *
+ * Interim until DS ProgramList has a current item (ProgramItem.current + aria-current,
+ * see #270, G3): the list mirrors ProgramList with DS Card, StatusBadge and Badge on
+ * the app's own elements, so the selected race can be highlighted and marked.
+ */
+export function ScheduleView({ races, classNameMap, eventId, currentRaceId, progress, onRaceClick }: ScheduleViewProps) {
+  const idPrefix = useId();
+  const days = useMemo(
+    () => toProgramDays(races, { eventId, classNameMap, currentRaceId, progress }),
+    [races, eventId, classNameMap, currentRaceId, progress]
+  );
 
-function getRaceStatusBadge(raceStatus: number, isCurrent: boolean) {
-  if (isCurrent) return <Badge variant="primary" size="sm">Aktuální</Badge>;
-  if (raceStatus >= 12) return <Badge variant="success" size="sm">Oficiální</Badge>;
-  if (raceStatus >= 11) return <Badge variant="default" size="sm">Neoficiální</Badge>;
-  if (raceStatus >= 4) return <Badge variant="default" size="sm">Neoficiální</Badge>;
-  if (raceStatus >= 2) return <Badge variant="primary" size="sm">Probíhá</Badge>;
-  return null;
-}
-
-interface DayGroup {
-  date: string;
-  races: RaceInfo[];
-}
-
-function groupByDay(races: RaceInfo[]): DayGroup[] {
-  const groups = new Map<string, RaceInfo[]>();
-
-  for (const race of races) {
-    let dateKey = '__unknown__';
-    if (race.startTime) {
-      const d = new Date(race.startTime);
-      if (!isNaN(d.getTime())) {
-        dateKey = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-      }
-    }
-    const existing = groups.get(dateKey);
-    if (existing) {
-      existing.push(race);
-    } else {
-      groups.set(dateKey, [race]);
-    }
-  }
-
-  return [...groups.entries()]
-    .sort(([a], [b]) => a.localeCompare(b))
-    .map(([date, dayRaces]) => ({ date, races: dayRaces }));
-}
-
-export function ScheduleView({ races, classNameMap, currentRaceId, onRaceClick }: ScheduleViewProps) {
-  const sorted = [...races].sort((a, b) => (a.raceOrder ?? 0) - (b.raceOrder ?? 0));
-  const dayGroups = groupByDay(sorted);
-  const hasMultipleDays = dayGroups.length > 1 || (dayGroups.length === 1 && dayGroups[0].date !== '__unknown__');
-
-  const renderRaceItem = (race: RaceInfo) => {
-    const className = classNameMap[race.classId ?? ''] ?? race.classId ?? '';
-    const raceLabel = getRaceTypeLabel(race.raceType);
-    const isCurrent = race.raceId === currentRaceId;
-
+  const renderRow = (row: ProgramRow) => {
+    const second = [row.subtitle, row.progress].filter(Boolean).join(' · ');
     return (
-      <div
-        key={race.raceId}
-        className={`${styles.scheduleItem} ${isCurrent ? styles.currentRace : ''} ${onRaceClick ? styles.clickable : ''}`}
-        onClick={onRaceClick ? () => onRaceClick(race.raceId) : undefined}
-      >
-        <div className={styles.timeCol}>
-          <span className={styles.startTime}>{formatStartTime(race.startTime)}</span>
-        </div>
-        <div className={styles.infoCol}>
-          <span className={styles.raceName}>{className}</span>
-          {raceLabel && <span className={styles.raceType}>{raceLabel}</span>}
-        </div>
-        <div className={styles.statusCol}>
-          {getRaceStatusBadge(race.raceStatus, isCurrent)}
-        </div>
-      </div>
+      <li key={row.raceId} className={row.current ? `${styles.item} ${styles.current}` : styles.item}>
+        <span className={styles.time}>{row.time}</span>
+        <span className={styles.text}>
+          <a
+            className={styles.link}
+            href={row.href}
+            aria-current={row.current ? 'page' : undefined}
+            onClick={(e) => {
+              if (!onRaceClick || !isPlainClick(e)) return;
+              e.preventDefault();
+              onRaceClick(row.raceId);
+            }}
+          >
+            {row.title}
+          </a>
+          {second && <span className={styles.sub}>{second}</span>}
+        </span>
+        <span className={styles.badges}>
+          {row.current && (
+            <Badge variant="primary" size="sm">
+              Aktuální
+            </Badge>
+          )}
+          {row.state && <StatusBadge state={row.state.state} label={row.state.label} size="sm" />}
+        </span>
+      </li>
     );
   };
 
   return (
-    <Card>
-      <div className={styles.scheduleList}>
-        {hasMultipleDays
-          ? dayGroups.map((group) => (
-              <div key={group.date}>
-                {group.date !== '__unknown__' && (
-                  <div className={styles.dayHeader}>{formatDayHeader(group.date)}</div>
-                )}
-                {group.races.map(renderRaceItem)}
-              </div>
-            ))
-          : sorted.map(renderRaceItem)
-        }
-      </div>
-    </Card>
+    <div className={styles.program} role="group" aria-label="Program">
+      {days.map((day, d) => {
+        const headingId = `${idPrefix}-day-${d}`;
+        return (
+          <Card
+            key={day.key}
+            padding="none"
+            role="group"
+            aria-labelledby={day.label ? headingId : undefined}
+            header={
+              day.label && (
+                <h2 id={headingId} className={styles.dayLabel}>
+                  {day.label}
+                </h2>
+              )
+            }
+          >
+            <ul className={styles.items}>{day.rows.map(renderRow)}</ul>
+          </Card>
+        );
+      })}
+    </div>
   );
 }

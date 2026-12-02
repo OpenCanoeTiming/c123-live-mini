@@ -32,7 +32,7 @@ import {
   roundItems,
 } from '../utils/eventNav';
 import { startedOnCourse } from '../utils/onCourse';
-import { raceState, resultsProgress } from '../utils/mapToResultsTable';
+import { raceState, resultsProgress, resultsProgressCounts } from '../utils/mapToResultsTable';
 import { AppShell } from '../components/AppShell';
 import { EventHeader } from '../components/EventHeader';
 import { EventNav } from '../components/EventNav';
@@ -666,6 +666,19 @@ export function EventDetailPage({ eventId, raceId: urlRaceId }: EventDetailPageP
     return categories.filter((c) => present.has(c.catId));
   }, [categories, startlist, results]);
 
+  // Progress of the selected race for the programme; only without a category, whose
+  // results and starters cover part of the race.
+  const programProgress = useMemo(() => {
+    if (!results || selectedCatId || !selectedRaceId || results.results.length === 0) return undefined;
+    const raceType = races.find((r) => r.raceId === selectedRaceId)?.raceType ?? results.race.raceType;
+    const { done, total } = resultsProgressCounts({
+      raceType,
+      results: results.results,
+      starters: startlist?.length ?? 0,
+    });
+    return { raceId: selectedRaceId, done, total };
+  }, [results, selectedCatId, selectedRaceId, races, startlist]);
+
   // Classes racing on the selected day
   const filteredClassGroups = useMemo(
     () => classGroupsForDay(classGroups, days, selectedDay),
@@ -905,7 +918,9 @@ export function EventDetailPage({ eventId, raceId: urlRaceId }: EventDetailPageP
         <ScheduleView
           races={races}
           classNameMap={classNameMap}
+          eventId={eventId}
           currentRaceId={selectedRaceId}
+          progress={programProgress}
           onRaceClick={(raceId) => {
             const race = races.find((r) => r.raceId === raceId);
             if (race) {
