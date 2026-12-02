@@ -2,7 +2,7 @@
  * @vitest-environment jsdom
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { act, render, screen, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Router } from 'wouter';
 import { useHashLocation } from 'wouter/use-hash-location';
@@ -263,6 +263,33 @@ describe('EventDetailPage shell', () => {
 
     await userEvent.click(within(daySwitch).getByRole('radio', { name: 'Ne 19.4.' }));
     expect(window.location.hash).toBe('#/events/e1/race/K1M_F');
+  });
+
+  it.each(['Na trati', 'Program'])('stays in the event-wide view %s when switching to another day', async (view) => {
+    vi.mocked(api.getEventDetails).mockResolvedValue({
+      event: makeEvent('running'),
+      classes: [
+        { classId: 'K1M', name: 'K1 muži', longTitle: null, categories: [] },
+        { classId: 'C1Z', name: 'C1 ženy', longTitle: null, categories: [] },
+      ],
+      races: [
+        race('K1M_Q', 'K1M', 'qualification', 1),
+        race('C1Z_F', 'C1Z', 'final', 2),
+        { ...race('K1M_F', 'K1M', 'final', 3), startTime: '2026-04-19T09:00:00Z' },
+      ],
+    } as unknown as Awaited<ReturnType<typeof api.getEventDetails>>);
+    await renderPage();
+    await userEvent.click(within(bottomBar()).getByRole('link', { name: view }));
+
+    const daySwitch = screen.getByRole('radiogroup', { name: 'Den' });
+    await userEvent.click(within(daySwitch).getByRole('radio', { name: 'Ne 19.4.' }));
+    // The race of the other day loads in the background for the per-race views.
+    await waitFor(() => expect(api.getEventResults).toHaveBeenCalledWith('e1', 'K1M_F', expect.anything()));
+    await act(async () => {});
+
+    expect(within(bottomBar()).getByRole('link', { name: view })).toHaveAttribute('aria-current', 'page');
+    const views = screen.getByRole('radiogroup', { name: 'Zobrazení dat' });
+    expect(within(views).getByRole('radio', { name: view })).toHaveAttribute('aria-checked', 'true');
   });
 
   it('marks the selected race in the programme and opens another race from it in the results', async () => {
