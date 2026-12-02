@@ -1,0 +1,199 @@
+/**
+ * @vitest-environment jsdom
+ */
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { act, render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { Router } from 'wouter';
+import { useHashLocation } from 'wouter/use-hash-location';
+import { ClockProvider, createTestClock, type TestClock } from '@czechcanoe/rvp-design-system';
+import type { ConnectionState } from '../hooks/useEventWebSocket';
+import type { EventDetail, RaceInfo, ResultsResponse } from '../services/api';
+
+// Assertions use roles and visible text only, never DS-internal class names.
+
+const ws = vi.hoisted(() => ({ state: 'connected' as ConnectionState }));
+
+vi.mock('../hooks/useEventWebSocket', () => ({
+  useEventWebSocket: () => ({ connectionState: ws.state }),
+}));
+
+vi.mock('../services/api', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../services/api')>();
+  return {
+    ...actual,
+    getEventDetails: vi.fn(),
+    getCategories: vi.fn(),
+    getEventResults: vi.fn(),
+    getStartlistMaybeBr: vi.fn(),
+    getOnCourse: vi.fn(),
+  };
+});
+
+import * as api from '../services/api';
+import { EventDetailPage } from './EventDetailPage';
+
+const NOW = Date.UTC(2026, 3, 18, 10, 0, 0);
+
+function race(raceId: string, classId: string, raceType: RaceInfo['raceType'], raceOrder: number): RaceInfo {
+  return { raceId, classId, raceType, raceOrder, startTime: '2026-04-18T09:00:00Z', raceStatus: 3 };
+}
+
+const races: RaceInfo[] = [
+  race('K1M_Q', 'K1M', 'qualification', 1),
+  race('K1M_F', 'K1M', 'final', 3),
+  race('C1Z_F', 'C1Z', 'final', 2),
+];
+
+function makeEvent(status: EventDetail['status'] = 'running'): EventDetail {
+  return {
+    eventId: 'e1',
+    mainTitle: 'Jarní slalom',
+    subTitle: null,
+    location: 'Troja',
+    facility: null,
+    startDate: '2026-04-18',
+    endDate: null,
+    discipline: null,
+    status,
+    imageUrl: null,
+  };
+}
+
+function results(raceId: string): ResultsResponse {
+  return {
+    race: { raceId, classId: raceId.split('_')[0], raceType: 'final', raceStatus: 3 },
+    results: [
+      {
+        rnk: 1, bib: 7, athleteId: 'a7', name: 'Novák Jan', club: 'USK Praha', noc: null,
+        catId: null, catRnk: null, time: 9000, pen: 0, total: 9000,
+        totalBehind: null, catTotalBehind: null, status: null,
+      },
+    ],
+  } as ResultsResponse;
+}
+
+let clock: TestClock;
+
+function mockApi(status: EventDetail['status'] = 'running') {
+  vi.mocked(api.getEventDetails).mockResolvedValue({
+    event: makeEvent(status),
+    classes: [
+      { classId: 'K1M', name: 'K1 muži', longTitle: null, categories: [] },
+      { classId: 'C1Z', name: 'C1 ženy', longTitle: null, categories: [] },
+    ],
+    races,
+  } as unknown as Awaited<ReturnType<typeof api.getEventDetails>>);
+  vi.mocked(api.getCategories).mockResolvedValue([]);
+  vi.mocked(api.getEventResults).mockImplementation(async (_e, raceId) => results(raceId));
+  vi.mocked(api.getStartlistMaybeBr).mockResolvedValue([]);
+  vi.mocked(api.getOnCourse).mockResolvedValue([]);
+}
+
+async function renderPage(raceId?: string) {
+  window.location.hash = raceId ? `#/events/e1/race/${raceId}` : '#/events/e1';
+  render(
+    <ClockProvider clock={clock}>
+      <Router hook={useHashLocation}>
+        <EventDetailPage eventId="e1" raceId={raceId} />
+      </Router>
+    </ClockProvider>
+  );
+  await screen.findByText('Jarní slalom');
+  await screen.findByText('Novák Jan');
+}
+
+function bottomBar() {
+  return screen.getByRole('navigation', { name: 'Zobrazení dat' });
+}
+
+beforeEach(() => {
+  ws.state = 'connected';
+  clock = createTestClock({ now: NOW });
+  localStorage.clear();
+  mockApi();
+});
+
+afterEach(() => {
+  vi.clearAllMocks();
+});
+
+describe('EventDetailPage shell', () => {
+  it('shows the event in the header and in the browser title', async () => {
+    await renderPage();
+    expect(document.title).toBe('Jarní slalom — ČSK Live');
+    expect(screen.getByRole('link', { name: /Závody/ })).toHaveAttribute('href', '#/');
+    expect(screen.getByText('Live')).toBeInTheDocument();
+  });
+
+  it('shows how old the data is, measured from the REST load on the injected clock', async () => {
+    await renderPage();
+    act(() => clock.advance(5_000));
+    expect(screen.getByText(/před 5 s/)).toBeInTheDocument();
+  });
+
+  it('always offers the four views in the BottomBar, linked to the current race', async () => {
+    await renderPage();
+    const links = within(bottomBar()).getAllByRole('link');
+    expect(links.map((a) => a.textContent)).toEqual(['Výsledky', 'Startovka', 'Na trati', 'Program']);
+    for (const link of links) expect(link).toHaveAttribute('href', '#/events/e1/race/K1M_Q');
+  });
+
+  it('switches classes with the class tabs and puts the race into the URL', async () => {
+    await renderPage();
+    const classes = screen.getByRole('navigation', { name: 'Třída' });
+    await userEvent.click(within(classes).getByRole('tab', { name: 'C1 ženy' }));
+    expect(window.location.hash).toBe('#/events/e1/race/C1Z_F');
+  });
+
+  it('switches rounds of the class and puts the race into the URL', async () => {
+    await renderPage();
+    const rounds = screen.getByRole('radiogroup', { name: 'Kolo' });
+    await userEvent.click(within(rounds).getByRole('radio', { name: 'Finále' }));
+    expect(window.location.hash).toBe('#/events/e1/race/K1M_F');
+  });
+
+  it('opens a deep-linked race with its class selected', async () => {
+    await renderPage('C1Z_F');
+    const classes = screen.getByRole('navigation', { name: 'Třída' });
+    expect(within(classes).getByRole('tab', { name: 'C1 ženy' })).toHaveAttribute('aria-selected', 'true');
+  });
+
+  it('shows an empty on-course view when nobody is on the water', async () => {
+    await renderPage();
+    await userEvent.click(within(bottomBar()).getByRole('link', { name: 'Na trati' }));
+    expect(screen.getByText('Na trati nikdo není')).toBeInTheDocument();
+    expect(screen.queryByText('Novák Jan')).not.toBeInTheDocument();
+    // The on-course view covers the whole event: no class tabs.
+    expect(screen.queryByRole('navigation', { name: 'Třída' })).not.toBeInTheDocument();
+  });
+
+  it('shows an empty start-list view when there is no start list', async () => {
+    await renderPage();
+    await userEvent.click(within(bottomBar()).getByRole('link', { name: 'Startovka' }));
+    expect(screen.getByText('Startovní listina není k dispozici')).toBeInTheDocument();
+  });
+
+  it('keeps the results view in the desktop view switch in sync with the BottomBar', async () => {
+    await renderPage();
+    await userEvent.click(within(bottomBar()).getByRole('link', { name: 'Program' }));
+    const views = screen.getByRole('radiogroup', { name: 'Zobrazení dat' });
+    expect(within(views).getByRole('radio', { name: 'Program' })).toHaveAttribute('aria-checked', 'true');
+    expect(within(bottomBar()).getByRole('link', { name: 'Program' })).toHaveAttribute('aria-current', 'page');
+  });
+
+  it('shows no results before the start of an event that is still a start list', async () => {
+    mockApi('startlist');
+    window.location.hash = '#/events/e1';
+    render(
+      <ClockProvider clock={clock}>
+        <Router hook={useHashLocation}>
+          <EventDetailPage eventId="e1" />
+        </Router>
+      </ClockProvider>
+    );
+    expect(await screen.findByText('Výsledky se zobrazí po zahájení závodu.')).toBeInTheDocument();
+    expect(screen.queryByText('Novák Jan')).not.toBeInTheDocument();
+    expect(screen.getByText('Startovní listina')).toBeInTheDocument();
+  });
+});
