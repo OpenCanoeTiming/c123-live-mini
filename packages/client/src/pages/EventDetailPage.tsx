@@ -31,7 +31,8 @@ import {
   navVisibility,
   roundItems,
 } from '../utils/eventNav';
-import { startedOnCourse } from '../utils/onCourse';
+import { startedOnCourse, toOnCourseView } from '../utils/onCourse';
+import { liveConnection } from '../utils/eventHeader';
 import { raceState, resultsProgress, resultsProgressCounts } from '../utils/mapToResultsTable';
 import { AppShell } from '../components/AppShell';
 import { EventHeader } from '../components/EventHeader';
@@ -195,7 +196,7 @@ export function EventDetailPage({ eventId, raceId: urlRaceId }: EventDetailPageP
         if (eventId) {
           getOnCourse(eventId)
             .then((oncourseData) => {
-              dispatch({ type: 'SET_ONCOURSE', payload: oncourseData });
+              dispatch({ type: 'SET_ONCOURSE', payload: oncourseData, receivedAt: clock.now() });
             })
             .catch((err) => {
               console.error('[EventDetailPage] Failed to re-fetch oncourse after WS_FULL:', err);
@@ -204,7 +205,7 @@ export function EventDetailPage({ eventId, raceId: urlRaceId }: EventDetailPageP
         break;
 
       case 'diff':
-        dispatch({ type: 'WS_DIFF', payload: message.data });
+        dispatch({ type: 'WS_DIFF', payload: message.data, receivedAt: clock.now() });
         break;
 
       case 'refresh':
@@ -213,7 +214,7 @@ export function EventDetailPage({ eventId, raceId: urlRaceId }: EventDetailPageP
         if (eventId) {
           getOnCourse(eventId)
             .then((oncourseData) => {
-              dispatch({ type: 'SET_ONCOURSE', payload: oncourseData });
+              dispatch({ type: 'SET_ONCOURSE', payload: oncourseData, receivedAt: clock.now() });
             })
             .catch((err) => {
               console.error('[EventDetailPage] Failed to re-fetch oncourse:', err);
@@ -221,7 +222,7 @@ export function EventDetailPage({ eventId, raceId: urlRaceId }: EventDetailPageP
         }
         break;
     }
-  }, [dispatch, eventId, selectedRaceId, selectedCatId, expandedRows, viewMode, markReceived]);
+  }, [dispatch, eventId, selectedRaceId, selectedCatId, expandedRows, viewMode, markReceived, clock]);
 
   // Connect WebSocket for running/startlist events
   const shouldConnect = eventDetail && (eventDetail.status === 'running' || eventDetail.status === 'startlist');
@@ -273,7 +274,7 @@ export function EventDetailPage({ eventId, raceId: urlRaceId }: EventDetailPageP
             }
           }
           const oncourseData = await getOnCourse(eventId);
-          dispatch({ type: 'SET_ONCOURSE', payload: oncourseData });
+          dispatch({ type: 'SET_ONCOURSE', payload: oncourseData, receivedAt: clock.now() });
         } catch (err) {
           console.error('[EventDetailPage] Polling failed:', err);
         }
@@ -294,7 +295,7 @@ export function EventDetailPage({ eventId, raceId: urlRaceId }: EventDetailPageP
         pollingIntervalRef.current = null;
       }
     };
-  }, [connectionState, shouldConnect, eventId, selectedRaceId, dispatch, markReceived]);
+  }, [connectionState, shouldConnect, eventId, selectedRaceId, dispatch, markReceived, clock]);
 
   // Fetch detailed data when view mode changes to 'detailed'
   useEffect(() => {
@@ -395,7 +396,7 @@ export function EventDetailPage({ eventId, raceId: urlRaceId }: EventDetailPageP
           getOnCourse(eventId)
             .then((oncourseData) => {
               if (cancelled) return;
-              dispatch({ type: 'SET_ONCOURSE', payload: oncourseData });
+              dispatch({ type: 'SET_ONCOURSE', payload: oncourseData, receivedAt: clock.now() });
             })
             .catch((err) => {
               console.error('[EventDetailPage] Failed to load oncourse:', err);
@@ -618,6 +619,12 @@ export function EventDetailPage({ eventId, raceId: urlRaceId }: EventDetailPageP
     return map;
   }, [liveState.classes]);
 
+  // Riders on course, labelled by their own race (never by the selected class)
+  const onCourse = useMemo(
+    () => toOnCourseView(liveState.oncourse, races, classNameMap),
+    [liveState.oncourse, races, classNameMap]
+  );
+
   // Search filter (uses deferred query for responsiveness)
   const filteredResults: ResultsResponse | null = useMemo(() => {
     if (!results) return null;
@@ -771,6 +778,8 @@ export function EventDetailPage({ eventId, raceId: urlRaceId }: EventDetailPageP
   });
   const raceHref = selectedRaceId ? `#/events/${eventId}/race/${selectedRaceId}` : `#/events/${eventId}`;
   const startedCount = startedOnCourse(liveState.oncourse).length;
+  // Without live data the on-course riders stay and the panel says since when (as the header does).
+  const onCourseStale = Boolean(shouldConnect) && liveConnection(connectionState, hasConnected).stale;
   // Results of a start-list event are start entries: the results view shows its empty state.
   const showResults = resultsShown(results?.results.length ?? 0, eventDetail?.status);
   // With a category selected the panel stays even without rows, so the filter can be cleared in place.
@@ -815,9 +824,12 @@ export function EventDetailPage({ eventId, raceId: urlRaceId }: EventDetailPageP
     >
     <section className={styles.pageWrapper}>
       <OnCoursePanel
-        oncourse={liveState.oncourse}
+        riders={onCourse.riders}
+        phaseLabel={onCourse.phaseLabel}
         isOpen={oncoursePanelOpen}
-        onToggle={() => setOncoursePanelOpen(!oncoursePanelOpen)}
+        onToggle={() => setOncoursePanelOpen((open) => !open)}
+        receivedAt={liveState.oncourseReceivedAt}
+        stale={onCourseStale}
       />
 
       {dataView === 'oncourse' && startedCount === 0 && (

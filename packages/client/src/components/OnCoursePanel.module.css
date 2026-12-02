@@ -1,155 +1,203 @@
-/**
- * OnCoursePanel compact layout styles
- */
+/* On-course panel (interim until DS OnCourseRider has a total and a live rank, see #270, G1 + G2).
+   Mirrors DS OnCoursePanel / OnCourseRider: a list on phones, three columns from 640 px of
+   the panel's own width; red only through the running time. Tokens only. */
+
+.panel {
+  container: oncourse / inline-size;
+  box-sizing: border-box;
+  overflow: hidden;
+  background: var(--csk-color-surface);
+  border: 1px solid var(--csk-color-info);
+  border-radius: var(--csk-radius-lg);
+  color: var(--csk-color-text);
+}
+
+/* Stale: the frame goes neutral, nothing else disappears */
+.stale {
+  border-color: var(--csk-color-border);
+}
 
 .header {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: var(--csk-spacing-2, 0.5rem);
+  gap: var(--csk-space-2);
+  padding: var(--csk-space-2) var(--csk-space-3);
+  border-bottom: 1px solid var(--csk-color-border-2);
+  font-size: var(--csk-text-xs);
 }
 
-.label {
-  font-size: var(--csk-font-size-sm, 0.875rem);
-  font-weight: var(--csk-font-weight-semibold, 600);
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: var(--color-energy-500, #f97316);
+.headerCollapsed {
+  border-bottom: 0;
 }
 
-.toggleButton {
+.toggle {
   display: inline-flex;
   align-items: center;
-  justify-content: center;
-  width: 2rem;
-  height: 2rem;
-  border: none;
-  background: transparent;
+  gap: var(--csk-space-2);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: var(--csk-color-brand);
   cursor: pointer;
-  color: var(--csk-color-text-secondary, #525252);
-  border-radius: var(--csk-radius-sm, 4px);
-  transition: background-color 0.15s ease, color 0.15s ease;
-  flex-shrink: 0;
 }
 
-.toggleButton:hover {
-  background-color: var(--csk-color-bg-secondary, #f5f5f5);
-  color: var(--csk-color-on-surface, #171717);
+.stale .toggle {
+  color: var(--csk-color-text-3);
+}
+
+.toggle:focus-visible {
+  outline: 2px solid var(--csk-color-brand);
+  outline-offset: 2px;
+  border-radius: var(--csk-radius-sm);
+}
+
+.title {
+  font-weight: var(--csk-font-weight-semibold);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
 }
 
 .chevron {
-  font-size: 1.25rem;
-  line-height: 1;
-  display: inline-block;
-  transform: rotate(-90deg);
-  transition: transform 0.2s ease;
-  font-style: normal;
+  width: 6px;
+  height: 6px;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: rotate(45deg);
+  margin-top: -3px;
 }
 
-.chevronOpen {
-  transform: rotate(90deg);
+.chevronCollapsed {
+  transform: rotate(-45deg);
+  margin-top: 0;
 }
 
-.panelContent {
-  margin-top: 0.5rem;
+.meta {
+  margin-left: auto;
+  color: var(--csk-color-text-3);
+}
+
+.subheader {
+  padding: var(--csk-space-1) var(--csk-space-3);
+  border-bottom: 1px solid var(--csk-color-border-2);
+  font-size: var(--csk-text-xs);
+  color: var(--csk-color-text-3);
+}
+
+.riders {
   display: flex;
   flex-direction: column;
-  gap: 0.375rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
-@keyframes fadeSlideIn {
-  0% { opacity: 0; transform: translateY(-6px); }
-  100% { opacity: 1; transform: translateY(0); }
+.item {
+  min-width: 0;
+  border-bottom: 1px solid var(--csk-color-border-2);
 }
 
-.entry {
-  padding: 0.5rem 0.625rem;
-  background-color: var(--csk-color-bg-secondary, #f5f5f5);
-  border: 1px solid var(--csk-color-border-secondary, #e5e5e5);
-  border-radius: var(--csk-radius-sm, 4px);
+.item:last-child {
+  border-bottom: 0;
+}
+
+/* Desktop: three columns; further riders wrap to new rows, none is hidden */
+@container oncourse (min-width: 640px) {
+  .riders {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .item {
+    border-bottom: 1px solid var(--csk-color-border-2);
+    border-right: 1px solid var(--csk-color-border-2);
+  }
+
+  .item:nth-child(3n) {
+    border-right: 0;
+  }
+
+  /* No rule under the last row */
+  .item:nth-last-child(-n + 3):nth-child(3n + 1),
+  .item:nth-last-child(-n + 3):nth-child(3n + 1) ~ .item {
+    border-bottom: 0;
+  }
+}
+
+/* One rider: bib and name, then the result; the gates under both. The result (G1 "time +pen =
+   total", longer than the DS running time) moves under the name when the row cannot keep the
+   name readable, e.g. a frozen time with its age on a phone or a three-column desktop panel. */
+.rider {
   display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
-  animation: fadeSlideIn 0.3s ease-out;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--csk-space-1) var(--csk-space-2);
+  min-width: 0;
+  box-sizing: border-box;
+  padding: var(--csk-space-2) var(--csk-space-3);
 }
 
-.bibBadge {
+.lead {
+  display: flex;
+  align-items: center;
+  gap: var(--csk-space-2);
+  flex: 1 1 8rem;
+  min-width: 0;
+}
+
+.name {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.result {
+  display: flex;
+  flex: 0 1 auto;
+  margin-left: auto;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--csk-space-1) var(--csk-space-2);
+  line-height: var(--csk-line-height-tight);
+}
+
+/* "time +pen =" reads small and muted; the total carries the row (G1) */
+.formula {
   display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 1.5rem;
-  padding: 0.0625rem 0.3rem;
-  border-radius: 3px;
-  background: var(--csk-color-bg-secondary, #f3f4f6);
-  border: 1px solid var(--csk-color-border-secondary, #e5e7eb);
-  font-size: 0.6875rem;
-  font-weight: 600;
-  color: var(--csk-color-text-secondary, #6b7280);
-  line-height: 1.4;
-  flex-shrink: 0;
+  align-items: baseline;
+  gap: var(--csk-space-1);
+  white-space: pre;
+  font-family: var(--csk-font-mono);
+  font-size: var(--csk-text-xs);
+  color: var(--csk-color-text-3);
 }
 
-/* Desktop: single row */
-.mainRow {
-  display: flex;
-  align-items: center;
-  gap: 0.375rem;
+.total {
+  font-size: var(--csk-text-lg);
+  font-weight: var(--csk-font-weight-semibold);
+  color: var(--csk-color-text);
+}
+
+.gates {
+  flex: 1 1 100%;
   min-width: 0;
 }
 
-.athleteName {
-  font-weight: var(--csk-font-weight-semibold, 600);
-  font-size: var(--csk-font-size-sm, 0.875rem);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  min-width: 0;
+/* Entry of a row: a short fade, data only; off for reduced motion */
+@media (prefers-reduced-motion: no-preference) {
+  .rider {
+    animation: rider-in 160ms ease-out;
+  }
 }
 
-.athleteClub {
-  font-size: var(--csk-font-size-xs, 0.75rem);
-  color: var(--csk-color-text-tertiary, #a3a3a3);
-  white-space: nowrap;
-  flex-shrink: 1;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
+@keyframes rider-in {
+  from {
+    opacity: 0;
+  }
 
-.spacer {
-  flex: 1;
-  min-width: 0.25rem;
-}
-
-.inlineTime {
-  font-family: var(--csk-font-mono, ui-monospace, monospace);
-  font-size: var(--csk-font-size-sm, 0.875rem);
-  color: var(--csk-color-on-surface, #171717);
-  font-weight: var(--csk-font-weight-medium, 500);
-  white-space: nowrap;
-  flex-shrink: 0;
-}
-
-.inlinePen {
-  color: var(--csk-color-on-surface, #171717);
-}
-
-.inlineTotal {
-  font-weight: var(--csk-font-weight-semibold, 600);
-  color: var(--csk-color-warning, #ea580c);
-}
-
-.rankBadge {
-  flex-shrink: 0;
-}
-
-.gateRow {
-  padding-left: 0.25rem;
-  min-width: 0;
-  overflow-x: auto;
-}
-
-/* Mobile: hide club, keep times on same row right-aligned */
-@media (max-width: 640px) {
-  .athleteClub {
-    display: none;
+  to {
+    opacity: 1;
   }
 }
