@@ -44,6 +44,7 @@ export function EventHeader({
     <DsEventHeader
       ref={headerRef}
       title={event.mainTitle}
+      titleAs="h1"
       subtitle={eventSubtitle(event)}
       backHref="#/"
       status={badge ? <StatusBadge state={badge.state} label={badge.label} /> : undefined}
@@ -51,7 +52,8 @@ export function EventHeader({
       logo={
         event.imageUrl ? (
           // Event posters are upright (5 : 7); the initials stay as the fallback of a broken image.
-          <Avatar src={event.imageUrl} alt="Logo závodu" shape="portrait" size="md" initials={initials} />
+          // Decorative: the poster stands next to the event's name.
+          <Avatar src={event.imageUrl} alt="" shape="portrait" size="md" initials={initials} />
         ) : (
           <Avatar initials={initials} shape="square" size="md" color="primary" />
         )

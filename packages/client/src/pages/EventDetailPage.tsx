@@ -773,7 +773,6 @@ export function EventDetailPage({ eventId, raceId: urlRaceId }: EventDetailPageP
     classes: filteredClassGroups.length,
     rounds: displayRaces.length,
   });
-  const raceHref = selectedRaceId ? `#/events/${eventId}/race/${selectedRaceId}` : `#/events/${eventId}`;
   const startedCount = startedOnCourse(liveState.oncourse).length;
   // Without live data the on-course riders stay and the panel says since when (as the header does).
   const onCourseStale = Boolean(shouldConnect) && liveConnection(connectionState, hasConnected).stale;
@@ -817,7 +816,7 @@ export function EventDetailPage({ eventId, raceId: urlRaceId }: EventDetailPageP
           onViewChange={handleDataViewChange}
         />
       }
-      bottomBar={<ViewBottomBar view={dataView} onViewChange={handleDataViewChange} href={raceHref} />}
+      bottomBar={<ViewBottomBar view={dataView} onViewChange={handleDataViewChange} />}
     >
       <section className={styles.pageWrapper}>
         <OnCoursePanel

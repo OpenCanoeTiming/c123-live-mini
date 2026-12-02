@@ -200,6 +200,8 @@ export function toResultRow(row: ResultEntry, index: number, opts: RowMapOptions
     club: row.club ?? undefined,
     favorite:
       row.bib != null && opts.classId != null && opts.isFavorite ? opts.isFavorite(row.bib, opts.classId) : false,
+    // Favourites are keyed by bib: a row without one gets no star.
+    canFavorite: row.bib != null,
     runs,
     result,
     diff: parseDiff(useCategory ? (row.catTotalBehind ?? row.totalBehind) : row.totalBehind),
@@ -249,7 +251,10 @@ export function toRunDetail(
   detail: RunDetailData | null,
   isBestRun: boolean
 ): Pick<RunDetailProps, 'bib' | 'ranks' | 'runs'> {
-  const ranks: NonNullable<RunDetailProps['ranks']> = row.catId ? [{ rank: row.catRnk ?? null, label: row.catId }] : [];
+  // A category without a rank shows its label alone (#159), never "– DM".
+  const ranks: NonNullable<RunDetailProps['ranks']> = row.catId
+    ? [row.catRnk != null ? { rank: row.catRnk, label: row.catId } : { label: row.catId }]
+    : [];
   const base = { bib: row.bib ?? '–', ranks };
   if (!detail) return { ...base, runs: [] };
 

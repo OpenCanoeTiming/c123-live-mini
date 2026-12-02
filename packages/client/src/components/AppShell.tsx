@@ -56,17 +56,8 @@ export function AppShell({
         header={stickyHeader}
         stickyHeader={Boolean(stickyHeader)}
         banner={banner}
-        // Interim until DS PageLayout puts its footer above the bottomBar (see #270): the DS
-        // renders the footer after the BottomBar, so with a bar the footer goes in its slot first.
-        bottomBar={
-          bottomBar && (
-            <>
-              <footer className={styles.footer}>{footer}</footer>
-              {bottomBar}
-            </>
-          )
-        }
-        footer={bottomBar ? undefined : footer}
+        bottomBar={bottomBar}
+        footer={footer}
         className={pageClass}
       >
         {children}

@@ -125,9 +125,7 @@ export function ResultList({
   const handleFavoriteChange = useCallback(
     (row: ResultRow) => {
       const bib = sourceById.get(row.id)?.bib;
-      // A row without a bib cannot be a favourite. Interim until the DS ResultsTable can leave
-      // the star out of a single row (see #270): its star column is all-or-nothing, so such a
-      // row shows a star that does nothing.
+      // A row without a bib has no star (canFavorite: false); the guard keeps the type narrow.
       if (bib != null && raceClassId) onToggleFavorite?.(bib, raceClassId);
     },
     [sourceById, raceClassId, onToggleFavorite]

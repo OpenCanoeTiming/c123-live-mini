@@ -66,10 +66,7 @@ export function EventListPage() {
         />
 
         {isLoading && (
-          // SkeletonCard has no busy semantics of its own; the wrapper announces the load.
-          <div role="status" aria-label="Načítám závody">
-            <SkeletonCard hasImage={false} lines={2} />
-          </div>
+          <SkeletonCard hasImage={false} lines={2} aria-label="Načítám závody" />
         )}
 
         {state === 'error' && (

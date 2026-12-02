@@ -54,9 +54,9 @@ export function EventNav({
   const classesInline = wide && !classesStandalone;
 
   const classTabs = classes.length > 0 && (
-    // The landmark names the tabs: DS Tabs puts aria-label on its wrapper, not on the tablist.
-    <nav aria-label="Třída" className={`${styles.classes} ${classesInline ? styles.classesInline : ''}`}>
+    <div className={`${styles.classes} ${classesInline ? styles.classesInline : ''}`}>
       <Tabs
+        aria-label="Třída"
         variant="nav"
         size="sm"
         overflow={desktop ? 'wrap' : 'carousel'}
@@ -64,7 +64,7 @@ export function EventNav({
         activeTab={selectedClassId ?? undefined}
         onChange={onClassChange}
       />
-    </nav>
+    </div>
   );
 
   return (

@@ -7,8 +7,8 @@ interface CategoryFilterProps {
   onCategoryChange: (catId: string | null) => void;
 }
 
-/** ✓ before the current choice; fill="none": interim until the DS Icon fill fix (see #270). */
-const CHECK = <Icon name="check" size="sm" fill="none" />;
+/** ✓ before the current choice. */
+const CHECK = <Icon name="check" size="sm" />;
 
 /**
  * Category filter as a pill menu ("Kategorie ▾", MIGRATION T19): "Vše" clears the

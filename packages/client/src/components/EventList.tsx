@@ -9,12 +9,7 @@ interface EventListProps {
   emphasised?: boolean;
 }
 
-/**
- * Event cards; each one is a real link to the event's detail route.
- *
- * `fill="none"` on every Icon: interim until the DS Icon stops passing `fill={undefined}`
- * over Lucide's default (unfilled glyphs render solid black otherwise, see #270).
- */
+/** Event cards; each one is a real link to the event's detail route. */
 export function EventList({ events, emphasised = false }: EventListProps) {
   return (
     <div className={styles.list}>
@@ -31,10 +26,10 @@ export function EventList({ events, emphasised = false }: EventListProps) {
           >
             <div className={styles.row}>
               {event.imageUrl && (
-                // Avatar falls back to alt "Avatar" for an empty alt, so the logo gets a short name.
+                // The logo stands next to the event's name: decorative.
                 <Avatar
                   src={event.imageUrl}
-                  alt="Logo závodu"
+                  alt=""
                   shape="square"
                   size="xl"
                   loading="lazy"
@@ -51,13 +46,13 @@ export function EventList({ events, emphasised = false }: EventListProps) {
                   <div className={styles.meta}>
                     {event.location && (
                       <span className={styles.metaItem}>
-                        <Icon name="map-pin" size="sm" aria-label="Místo" fill="none" className={styles.fixed} />
+                        <Icon name="map-pin" size="sm" aria-label="Místo" className={styles.fixed} />
                         {event.location}
                       </span>
                     )}
                     {dateLabel && (
                       <span className={styles.metaItem}>
-                        <Icon name="calendar" size="sm" aria-label="Datum" fill="none" className={styles.fixed} />
+                        <Icon name="calendar" size="sm" aria-label="Datum" className={styles.fixed} />
                         {dateLabel}
                       </span>
                     )}
@@ -72,7 +67,7 @@ export function EventList({ events, emphasised = false }: EventListProps) {
                     {state.label}
                   </Badge>
                 )}
-                <Icon name="chevron-right" size="md" aria-hidden className={styles.chevron} fill="none" />
+                <Icon name="chevron-right" size="md" aria-hidden className={styles.chevron} />
               </div>
             </div>
           </Card>
