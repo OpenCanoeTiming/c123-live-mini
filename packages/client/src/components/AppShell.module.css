@@ -1,5 +1,29 @@
 /* App frame: page-level rules only, DS components are never restyled. */
 
+/* Satellite header + PageLayout fill the viewport; the PageLayout takes the rest, so its
+   main area grows and the footer and the phone BottomBar end at the bottom of the screen
+   (DS story Layout/LiveMobile). */
+.shell {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+
+.page {
+  flex: 1 0 auto;
+}
+
+/* Footer above the BottomBar (interim, see AppShell): the DS PageLayout footer look. */
+.footer {
+  flex-shrink: 0;
+  padding: var(--csk-space-5) var(--csk-layout-gutter);
+  border-top: 1px solid var(--csk-color-border-2);
+  color: var(--csk-color-text-3);
+  font-size: var(--csk-text-sm);
+  text-align: center;
+}
+
 /* What the page scrolls to (class carousel, a focused row, a deep-linked race)
    lands below the sticky condensed EventHeader, not under it (as in the DS Live stories). */
 html:has(.withStickyHeader) {

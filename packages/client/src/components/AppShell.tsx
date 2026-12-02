@@ -27,6 +27,8 @@ export interface AppShellProps {
  *
  * The satellite `Header` sits above the `PageLayout`, not in its header slot:
  * the DS makes the whole header slot sticky, and only the EventHeader may stick.
+ * The frame fills the viewport, so on a short page the footer and the phone
+ * BottomBar still close the screen instead of floating under the content.
  */
 export function AppShell({
   stickyHeader,
@@ -36,8 +38,10 @@ export function AppShell({
   padded = true,
   children,
 }: AppShellProps) {
+  const footer = <>Powered by c123-live-mini (shared v{SHARED_VERSION})</>;
+  const pageClass = [styles.page, stickyHeader && styles.withStickyHeader].filter(Boolean).join(' ');
   return (
-    <>
+    <div className={styles.shell}>
       <Header
         variant="satellite"
         maxWidth={maxWidth}
@@ -52,12 +56,21 @@ export function AppShell({
         header={stickyHeader}
         stickyHeader={Boolean(stickyHeader)}
         banner={banner}
-        bottomBar={bottomBar}
-        footer={<>Powered by c123-live-mini (shared v{SHARED_VERSION})</>}
-        className={stickyHeader ? styles.withStickyHeader : undefined}
+        // Interim until DS PageLayout puts its footer above the bottomBar (see #270): the DS
+        // renders the footer after the BottomBar, so with a bar the footer goes in its slot first.
+        bottomBar={
+          bottomBar && (
+            <>
+              <footer className={styles.footer}>{footer}</footer>
+              {bottomBar}
+            </>
+          )
+        }
+        footer={bottomBar ? undefined : footer}
+        className={pageClass}
       >
         {children}
       </PageLayout>
-    </>
+    </div>
   );
 }
