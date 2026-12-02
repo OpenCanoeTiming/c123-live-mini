@@ -9,6 +9,7 @@ import { useHashLocation } from 'wouter/use-hash-location';
 import { ClockProvider, createTestClock, type TestClock } from '@czechcanoe/rvp-design-system';
 import type { ConnectionState } from '../hooks/useEventWebSocket';
 import type { EventDetail, RaceInfo, ResultsResponse } from '../services/api';
+import type { PublicOnCourseEntry } from '@c123-live-mini/shared';
 
 // Assertions use roles and visible text only, never DS-internal class names.
 
@@ -257,5 +258,58 @@ describe('EventDetailPage shell', () => {
     expect(await screen.findByText('Výsledky se zobrazí po zahájení závodu.')).toBeInTheDocument();
     expect(screen.queryByText('Novák Jan')).not.toBeInTheDocument();
     expect(screen.getByText('Startovní listina')).toBeInTheDocument();
+  });
+});
+
+describe('EventDetailPage on course', () => {
+  function onCourse(raceId: string, bib: number, name: string, extra: Partial<PublicOnCourseEntry> = {}): PublicOnCourseEntry {
+    return {
+      raceId, bib, name, club: 'Dukla Praha', position: 1, gates: [], completed: false,
+      dtStart: '2026-04-18T09:59:00Z', dtFinish: null, time: 6412, pen: 200, total: 6612,
+      rank: 3, ttbDiff: null, ttbName: null, ...extra,
+    };
+  }
+
+  function region() {
+    return screen.getByRole('region', { name: 'Na trati' });
+  }
+
+  it('shows the riders on course between the navigation and the results, labelled by their own race', async () => {
+    vi.mocked(api.getOnCourse).mockResolvedValue([onCourse('C1Z_F', 21, 'Svobodová Eva')]);
+    await renderPage();
+    const panel = await screen.findByRole('region', { name: 'Na trati' });
+    // The viewer has K1 muži selected; the rider is from C1 ženy.
+    expect(within(panel).getByText('C1 ženy · Finále')).toBeInTheDocument();
+    expect(within(panel).getByText('Svobodová Eva')).toBeInTheDocument();
+    expect(within(panel).getByText('#3')).toBeInTheDocument();
+    const nav = screen.getByRole('navigation', { name: 'Třída' });
+    const resultRow = screen.getByText('Novák Jan');
+    expect(nav.compareDocumentPosition(panel) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(panel.compareDocumentPosition(resultRow) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('ticks the running time from the receipt of the on-course list on the injected clock', async () => {
+    vi.mocked(api.getOnCourse).mockResolvedValue([onCourse('K1M_Q', 21, 'Svobodová Eva', { pen: 0, total: 6412 })]);
+    await renderPage();
+    const panel = await screen.findByRole('region', { name: 'Na trati' });
+    expect(within(panel).getByRole('timer')).toHaveTextContent('64.1');
+    act(() => {
+      clock.advance(1_000);
+      clock.flushFrames();
+    });
+    expect(within(panel).getByRole('timer')).toHaveTextContent('65.1');
+  });
+
+  it('opens the panel in the on-course view, even after it was collapsed', async () => {
+    vi.mocked(api.getOnCourse).mockResolvedValue([onCourse('K1M_Q', 21, 'Svobodová Eva')]);
+    await renderPage();
+    await screen.findByRole('region', { name: 'Na trati' });
+    await userEvent.click(within(region()).getByRole('button', { name: 'Sbalit panel Na trati' }));
+    expect(within(region()).queryByText('Svobodová Eva')).not.toBeInTheDocument();
+
+    await userEvent.click(within(bottomBar()).getByRole('link', { name: 'Na trati' }));
+    expect(within(region()).getByText('Svobodová Eva')).toBeInTheDocument();
+    expect(screen.queryByText('Na trati nikdo není')).not.toBeInTheDocument();
+    expect(screen.queryByText('Novák Jan')).not.toBeInTheDocument();
   });
 });
