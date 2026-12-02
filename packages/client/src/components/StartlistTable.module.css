@@ -25,12 +25,27 @@
   color: var(--csk-color-text-3);
 }
 
-/* Header of the star column: named for screen readers only. */
-.srOnly {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
+/* Star and name in one cell. The cell takes the rest of the row and its content adds
+   no width of its own to the table layout, so the name ends with an ellipsis instead of
+   widening the table past a 390 px phone. */
+.athlete {
+  display: flex;
+  align-items: center;
+  gap: var(--csk-space-1);
+  width: 0;
+  min-width: 100%;
+}
+
+.name {
+  flex: 1;
+  min-width: 0;
+}
+
+/* Star: the 44 px touch target of StarButton stays, its layout box shrinks by the
+   cell padding so the row keeps the height of the text rows. */
+.star {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  margin: calc(-1 * var(--csk-space-2));
 }

@@ -18,6 +18,9 @@ interface StartlistTableProps {
   raceClassId?: string | null;
 }
 
+/** Column as narrow as its content; the name column takes the rest. */
+const SHRINK = '1%';
+
 const EMPTY = (
   <EmptyState size="sm" title="Startovní listina je prázdná" description="Zatím nebyli přiřazeni žádní závodníci." />
 );
@@ -37,7 +40,8 @@ function StartCell({ starts, column }: { starts: string[]; column: StartColumn }
 }
 
 /**
- * Start list on the generic DS Table: Poř. · St. č. · ★ · Závodník (club, category tag) · Start.
+ * Start list on the generic DS Table: Poř. · St. č. · ★ Závodník (club, category tag) · Start.
+ * The star sits in the name cell, so a 390 px phone keeps room for the name.
  *
  * Interim until DS StartlistTable can leave out its Start column (see #270, G4): its
  * columns are fixed, so the start list composes the DS Table from BibBadge, StarButton
@@ -52,43 +56,44 @@ export function StartlistTable({ entries, isFavorite, onToggleFavorite, raceClas
 
   const columns = useMemo(() => {
     const cols: ColumnDef<StartlistTableRow>[] = [
-      { key: 'order', header: 'Poř.', align: 'right', cell: (row) => row.order },
+      { key: 'order', header: 'Poř.', align: 'right', width: SHRINK, cell: (row) => row.order },
       {
         key: 'bib',
         header: 'St. č.',
+        width: SHRINK,
         cell: (row) => (row.bib != null ? <BibBadge bib={row.bib} /> : '–'),
       },
     ];
-    if (onToggleFavorite && raceClassId) {
-      cols.push({
-        key: 'favorite',
-        header: <span className={styles.srOnly}>Oblíbení</span>,
-        cell: (row) =>
-          row.favorite !== undefined &&
-          row.bib != null && (
-            <StarButton
-              pressed={row.favorite}
-              label={`Oblíbený: ${row.name}`}
-              onPressedChange={() => onToggleFavorite(row.bib!, raceClassId)}
-            />
-          ),
-      });
-    }
+    const withStar = Boolean(onToggleFavorite && raceClassId);
     cols.push({
       key: 'name',
       header: 'Závodník',
+      width: '100%',
       cell: (row) => (
-        <AthleteName
-          name={row.name}
-          categoryTag={row.categoryTag ?? undefined}
-          secondary={row.club ?? undefined}
-        />
+        <span className={styles.athlete}>
+          {withStar && row.favorite !== undefined && row.bib != null && (
+            <span className={styles.star}>
+              <StarButton
+                pressed={row.favorite}
+                label={`Oblíbený: ${row.name}`}
+                onPressedChange={() => onToggleFavorite!(row.bib!, raceClassId!)}
+              />
+            </span>
+          )}
+          <AthleteName
+            className={styles.name}
+            name={row.name}
+            categoryTag={row.categoryTag ?? undefined}
+            secondary={row.club ?? undefined}
+          />
+        </span>
       ),
     });
     if (start !== 'none') {
       cols.push({
         key: 'start',
         header: 'Start',
+        width: SHRINK,
         cell: (row) => <StartCell starts={row.starts} column={start} />,
       });
     }
