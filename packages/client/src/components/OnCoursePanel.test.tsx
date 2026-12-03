@@ -6,7 +6,7 @@ import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ClockProvider, createTestClock, type TestClock } from '@czechcanoe/rvp-design-system';
 import { OnCoursePanel } from './OnCoursePanel';
-import type { OnCourseRiderView } from '../utils/onCourse';
+import type { OnCourseRiderView } from '../view/types';
 
 // Assertions use roles and visible text only, never DS-internal class names.
 

@@ -15,6 +15,12 @@ import { describe, it, expect } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
 import { ResultList } from './ResultList';
 import type { ResultEntry, ResultsResponse } from '../services/api';
+import { toResultsView } from '../legacy/toView';
+
+/** Input shape only: the legacy fixture reaches ResultList as view types through legacy/toView, as on the page. */
+function LegacyResultList({ data, isBestRun = false }: { data: ResultsResponse; isBestRun?: boolean }) {
+  return <ResultList view={toResultsView(data, { isBestRun, selectedCatId: null, classId: null })} />;
+}
 
 function row(overrides: Partial<ResultEntry> & { name: string }): ResultEntry {
   return {
@@ -54,7 +60,7 @@ function wrap(entries: ResultEntry[]): ResultsResponse {
 describe('ResultList — BR per-run status (#162)', () => {
   it('renders DNF badge in Run 1 cell when BR1 was DNF but BR2 was clean', () => {
     render(
-      <ResultList
+      <LegacyResultList
         isBestRun
         data={wrap([
           row({
@@ -82,7 +88,7 @@ describe('ResultList — BR per-run status (#162)', () => {
 
   it('renders DNF badge in Run 2 cell when BR2 was DNF but BR1 was clean', () => {
     render(
-      <ResultList
+      <LegacyResultList
         isBestRun
         data={wrap([
           row({
@@ -108,7 +114,7 @@ describe('ResultList — BR per-run status (#162)', () => {
 
   it('renders DNS badge for BR1-only case when BR2 row does not exist yet', () => {
     render(
-      <ResultList
+      <LegacyResultList
         isBestRun
         data={wrap([
           row({
@@ -132,7 +138,7 @@ describe('ResultList — BR per-run status (#162)', () => {
 
   it('shows Run 1 time and nothing (or "-") for Run 2 when only BR1 has run (clean)', () => {
     render(
-      <ResultList
+      <LegacyResultList
         isBestRun
         data={wrap([
           row({
@@ -162,7 +168,7 @@ describe('ResultList — BR stacked runs (#159)', () => {
 
   it('does not render "1." / "2." labels next to the stacked runs', () => {
     render(
-      <ResultList
+      <LegacyResultList
         isBestRun
         data={wrap([
           row({
@@ -187,7 +193,7 @@ describe('ResultList — BR stacked runs (#159)', () => {
 
   it('renders a dash placeholder for the missing run slot', () => {
     render(
-      <ResultList
+      <LegacyResultList
         isBestRun
         data={wrap([
           row({
@@ -216,7 +222,7 @@ describe('ResultList — BR stacked runs (#159)', () => {
 describe('ResultList — BR penalty after the run time (#159)', () => {
   it('renders the penalty next to the run 1 time: "(2)" in the stack, a chip on desktop', () => {
     const { container } = render(
-      <ResultList
+      <LegacyResultList
         isBestRun
         data={wrap([
           row({
@@ -243,7 +249,7 @@ describe('ResultList — BR penalty after the run time (#159)', () => {
 
   it('does not render a penalty when pen is 0', () => {
     const { container } = render(
-      <ResultList
+      <LegacyResultList
         isBestRun
         data={wrap([
           row({

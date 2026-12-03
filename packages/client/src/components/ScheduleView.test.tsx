@@ -6,6 +6,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ScheduleView } from './ScheduleView';
 import type { RaceInfo } from '../services/api';
+import { toScheduleView } from '../legacy/toView';
 
 // Assertions use roles and visible text only, never DS-internal class names.
 
@@ -29,10 +30,7 @@ const races = [
 function renderSchedule(onRaceClick = vi.fn(), currentRaceId: string | null = 'K1M_F') {
   render(
     <ScheduleView
-      races={races}
-      classNameMap={{ K1M: 'K1 muži' }}
-      eventId="e1"
-      currentRaceId={currentRaceId}
+      days={toScheduleView(races, { classNameMap: { K1M: 'K1 muži' }, eventId: 'e1', currentRaceId })}
       onRaceClick={onRaceClick}
     />
   );
