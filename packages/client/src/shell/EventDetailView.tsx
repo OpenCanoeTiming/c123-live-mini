@@ -79,6 +79,8 @@ export interface EventDetailViewModel {
     isOpen: boolean;
     receivedAt: number | null;
     stale: boolean;
+    /** The on-course set's `asOf` as delivered; `null` before any push, absent on the legacy path. */
+    asOf?: string | null;
     /** Riders who have started. */
     started: number;
   };

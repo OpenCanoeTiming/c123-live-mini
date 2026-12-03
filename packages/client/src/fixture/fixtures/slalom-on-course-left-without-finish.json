@@ -1,0 +1,764 @@
+{
+  "fixtureId": "slalom-on-course-left-without-finish",
+  "source": {
+    "kind": "synthetic",
+    "reason": "On-course panel of c123-live-mini#296: bib 7 runs, then leaves the course without a finish (status left-without-finish, outcome not yet known) before the set drops it; a DNF arrives only later as a status. Reuses the entryId e-beta of the event evt_oncourse for another competitor, to keep favourites per event. Evidence for the client display rules only (RULINGS R-27), nothing about upstream behaviour."
+  },
+  "domainLayerVersion": {
+    "contract": "0.2.0",
+    "generator": "hand-authored"
+  },
+  "asOfSeq": 0,
+  "steps": [
+    {
+      "kind": "hydration",
+      "observedAt": "2026-09-19T10:00:00.000Z",
+      "asOfSeq": 40,
+      "responses": {
+        "/public/events/evt_leave": {
+          "asOfSeq": 40,
+          "event": {
+            "eventId": "evt_leave",
+            "organiserId": "org_demo",
+            "name": "Synthetic slalom with a leave",
+            "details": {
+              "state": "known",
+              "value": {
+                "venue": "Test course",
+                "startDate": "2026-09-19",
+                "endDate": "2026-09-19"
+              },
+              "observedAt": "2026-09-19T10:00:00.000Z",
+              "source": "bridge",
+              "confidence": "authoritative",
+              "provisional": false
+            }
+          },
+          "classes": [
+            {
+              "classId": "K1M",
+              "eventId": "evt_leave",
+              "code": "K1M",
+              "name": {
+                "state": "known",
+                "value": "K1 muži",
+                "observedAt": "2026-09-19T10:00:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "discipline": "slalom",
+              "ageCategories": {
+                "state": "known",
+                "value": [],
+                "observedAt": "2026-09-19T10:00:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              }
+            }
+          ],
+          "phases": [
+            {
+              "phaseId": "K1M_1",
+              "classId": "K1M",
+              "kind": "race",
+              "scoringKind": "duration",
+              "pair": null,
+              "heats": false,
+              "stage": "run",
+              "date": "2026-09-19",
+              "courseId": {
+                "state": "known",
+                "value": "1",
+                "observedAt": "2026-09-19T10:00:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "scheduledStart": {
+                "state": "known",
+                "value": "2026-09-19T09:00:00.000Z",
+                "observedAt": "2026-09-19T10:00:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "programmeOrder": {
+                "state": "known",
+                "value": 1,
+                "observedAt": "2026-09-19T10:00:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "title": {
+                "state": "not-yet"
+              },
+              "status": {
+                "state": "known",
+                "value": "running",
+                "observedAt": "2026-09-19T10:00:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              }
+            }
+          ],
+          "courses": [
+            {
+              "courseId": "1",
+              "eventId": "evt_leave",
+              "layout": {
+                "state": "known",
+                "value": "SDDDDF",
+                "observedAt": "2026-09-19T10:00:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "gates": {
+                "state": "known",
+                "value": [
+                  {
+                    "number": 1,
+                    "kind": "downstream"
+                  },
+                  {
+                    "number": 2,
+                    "kind": "downstream"
+                  },
+                  {
+                    "number": 3,
+                    "kind": "downstream"
+                  },
+                  {
+                    "number": 4,
+                    "kind": "downstream"
+                  }
+                ],
+                "observedAt": "2026-09-19T10:00:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "slots": {
+                "state": "not-yet"
+              },
+              "sectorEndsAfterGate": {
+                "state": "known",
+                "value": [],
+                "observedAt": "2026-09-19T10:00:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "splitsAfterGate": {
+                "state": "known",
+                "value": [],
+                "observedAt": "2026-09-19T10:00:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "captions": {
+                "state": "not-yet"
+              }
+            }
+          ]
+        },
+        "/public/events/evt_leave/classes/K1M/entries": {
+          "asOfSeq": 40,
+          "entries": [
+            {
+              "entryId": "e-beta",
+              "classId": "K1M",
+              "displayName": {
+                "state": "known",
+                "value": "OMEGA Oto",
+                "observedAt": "2026-09-19T10:00:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "members": {
+                "state": "known",
+                "value": [
+                  {
+                    "givenName": "Oto",
+                    "familyName": "OMEGA",
+                    "birthYear": 2000,
+                    "externalId": null
+                  }
+                ],
+                "observedAt": "2026-09-19T10:00:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "club": {
+                "state": "known",
+                "value": "Club O",
+                "observedAt": "2026-09-19T10:00:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "nation": {
+                "state": "known",
+                "value": "CZE",
+                "observedAt": "2026-09-19T10:00:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "ageCategoryId": {
+                "state": "unavailable",
+                "reason": "not-applicable"
+              },
+              "eventBib": {
+                "state": "unavailable",
+                "reason": "not-applicable"
+              },
+              "isTeam": {
+                "state": "known",
+                "value": false,
+                "observedAt": "2026-09-19T10:00:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              }
+            },
+            {
+              "entryId": "e-sigma",
+              "classId": "K1M",
+              "displayName": {
+                "state": "known",
+                "value": "SIGMA Sven",
+                "observedAt": "2026-09-19T10:00:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "members": {
+                "state": "known",
+                "value": [
+                  {
+                    "givenName": "Sven",
+                    "familyName": "SIGMA",
+                    "birthYear": 2000,
+                    "externalId": null
+                  }
+                ],
+                "observedAt": "2026-09-19T10:00:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "club": {
+                "state": "known",
+                "value": "Club S",
+                "observedAt": "2026-09-19T10:00:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "nation": {
+                "state": "known",
+                "value": "CZE",
+                "observedAt": "2026-09-19T10:00:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "ageCategoryId": {
+                "state": "unavailable",
+                "reason": "not-applicable"
+              },
+              "eventBib": {
+                "state": "unavailable",
+                "reason": "not-applicable"
+              },
+              "isTeam": {
+                "state": "known",
+                "value": false,
+                "observedAt": "2026-09-19T10:00:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              }
+            }
+          ]
+        },
+        "/public/events/evt_leave/classes/K1M/standings": {
+          "asOfSeq": 40,
+          "standings": [
+            {
+              "standingKey": "phase:K1M_1",
+              "classId": "K1M",
+              "scope": {
+                "kind": "phase",
+                "phaseId": "K1M_1"
+              },
+              "ageCategoryId": null,
+              "asOf": "2026-09-19T10:00:00.000Z",
+              "entries": [
+                {
+                  "entryId": "e-beta",
+                  "bib": "7",
+                  "rank": null,
+                  "order": 99,
+                  "result": {
+                    "kind": "pending"
+                  },
+                  "behindSeconds": null,
+                  "provisional": true,
+                  "underReview": false
+                },
+                {
+                  "entryId": "e-sigma",
+                  "bib": "8",
+                  "rank": null,
+                  "order": 99,
+                  "result": {
+                    "kind": "pending"
+                  },
+                  "behindSeconds": null,
+                  "provisional": true,
+                  "underReview": false
+                }
+              ]
+            }
+          ]
+        },
+        "/public/events/evt_leave/phases/K1M_1/attempts": {
+          "asOfSeq": 40,
+          "attempts": [
+            {
+              "attemptId": "K1M_1:7",
+              "phaseId": "K1M_1",
+              "bib": "7",
+              "entry": {
+                "state": "known",
+                "value": {
+                  "entryId": "e-beta"
+                },
+                "observedAt": "2026-09-19T10:00:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "run": {
+                "state": "known",
+                "value": 1,
+                "observedAt": "2026-09-19T10:00:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "startOrder": {
+                "state": "known",
+                "value": 7,
+                "observedAt": "2026-09-19T10:00:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "scheduledStart": {
+                "state": "known",
+                "value": "2026-09-19T09:00:00.000Z",
+                "observedAt": "2026-09-19T10:00:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "heat": {
+                "state": "unavailable",
+                "reason": "not-applicable"
+              },
+              "startLane": {
+                "state": "unavailable",
+                "reason": "not-applicable"
+              },
+              "status": {
+                "state": "known",
+                "value": "on-course",
+                "observedAt": "2026-09-19T10:00:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "outcome": {
+                "state": "known",
+                "value": {
+                  "kind": "running",
+                  "elapsedSeconds": 30,
+                  "penaltySeconds": 0
+                },
+                "observedAt": "2026-09-19T10:00:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "gates": {
+                "state": "known",
+                "value": [],
+                "observedAt": "2026-09-19T10:00:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "splits": {
+                "state": "unavailable",
+                "reason": "not-applicable"
+              },
+              "faults": {
+                "state": "unavailable",
+                "reason": "not-applicable"
+              },
+              "courseOrder": {
+                "state": "known",
+                "value": 1,
+                "observedAt": "2026-09-19T10:00:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "timeToBeat": {
+                "state": "not-yet"
+              },
+              "placement": {
+                "state": "not-yet"
+              },
+              "pairTotal": {
+                "state": "unavailable",
+                "reason": "not-applicable"
+              },
+              "countingRun": {
+                "state": "unavailable",
+                "reason": "not-applicable"
+              },
+              "underReview": {
+                "state": "known",
+                "value": false,
+                "observedAt": "2026-09-19T10:00:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "qualified": {
+                "state": "not-yet"
+              }
+            },
+            {
+              "attemptId": "K1M_1:8",
+              "phaseId": "K1M_1",
+              "bib": "8",
+              "entry": {
+                "state": "known",
+                "value": {
+                  "entryId": "e-sigma"
+                },
+                "observedAt": "2026-09-19T10:00:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "run": {
+                "state": "known",
+                "value": 1,
+                "observedAt": "2026-09-19T10:00:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "startOrder": {
+                "state": "known",
+                "value": 8,
+                "observedAt": "2026-09-19T10:00:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "scheduledStart": {
+                "state": "known",
+                "value": "2026-09-19T09:00:00.000Z",
+                "observedAt": "2026-09-19T10:00:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "heat": {
+                "state": "unavailable",
+                "reason": "not-applicable"
+              },
+              "startLane": {
+                "state": "unavailable",
+                "reason": "not-applicable"
+              },
+              "status": {
+                "state": "known",
+                "value": "not-started",
+                "observedAt": "2026-09-19T10:00:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "outcome": {
+                "state": "known",
+                "value": {
+                  "kind": "pending"
+                },
+                "observedAt": "2026-09-19T10:00:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "gates": {
+                "state": "known",
+                "value": [],
+                "observedAt": "2026-09-19T10:00:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "splits": {
+                "state": "unavailable",
+                "reason": "not-applicable"
+              },
+              "faults": {
+                "state": "unavailable",
+                "reason": "not-applicable"
+              },
+              "courseOrder": {
+                "state": "not-yet"
+              },
+              "timeToBeat": {
+                "state": "not-yet"
+              },
+              "placement": {
+                "state": "not-yet"
+              },
+              "pairTotal": {
+                "state": "unavailable",
+                "reason": "not-applicable"
+              },
+              "countingRun": {
+                "state": "unavailable",
+                "reason": "not-applicable"
+              },
+              "underReview": {
+                "state": "known",
+                "value": false,
+                "observedAt": "2026-09-19T10:00:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "qualified": {
+                "state": "not-yet"
+              }
+            }
+          ]
+        },
+        "/public/events/evt_leave/oncourse": {
+          "asOfSeq": 40,
+          "attempts": [
+            {
+              "attemptId": "K1M_1:7",
+              "phaseId": "K1M_1",
+              "bib": "7",
+              "entry": {
+                "state": "known",
+                "value": {
+                  "entryId": "e-beta"
+                },
+                "observedAt": "2026-09-19T10:00:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "run": {
+                "state": "known",
+                "value": 1,
+                "observedAt": "2026-09-19T10:00:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "startOrder": {
+                "state": "known",
+                "value": 7,
+                "observedAt": "2026-09-19T10:00:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "scheduledStart": {
+                "state": "known",
+                "value": "2026-09-19T09:00:00.000Z",
+                "observedAt": "2026-09-19T10:00:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "heat": {
+                "state": "unavailable",
+                "reason": "not-applicable"
+              },
+              "startLane": {
+                "state": "unavailable",
+                "reason": "not-applicable"
+              },
+              "status": {
+                "state": "known",
+                "value": "on-course",
+                "observedAt": "2026-09-19T10:00:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "outcome": {
+                "state": "known",
+                "value": {
+                  "kind": "running",
+                  "elapsedSeconds": 30,
+                  "penaltySeconds": 0
+                },
+                "observedAt": "2026-09-19T10:00:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "gates": {
+                "state": "known",
+                "value": [],
+                "observedAt": "2026-09-19T10:00:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "splits": {
+                "state": "unavailable",
+                "reason": "not-applicable"
+              },
+              "faults": {
+                "state": "unavailable",
+                "reason": "not-applicable"
+              },
+              "courseOrder": {
+                "state": "known",
+                "value": 1,
+                "observedAt": "2026-09-19T10:00:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "timeToBeat": {
+                "state": "not-yet"
+              },
+              "placement": {
+                "state": "not-yet"
+              },
+              "pairTotal": {
+                "state": "unavailable",
+                "reason": "not-applicable"
+              },
+              "countingRun": {
+                "state": "unavailable",
+                "reason": "not-applicable"
+              },
+              "underReview": {
+                "state": "known",
+                "value": false,
+                "observedAt": "2026-09-19T10:00:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "qualified": {
+                "state": "not-yet"
+              }
+            }
+          ],
+          "featuredByUpstream": null,
+          "asOf": "2026-09-19T09:59:59.000Z"
+        }
+      }
+    },
+    {
+      "observedAt": "2026-09-19T10:00:01.000Z",
+      "seq": 41,
+      "type": "attempt.updated",
+      "attemptId": "K1M_1:7",
+      "fields": {
+        "outcome": {
+          "state": "known",
+          "value": {
+            "kind": "running",
+            "elapsedSeconds": 31,
+            "penaltySeconds": 0
+          },
+          "observedAt": "2026-09-19T10:00:01.000Z",
+          "source": "bridge",
+          "confidence": "authoritative",
+          "provisional": false
+        }
+      }
+    },
+    {
+      "observedAt": "2026-09-19T10:00:02.000Z",
+      "seq": 42,
+      "type": "attempt.updated",
+      "attemptId": "K1M_1:7",
+      "fields": {
+        "status": {
+          "state": "known",
+          "value": "left-without-finish",
+          "observedAt": "2026-09-19T10:00:02.000Z",
+          "source": "bridge",
+          "confidence": "authoritative",
+          "provisional": false
+        },
+        "outcome": {
+          "state": "not-yet"
+        }
+      }
+    },
+    {
+      "observedAt": "2026-09-19T10:00:03.000Z",
+      "seq": 43,
+      "type": "oncourse.updated",
+      "attemptIds": [],
+      "featuredByUpstream": null,
+      "asOf": "2026-09-19T10:00:03.000Z"
+    },
+    {
+      "observedAt": "2026-09-19T10:00:10.000Z",
+      "seq": 44,
+      "type": "attempt.updated",
+      "attemptId": "K1M_1:7",
+      "fields": {
+        "status": {
+          "state": "known",
+          "value": "dnf",
+          "observedAt": "2026-09-19T10:00:10.000Z",
+          "source": "bridge",
+          "confidence": "authoritative",
+          "provisional": false
+        },
+        "outcome": {
+          "state": "known",
+          "value": {
+            "kind": "no-result",
+            "status": "dnf"
+          },
+          "observedAt": "2026-09-19T10:00:10.000Z",
+          "source": "bridge",
+          "confidence": "authoritative",
+          "provisional": false
+        }
+      }
+    }
+  ]
+}

@@ -11,6 +11,7 @@ import type {
   ResultRow,
   RunDetailProps,
 } from '@czechcanoe/rvp-design-system';
+import type { ShownRunning } from './runningTime';
 
 // ── Event list ───────────────────────────────────────────────────────────────
 
@@ -132,6 +133,15 @@ export interface OnCourseRiderView {
   /** Live rank, as delivered. */
   rank?: number;
   gates?: GateGridGate[];
+  /** The client's own receipt of the running value (`clock.now()`); the time ticks from it. */
+  receivedAt?: number | null;
+  /** The running time at the moment of the view: ticking, frozen, stale (view/runningTime). */
+  shown?: ShownRunning;
+  /** The first rider of the set. */
+  featured?: boolean;
+  /** The result mark of a finisher, as its `status` carries it. */
+  mark?: string;
+  favorite?: boolean;
 }
 
 export interface OnCourseView {

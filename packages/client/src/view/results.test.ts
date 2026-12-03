@@ -84,6 +84,8 @@ describe('a single-run race: rows as the Standing delivers them', () => {
     expect(r.runs.some((c) => c.time === 90 || c.time === 92)).toBe(false);
     expect(r.result.state).not.toBe('known');
     expect(value(r.rank)).toBe(3);
+    // As today's results table: a marked row keeps its rank and gets no podium look.
+    expect(r.podium).toBeUndefined();
     h.next(); // the standing without it
     const after = selectResults(h.store.getState(), 'f-31', NONE);
     expect(bibs(after).slice(-4)).toEqual(['13', '21', '22', '23']);

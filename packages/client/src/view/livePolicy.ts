@@ -23,3 +23,18 @@ export const RECONNECT_BACKOFF_MS = [1_000, 2_000, 4_000, 8_000, 15_000, 30_000]
 
 /** The tick period of the display-lifetime rules. */
 export const TICK_MS = 1_000;
+
+/**
+ * The running time (CO L64, L65; #277 choice 6): it ticks on the Clock from
+ * the client's own receipt of the last `running` value and stops this long
+ * after it, frozen at that value and shown as stale with its age from receipt.
+ */
+export const RUNNING_STALE_AFTER_MS = 3_000;
+
+/**
+ * A finisher on the on-course list (CO L317): shown for exactly as long as
+ * the pushed set lists it. The client adds no linger of its own.
+ */
+
+/** The highlight of a favourite on course or newly finished: once per tag in this time (as today). */
+export const FAVOURITE_COOLDOWN_MS = 30_000;

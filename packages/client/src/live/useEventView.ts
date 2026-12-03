@@ -2,10 +2,13 @@
  * The event page of the new path: opens the event on the transport, follows
  * the store and the transport's state, and maps them to the shell's view
  * (view/selectEventView). Choices of the spectator are the address: a round,
- * a class or a day navigates to its race.
+ * a class or a day navigates to its race. The running values are stamped with
+ * the Clock at their receipt, and the view is re-evaluated every `TICK_MS`
+ * while anyone is on the on-course list (CO L121).
  */
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { useLocation } from 'wouter';
+import { useClock } from '@czechcanoe/rvp-design-system';
 import type { EventStore } from '../store/eventStore';
 import type { Transport } from '../transport/handshake';
 import type { EventDetailViewModel } from '../shell/EventDetailView';
@@ -14,6 +17,10 @@ import type { ViewMode } from '../components/ResultList';
 import { selectEventView, type TableInput } from '../view/selectEventView';
 import { listedRounds, roundForClass, roundForDay } from '../view/navigation';
 import { racePath } from '../view/programme';
+import { createReceiptBook } from '../view/runningTime';
+import { favouriteEntry } from '../view/favourites';
+import { TICK_MS } from '../view/livePolicy';
+import { useFavourites } from './useFavourites';
 
 export type EventViewDeps = { store: EventStore; transport: Transport };
 
@@ -29,6 +36,8 @@ export type EventViewHandlers = {
   onSearchChange: (query: string) => void;
   onToggleExpand: (key: string) => void;
   onViewModeChange: (mode: ViewMode) => void;
+  onToggleFavorite: (bib: number, classId: string) => void;
+  onShowOnlyFavoritesChange: (showOnly: boolean) => void;
 };
 
 export function useEventView(
@@ -37,7 +46,30 @@ export function useEventView(
   { store, transport }: EventViewDeps,
 ): { view: EventDetailViewModel; handlers: EventViewHandlers } {
   const [, navigate] = useLocation();
+  const clock = useClock();
+  // Every running value is stamped at its receipt, store change by store change.
+  const book = useMemo(() => createReceiptBook(clock), [clock]);
+  useEffect(() => {
+    book.observe(store.getState());
+    return store.subscribe(() => book.observe(store.getState()));
+  }, [book, store]);
   const state = useSyncExternalStore(store.subscribe, store.getState);
+  const receipts = book.observe(state);
+  const favourites = useFavourites(eventId, state);
+
+  // The display-lifetime rules are re-evaluated on a Clock tick while anyone is listed.
+  const [, setTick] = useState(0);
+  const listed = state.onCourse.attemptIds.length > 0;
+  useEffect(() => {
+    if (!listed) return;
+    let handle = clock.setTimeout(function tick() {
+      setTick((t) => t + 1);
+      handle = clock.setTimeout(tick, TICK_MS);
+    }, TICK_MS);
+    return () => clock.clearTimeout(handle);
+  }, [clock, listed]);
+  // Every render (a store change, a tick, a choice) reads the Clock once.
+  const viewNow = clock.now();
   const connection = useSyncExternalStore(transport.subscribe, transport.getState);
   const [dataView, setDataView] = useState<DataView>('results');
   const [onCourseOpen, setOnCourseOpen] = useState(true);
@@ -55,14 +87,24 @@ export function useEventView(
   const [searchKey, setSearchKey] = useState('');
   const query = search.key === searchKey ? search.query : '';
   const table = useMemo<TableInput>(
-    () => ({ catId, query, showOnlyFavorites: false, viewMode, expandedRows }),
-    [catId, query, viewMode, expandedRows],
+    () => ({ catId, query, showOnlyFavorites: favourites.showOnly, viewMode, expandedRows }),
+    [catId, query, favourites.showOnly, viewMode, expandedRows],
   );
 
   const view = useMemo(
     () =>
-      selectEventView({ eventId, addressPhaseId: raceId ?? null, state, connection, dataView, onCourseOpen, table }),
-    [eventId, raceId, state, connection, dataView, onCourseOpen, table],
+      selectEventView({
+        eventId,
+        addressPhaseId: raceId ?? null,
+        state,
+        connection,
+        dataView,
+        onCourseOpen,
+        table,
+        live: { receipts, now: viewNow },
+        favourites: { isFavorite: favourites.isFavorite, count: favourites.count },
+      }),
+    [eventId, raceId, state, connection, dataView, onCourseOpen, table, receipts, viewNow, favourites.isFavorite, favourites.count],
   );
 
   const currentKey = `${dataView}|${view.selection.classId ?? ''}|${view.selection.catId ?? ''}`;
@@ -72,7 +114,8 @@ export function useEventView(
     if (phaseId !== null) navigate(racePath(eventId, phaseId));
   }, [eventId, navigate]);
 
-  const { day, classId } = view.selection;
+  const { day, classId, raceId: openRace } = view.selection;
+  const { toggle: toggleFavourite, setShowOnly } = favourites;
   const handlers = useMemo<EventViewHandlers>(
     () => ({
       onBack: () => navigate('/'),
@@ -97,8 +140,13 @@ export function useEventView(
           return next;
         }),
       onViewModeChange: setViewMode,
+      onToggleFavorite: (bib) => {
+        const entryId = openRace !== null ? favouriteEntry(store.getState(), openRace, bib) : null;
+        if (entryId !== null) toggleFavourite(entryId);
+      },
+      onShowOnlyFavoritesChange: setShowOnly,
     }),
-    [navigate, go, store, day, classId, currentKey],
+    [navigate, go, store, day, classId, currentKey, openRace, toggleFavourite, setShowOnly],
   );
 
   return { view, handlers };

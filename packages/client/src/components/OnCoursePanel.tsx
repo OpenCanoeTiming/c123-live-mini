@@ -26,17 +26,20 @@ function toRiderData(rider: OnCourseRiderView, receivedAt: number | null): OnCou
     riderKey: rider.key,
     bib: rider.bib,
     name: rider.name,
-    categoryTag: rider.tag,
+    categoryTag: rider.mark ?? rider.tag,
     secondary: rider.club,
     gates: rider.gates,
     rank: rider.rank,
     total: rider.total ?? undefined,
+    featured: rider.featured,
   };
+  // The rider's own receipt of its running value when the view carries one.
+  const received = rider.receivedAt !== undefined ? rider.receivedAt : receivedAt;
   if (rider.running) {
     return {
       ...base,
       status: 'running',
-      time: rider.time !== null && receivedAt !== null ? { elapsedSeconds: rider.time, receivedAt } : undefined,
+      time: rider.time !== null && received !== null ? { elapsedSeconds: rider.time, receivedAt: received } : undefined,
       penalty: rider.penalty,
     };
   }

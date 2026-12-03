@@ -23,7 +23,7 @@ export type TableChoices = {
   catId: string | null;
   query: string;
   showOnlyFavorites: boolean;
-  /** Favourites by entry (#296); none until then. */
+  /** Favourites by entry; absent = no stars. */
   isFavorite?: (entryId: string) => boolean;
 };
 
@@ -130,6 +130,7 @@ type RowContext = {
   round: Round;
   byBib: Map<string, Attempt>;
   firstRuns: Attempt[];
+  isFavorite?: (entryId: string) => boolean;
 };
 
 function firstRunOf(ctx: RowContext, se: StandingEntry): Attempt | undefined {
@@ -142,7 +143,9 @@ function firstRunOf(ctx: RowContext, se: StandingEntry): Attempt | undefined {
 function detailRanks(ctx: RowContext, se: StandingEntry, cat: string | null): RunDetailView['ranks'] {
   if (cat === null) return [];
   const rank = standingOf(ctx.state, ctx.round, cat)?.entries.find((x) => x.entryId === se.entryId)?.rank ?? null;
-  return [rank !== null ? { rank: known(rank), label: cat } : { label: cat }];
+  const categories = ctx.state.classes.get(ctx.round.open.classId)?.ageCategories;
+  const label = (categories?.state === 'known' ? categories.value : []).find((c) => c.ageCategoryId === cat)?.name ?? cat;
+  return [rank !== null ? { rank: known(rank), label } : { label }];
 }
 
 function toRow(ctx: RowContext, se: StandingEntry): ResultRowView {
@@ -184,9 +187,8 @@ function toRow(ctx: RowContext, se: StandingEntry): ResultRowView {
     name: e?.displayName.state === 'known' ? e.displayName.value : '—',
     categoryTag: cat ?? undefined,
     club: e?.club.state === 'known' ? e.club.value : undefined,
-    favorite: false,
-    // Favourites are #296.
-    canFavorite: false,
+    favorite: ctx.isFavorite?.(se.entryId) ?? false,
+    canFavorite: ctx.isFavorite !== undefined && /^\d+$/.test(bib),
     runs,
     result,
     diff: se.behindSeconds !== null ? known(se.behindSeconds) : undefined,
@@ -241,6 +243,7 @@ export function selectResults(state: EventState, phaseId: string, choices: Table
     round,
     byBib: new Map(attemptsOf(state, round.open.phaseId).map((a) => [a.bib, a])),
     firstRuns: round.first ? attemptsOf(state, round.first.phaseId) : [],
+    isFavorite: choices.isFavorite,
   };
   const rows = standing.entries
     .map((se) => ({ se, view: toRow(ctx, se) }))

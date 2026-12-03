@@ -4,7 +4,7 @@
  * CO L66 (the indicator), L73, L111, L310, L312; #277 choices 2, 3, 12, 15.
  *
  * The table area is `tableArea` below: the results and the start list of the
- * open race (#294); on course and favourites are #296.
+ * open race (#294), the on-course panel and the favourites (#296).
  */
 import type { EventState } from '../store/eventStore';
 import type { ConnectionState } from '../transport/handshake';
@@ -16,6 +16,8 @@ import { classIds, eventDays, listedRounds, openPhase } from './navigation';
 import { selectProgramme } from './programme';
 import { selectResults, type TableChoices } from './results';
 import { selectStartlist } from './startlist';
+import { selectOnCourse } from './onCourse';
+import type { RunningReceipts } from './runningTime';
 import type { ViewMode } from '../components/ResultList';
 
 /** The spectator's choices for the table of the open race. */
@@ -34,6 +36,10 @@ export type EventViewInput = {
   onCourseOpen: boolean;
   /** Category, search, favourites only, view mode, expanded rows; none chosen when absent. */
   table?: TableInput;
+  /** The receipts of the running values and `clock.now()` of the view; no rider is listed without them. */
+  live?: { receipts: RunningReceipts; now: number };
+  /** The event's favourites; no stars when absent. */
+  favourites?: { isFavorite: (entryId: string) => boolean; count: number };
 };
 
 function initials(title: string): string {
@@ -87,15 +93,21 @@ type TableArea = Pick<
 
 /**
  * The table area: results, categories and start list of the open race from
- * the store. The run details come with the race (#277 choice 16), so nothing
- * is ever loading. On course and favourites are #296.
+ * the store, the on-course panel and the favourites. The run details come
+ * with the race (#277 choice 16), so nothing is ever loading. When the
+ * connection is stale the riders stay and the panel says since when (CO L66).
  */
 function tableArea(
   state: EventState | null,
   open: string | null,
   table: TableInput,
   receivedAt: number | null,
+  input?: Pick<EventViewInput, 'live' | 'favourites' | 'connection'>,
 ): { area: TableArea; catId: string | null } {
+  const onCourse =
+    state && input?.live
+      ? selectOnCourse({ state, receipts: input.live.receipts, now: input.live.now, isFavorite: input.favourites?.isFavorite })
+      : null;
   const selected = state && open !== null ? selectResults(state, open, table) : null;
   const area: TableArea = {
     race: 'success',
@@ -105,8 +117,17 @@ function tableArea(
     viewMode: table.viewMode,
     expandedRows: table.expandedRows,
     detailedLoading: new Set(),
-    favorites: { showOnly: table.showOnlyFavorites, count: 0 },
-    onCourse: { riders: [], receivedAt: null, stale: false, started: 0 },
+    favorites: { showOnly: table.showOnlyFavorites, count: input?.favourites?.count ?? 0 },
+    onCourse: onCourse
+      ? {
+          riders: onCourse.riders,
+          ...(onCourse.phaseLabel ? { phaseLabel: onCourse.phaseLabel } : {}),
+          asOf: onCourse.asOf,
+          receivedAt,
+          stale: input?.connection.status === 'stale',
+          started: onCourse.started,
+        }
+      : { riders: [], receivedAt: null, stale: false, started: 0 },
   };
   return { area, catId: selected?.catId ?? null };
 }
@@ -116,7 +137,8 @@ const NO_SELECTION: EventDetailViewModel['selection'] = { day: null, classId: nu
 
 export function selectEventView(input: EventViewInput): EventDetailViewModel {
   const { eventId, state, connection, dataView } = input;
-  const choices = input.table ?? NO_TABLE;
+  const chosen = input.table ?? NO_TABLE;
+  const choices: TableInput = input.favourites ? { ...chosen, isFavorite: input.favourites.isFavorite } : chosen;
   const table = tableArea(null, null, choices, null).area;
   const base: EventDetailViewModel = {
     page: 'loading',
@@ -159,12 +181,12 @@ export function selectEventView(input: EventViewInput): EventDetailViewModel {
   });
   const classId = openRound?.classId ?? null;
   const roundsOfClass = ofDay.filter((r) => r.classId === classId);
-  const { area, catId } = tableArea(state, open, choices, base.receivedAt);
+  const { area, catId } = tableArea(state, open, choices, base.receivedAt, input);
 
   return {
     ...base,
     ...area,
-    onCourse: base.onCourse,
+    onCourse: { ...area.onCourse, isOpen: input.onCourseOpen },
     page: 'ready',
     header: header(state),
     nav: {
