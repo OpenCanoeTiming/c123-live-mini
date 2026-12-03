@@ -1,5 +1,7 @@
 import { createRequire } from 'node:module'
 import { readFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import type { ErrorEnvelope } from '@opencanoetiming/c123-contract'
 
@@ -14,7 +16,7 @@ function readJson(path: string): Record<string, unknown> {
 }
 
 describe('contract package (client)', () => {
-  const own = readJson(new URL('../../package.json', import.meta.url).pathname) as {
+  const own = readJson(join(dirname(fileURLToPath(import.meta.url)), '../../package.json')) as {
     devDependencies: Record<string, string>
   }
   const pinned = own.devDependencies[NAME]
