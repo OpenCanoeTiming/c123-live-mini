@@ -387,10 +387,13 @@ describe('liveness: two missed heartbeat intervals make the connection stale (§
     expect(streams[0]!.closed).toBe(true);
     expect(transport.getState().status).toBe('stale');
     expect(statusOf(store, 'K1M_BR1:1')).toBe('at-start');
+    await settle();
     clock.advance(RECONNECT_BACKOFF_MS[0]);
     last().open();
     await settle();
-    for (const path of PATHS) expect(server.count(path)).toBe(2);
+    // the event is read once more after the stream error, to tell a vanished event from a lost connection
+    expect(server.count(EVENT)).toBe(3);
+    for (const path of PATHS.slice(1)) expect(server.count(path)).toBe(2);
     expect(calls.filter((c) => c.startsWith('hydrate'))).toHaveLength(2);
   });
 
@@ -506,19 +509,48 @@ describe('errors: only error.code is read; not-found codes are typed results (§
     expect(messageReads).toEqual([]);
   });
 
-  it('an event-not-found: the event is gone, the stream closed, no reconnection', async () => {
+  it('an unknown event: its stream fails without opening, the event read answers event-not-found, no reconnection', async () => {
     setup(
       routesOf(A, (r) => {
         r[EVENT] = { status: 404, body: envelope('event-not-found', messageReads) };
       }),
     );
     transport.open(A);
-    last().open();
+    last().fail(); // a 404 on the stream fires `error`, never `open`
+    await settle();
+    expect(transport.getState()).toEqual({ status: 'event-not-found', eventId: A });
+    expect(last().closed).toBe(true);
+    clock.advance(10 * 60_000);
+    expect(streams).toHaveLength(1);
+    expect(server.count(EVENT)).toBe(1);
+    expect(messageReads).toEqual([]);
+  });
+
+  it('a held event that vanishes: the stream fails, the event read answers event-not-found, no reconnection', async () => {
+    const routes = routesOf(A);
+    setup(routes);
+    await openLive();
+    routes[EVENT] = { status: 404, body: envelope('event-not-found', messageReads) };
+    last().fail();
     await settle();
     expect(transport.getState()).toEqual({ status: 'event-not-found', eventId: A });
     expect(last().closed).toBe(true);
     clock.advance(10 * 60_000);
     expect(streams).toHaveLength(1);
     expect(messageReads).toEqual([]);
+  });
+
+  it('a stream that fails without opening while the event read fails otherwise: backs off and retries', async () => {
+    setup(
+      routesOf(A, (r) => {
+        delete r[EVENT]; // the fake answers 500
+      }),
+    );
+    transport.open(A);
+    last().fail();
+    await settle();
+    expect(transport.getState()).toEqual({ status: 'connecting', eventId: A });
+    clock.advance(RECONNECT_BACKOFF_MS[0]);
+    expect(streams).toHaveLength(2);
   });
 });
