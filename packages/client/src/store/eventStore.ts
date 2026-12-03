@@ -21,6 +21,7 @@ import type {
   PublicStreamMessage,
   Timestamp,
 } from '@opencanoetiming/c123-contract';
+import { deleteAttempt, deletePhase, replaceScope } from './removals';
 
 /** The §8.4 read bodies of one event, each with its own `asOfSeq`. */
 export type HydrationBodies = {
@@ -34,6 +35,8 @@ export type HydrationBodies = {
 export type OnCourse = { attemptIds: string[]; featuredByUpstream: string | null; asOf: Timestamp | null };
 
 export type EventState = {
+  /** The event this store holds; every hydration and message tagged with another is dropped. */
+  eventId: string | null;
   event: Event | null;
   classes: ReadonlyMap<string, Class>;
   phases: ReadonlyMap<string, LivePhase>;
@@ -52,14 +55,23 @@ export type EventState = {
 
 export interface EventStore {
   getState(): EventState;
-  /** Replaces the state with the read bodies, then applies the buffered messages in `seq` order. */
-  hydrate(bodies: HydrationBodies, buffered?: PublicStreamMessage[]): void;
-  /** Applies one stream message; one at or below `appliedSeq` is discarded. */
-  apply(message: PublicStreamMessage): void;
+  /** Empties the store and makes `eventId` the event it holds. */
+  reset(eventId: string): void;
+  /**
+   * Replaces the state with the read bodies of `eventId`, then applies the buffered messages in
+   * `seq` order. Dropped unless `eventId` is the event the store holds.
+   */
+  hydrate(eventId: string, bodies: HydrationBodies, buffered?: PublicStreamMessage[]): void;
+  /**
+   * Applies one stream message of `eventId`; one of another event, or at or below `appliedSeq`,
+   * is discarded.
+   */
+  apply(eventId: string, message: PublicStreamMessage): void;
   subscribe(listener: () => void): () => void;
 }
 
 const EMPTY: EventState = {
+  eventId: null,
   event: null,
   classes: new Map(),
   phases: new Map(),
@@ -121,9 +133,12 @@ function reduce(state: EventState, m: Exclude<PublicStreamMessage, { type: 'hear
         ...state,
         onCourse: { attemptIds: [...m.attemptIds], featuredByUpstream: m.featuredByUpstream, asOf: m.asOf },
       };
-    default:
-      // attempt.deleted, phase.deleted and scope.replaced are applied by #286.
-      return state;
+    case 'attempt.deleted':
+      return deleteAttempt(state, m);
+    case 'phase.deleted':
+      return deletePhase(state, m);
+    case 'scope.replaced':
+      return replaceScope(state, m);
   }
 }
 
@@ -145,7 +160,12 @@ export function createEventStore(): EventStore {
   return {
     getState: () => state,
 
-    hydrate(bodies, buffered = []) {
+    reset(eventId) {
+      set({ ...EMPTY, eventId });
+    },
+
+    hydrate(eventId, bodies, buffered = []) {
+      if (eventId !== state.eventId) return;
       const hydratedSeq = Math.min(
         bodies.event.asOfSeq,
         ...bodies.entries.map((b) => b.asOfSeq),
@@ -157,6 +177,7 @@ export function createEventStore(): EventStore {
       for (const b of bodies.attempts) byKey(b.attempts, (a) => a.attemptId, attempts);
       if (bodies.onCourse) byKey(bodies.onCourse.attempts, (a) => a.attemptId, attempts);
       let next: EventState = {
+        eventId,
         event: bodies.event.event,
         classes: byKey(bodies.event.classes, (c) => c.classId),
         phases: byKey(bodies.event.phases, (p) => p.phaseId),
@@ -178,11 +199,11 @@ export function createEventStore(): EventStore {
         .filter((m): m is Exclude<PublicStreamMessage, { type: 'heartbeat' }> => m.type !== 'heartbeat')
         .sort((a, b) => a.seq - b.seq);
       for (const m of ordered) next = step(next, m);
-      state = EMPTY;
       set(next);
     },
 
-    apply(message) {
+    apply(eventId, message) {
+      if (eventId !== state.eventId) return;
       set(step(state, message));
     },
 
