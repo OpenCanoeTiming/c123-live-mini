@@ -10,6 +10,7 @@ import { createFixtureTransport, fixtureCalendar } from '../fixture/fixtureTrans
 import { LiveEventList } from './LiveEventList';
 import { LiveEventDetail } from './LiveEventDetail';
 import { loadFixture } from './fixtureMode';
+import { useCalendarRefresh } from './useCalendarRefresh';
 
 type Calendar = () => Promise<ReadResult<PublicEventSummary[]>>;
 
@@ -21,7 +22,8 @@ type Calendar = () => Promise<ReadResult<PublicEventSummary[]>>;
  *
  * The header's badge takes the `status` of the event's calendar entry: from
  * the calendar the spectator came from, or from one calendar read when the
- * event page is opened directly.
+ * event page is opened directly; both re-read it on the Clock while mounted
+ * (`CALENDAR_REFRESH_MS`).
  */
 function SiteRoutes({ store, transport, calendar }: { store: EventStore; transport: Transport; calendar: Calendar }) {
   const [events, setEvents] = useState<PublicEventSummary[] | null>(null);
@@ -63,6 +65,7 @@ function SiteRoutes({ store, transport, calendar }: { store: EventStore; transpo
             transport={transport}
             calendarStatus={statusOf(p.eventId)}
             readCalendar={events === null ? readOnce : null}
+            refreshCalendar={load}
           />
         )}
       </Route>
@@ -74,6 +77,7 @@ function SiteRoutes({ store, transport, calendar }: { store: EventStore; transpo
             transport={transport}
             calendarStatus={statusOf(p.eventId)}
             readCalendar={events === null ? readOnce : null}
+            refreshCalendar={load}
           />
         )}
       </Route>
@@ -89,12 +93,15 @@ type EventRouteProps = {
   calendarStatus: PublicEventSummary['status'] | null;
   /** Reads the calendar when it is not known yet; `null` = it is. */
   readCalendar: (() => void) | null;
+  /** Re-reads the calendar, on the Clock while the page is mounted. */
+  refreshCalendar: () => void;
 };
 
-function EventRoute({ readCalendar, ...props }: EventRouteProps) {
+function EventRoute({ readCalendar, refreshCalendar, ...props }: EventRouteProps) {
   useEffect(() => {
     readCalendar?.();
   }, [readCalendar]);
+  useCalendarRefresh(refreshCalendar);
   return <LiveEventDetail {...props} />;
 }
 
