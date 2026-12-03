@@ -217,7 +217,7 @@ export function matches(
 
 export type ResultsSelection = {
   results: ResultsPanelView;
-  /** The age categories of the class present in the round. */
+  /** The age categories of the round's published category Standings: the class's listed ones by name in its order, unlisted ids after. */
   categories: CategoryOptionView[];
   /** The chosen category if the round has it; `null` = the class. */
   catId: string | null;
