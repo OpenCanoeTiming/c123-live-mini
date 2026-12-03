@@ -9,6 +9,7 @@
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { useLocation } from 'wouter';
 import { useClock } from '@czechcanoe/rvp-design-system';
+import type { PublicEventSummary } from '@opencanoetiming/c123-contract';
 import type { EventStore } from '../store/eventStore';
 import type { Transport } from '../transport/handshake';
 import type { EventDetailViewModel } from '../shell/EventDetailView';
@@ -22,7 +23,12 @@ import { favouriteEntry } from '../view/favourites';
 import { TICK_MS } from '../view/livePolicy';
 import { useFavourites } from './useFavourites';
 
-export type EventViewDeps = { store: EventStore; transport: Transport };
+export type EventViewDeps = {
+  store: EventStore;
+  transport: Transport;
+  /** The `status` of the event's calendar entry; `null` or absent = not known. */
+  calendarStatus?: PublicEventSummary['status'] | null;
+};
 
 export type EventViewHandlers = {
   onBack: () => void;
@@ -43,7 +49,7 @@ export type EventViewHandlers = {
 export function useEventView(
   eventId: string,
   raceId: string | undefined,
-  { store, transport }: EventViewDeps,
+  { store, transport, calendarStatus = null }: EventViewDeps,
 ): { view: EventDetailViewModel; handlers: EventViewHandlers } {
   const [, navigate] = useLocation();
   const clock = useClock();
@@ -103,8 +109,22 @@ export function useEventView(
         table,
         live: { receipts, now: viewNow },
         favourites: { isFavorite: favourites.isFavorite, count: favourites.count },
+        calendarStatus,
       }),
-    [eventId, raceId, state, connection, dataView, onCourseOpen, table, receipts, viewNow, favourites.isFavorite, favourites.count],
+    [
+      eventId,
+      raceId,
+      state,
+      connection,
+      dataView,
+      onCourseOpen,
+      table,
+      receipts,
+      viewNow,
+      favourites.isFavorite,
+      favourites.count,
+      calendarStatus,
+    ],
   );
 
   const currentKey = `${dataView}|${view.selection.classId ?? ''}|${view.selection.catId ?? ''}`;

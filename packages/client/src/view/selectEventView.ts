@@ -6,11 +6,12 @@
  * The table area is `tableArea` below: the results and the start list of the
  * open race (#294), the on-course panel and the favourites (#296).
  */
+import type { PublicEventSummary } from '@opencanoetiming/c123-contract';
 import type { EventState } from '../store/eventStore';
 import type { ConnectionState } from '../transport/handshake';
 import type { EventDetailViewModel } from '../shell/EventDetailView';
 import { isPerRaceView, type DataView } from '../utils/dataView';
-import type { ConnectionStateView, EventHeaderView } from './types';
+import type { ConnectionStateView, EventHeaderView, EventStatusView } from './types';
 import { classLabel, dateRangeLabel, shortDayLabel } from './labels';
 import { classIds, eventDays, listedRounds, openPhase } from './navigation';
 import { selectProgramme } from './programme';
@@ -40,6 +41,19 @@ export type EventViewInput = {
   live?: { receipts: RunningReceipts; now: number };
   /** The event's favourites; no stars when absent. */
   favourites?: { isFavorite: (entryId: string) => boolean; count: number };
+  /** The `status` of the event's calendar entry; `null` or absent = not known. */
+  calendarStatus?: PublicEventSummary['status'] | null;
+};
+
+/**
+ * The header badge from the calendar's `status` (#291), in today's looks:
+ * live as running, upcoming as the start list, past as finished. Not known:
+ * running, so that the badge shows the connection state.
+ */
+const BADGE: Record<PublicEventSummary['status'], EventStatusView> = {
+  live: 'running',
+  upcoming: 'startlist',
+  past: 'finished',
 };
 
 function initials(title: string): string {
@@ -49,7 +63,7 @@ function initials(title: string): string {
 }
 
 /** Name; subtitle · venue when the details are known; the date range of the Phases (#277 choice 2). */
-function header(state: EventState): EventHeaderView | null {
+function header(state: EventState, calendarStatus: PublicEventSummary['status'] | null): EventHeaderView | null {
   const event = state.event;
   if (!event) return null;
   const dates = [...state.phases.values()].map((p) => p.date).sort();
@@ -64,7 +78,7 @@ function header(state: EventState): EventHeaderView | null {
     subtitle: parts.length > 0 ? parts.join(' · ') : undefined,
     initials: initials(event.name),
     imageUrl: null,
-    status: 'running',
+    status: calendarStatus === null ? 'running' : BADGE[calendarStatus],
   };
 }
 
@@ -188,7 +202,7 @@ export function selectEventView(input: EventViewInput): EventDetailViewModel {
     ...area,
     onCourse: { ...area.onCourse, isOpen: input.onCourseOpen },
     page: 'ready',
-    header: header(state),
+    header: header(state, input.calendarStatus ?? null),
     nav: {
       days: days.length > 1 ? days.map((d) => ({ value: d, label: shortDayLabel(d) })) : [],
       classes: isPerRaceView(dataView) && classes.length > 1 ? classes : [],
