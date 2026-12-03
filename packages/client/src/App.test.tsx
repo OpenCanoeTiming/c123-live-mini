@@ -11,10 +11,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { SHARED_VERSION } from '@c123-live-mini/shared';
+import { ClockProvider, createTestClock } from '@czechcanoe/rvp-design-system';
 import type { PublicEventSummary } from '@opencanoetiming/c123-contract';
 import App from './App';
 import { parseFixture } from './fixture/fixture';
 import twoDay from './fixture/fixtures/slalom-two-day-two-classes.json';
+import { TICK_MS } from './view/livePolicy';
 
 // Assertions use roles and visible text only, never DS-internal class names.
 
@@ -46,6 +48,10 @@ class FakeEventSource {
   }
   close() {
     this.closed = true;
+  }
+  heartbeat(serverTime: number) {
+    const data = JSON.stringify({ type: 'heartbeat', asOfSeq: 0, serverTime: new Date(serverTime).toISOString() });
+    this.onmessage?.(new MessageEvent('message', { data }));
   }
 }
 
@@ -200,5 +206,53 @@ describe('the event page on the public reads and the stream', () => {
     expect(streams).toHaveLength(1);
     expect(streams[0]!.closed).toBe(false);
     expect(requests.filter((u) => u === `/public/events/${EVENT_ID}`)).toHaveLength(eventReads);
+  });
+});
+
+/** The period of the calendar re-read, as ruled for #297 (review of PR #323). */
+const CALENDAR_PERIOD_MS = 60_000;
+const PAST = summary('past', { eventId: 'evt_past', name: 'Old slalom' });
+
+describe('the calendar status, re-read on the Clock while mounted', () => {
+  it('moves an upcoming event of an open calendar under "live" one period after the server does', async () => {
+    const clock = createTestClock({ now: Date.parse('2026-09-19T08:00:00.000Z') });
+    calendar = [summary('upcoming'), PAST];
+    render(
+      <ClockProvider clock={clock}>
+        <App />
+      </ClockProvider>,
+    );
+    // With a second, past event the groups carry headings.
+    expect(await screen.findByRole('heading', { name: 'Nadcházející' })).toBeInTheDocument();
+    expect(screen.queryByText('LIVE • 1')).not.toBeInTheDocument();
+    calendar = [summary('live'), PAST];
+    act(() => clock.advance(CALENDAR_PERIOD_MS + TICK_MS));
+    expect(await screen.findByRole('heading', { name: 'Probíhá živě' })).toBeInTheDocument();
+    expect(screen.getByText('LIVE • 1')).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Nadcházející' })).not.toBeInTheDocument();
+  });
+
+  it("turns an open event page's badge to live one period after the server does", async () => {
+    const clock = createTestClock({ now: Date.parse('2026-09-19T08:00:00.000Z') });
+    calendar = [summary('upcoming')];
+    window.location.hash = `#/events/${EVENT_ID}`;
+    render(
+      <ClockProvider clock={clock}>
+        <App />
+      </ClockProvider>,
+    );
+    await openStream();
+    expect(await screen.findByText('Startovní listina')).toBeInTheDocument();
+    calendar = [summary('live')];
+    // The stream stays live meanwhile: a heartbeat every 10 s.
+    for (let t = 0; t < CALENDAR_PERIOD_MS + TICK_MS; t += 10_000) {
+      act(() => {
+        clock.advance(10_000);
+        streams[0]!.heartbeat(clock.now());
+      });
+    }
+    expect(await screen.findByText('Live')).toBeInTheDocument();
+    expect(screen.queryByText('Startovní listina')).not.toBeInTheDocument();
+    expect(streams).toHaveLength(1);
   });
 });
