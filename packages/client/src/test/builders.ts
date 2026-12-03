@@ -25,9 +25,9 @@ export function known<T>(value: T, observedAt: string = AT): Observed<T> {
 export const notYet = { state: 'not-yet' } as const;
 export const notApplicable = { state: 'unavailable', reason: 'not-applicable' } as const;
 
-export function event(): Event {
+export function event(eventId: string = EVENT_ID): Event {
   return {
-    eventId: EVENT_ID,
+    eventId,
     organiserId: 'org_test',
     name: 'Test Event',
     details: known({ startDate: '2026-09-19', endDate: '2026-09-19' }),
@@ -142,6 +142,7 @@ export function standing(standingKey: string, phaseId: string, entryIds: string[
 
 /** The §8.4 read bodies of one event, keyed by their paths, as a hydration step holds them. */
 export type Reads = {
+  eventId?: string;
   asOfSeq?: number;
   classes?: Class[];
   phases?: LivePhase[];
@@ -154,11 +155,11 @@ export type Reads = {
 
 export function reads(r: Reads = {}): Record<string, unknown> {
   const asOfSeq = r.asOfSeq ?? 100;
-  const base = `/public/events/${EVENT_ID}`;
+  const base = `/public/events/${r.eventId ?? EVENT_ID}`;
   const classes = r.classes ?? [klass()];
   const phases = r.phases ?? [];
   const out: Record<string, unknown> = {
-    [base]: { asOfSeq, event: event(), classes, phases, courses: r.courses ?? [] },
+    [base]: { asOfSeq, event: event(r.eventId), classes, phases, courses: r.courses ?? [] },
   };
   for (const c of classes) {
     out[`${base}/classes/${c.classId}/entries`] = {
@@ -195,7 +196,8 @@ export function fixture(
   header: Record<string, unknown> = {},
 ): Record<string, unknown> {
   const start = Date.parse(AT);
-  const first = hydration[`/public/events/${EVENT_ID}`] as { asOfSeq: number };
+  const eventPath = Object.keys(hydration).find((p) => /^\/public\/events\/[^/]+$/.test(p))!;
+  const first = hydration[eventPath] as { asOfSeq: number };
   return {
     fixtureId: 'test-fixture',
     source: { kind: 'synthetic', reason: 'tier-3 test of the client store' },

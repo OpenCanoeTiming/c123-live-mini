@@ -57,6 +57,18 @@ describe('harness: what it refuses', () => {
     expect(() => createHarness({ ...f, steps: [...f.steps, bad] })).toThrow(/fields/);
   });
 
+  it('refuses a hydration step whose bodies differ in asOfSeq (TEST-ARCHITECTURE §4: "at one asOfSeq")', () => {
+    const f = ok() as { steps: { responses?: Record<string, { asOfSeq: number }> }[] };
+    f.steps[0].responses!['/public/events/evt_test/oncourse'].asOfSeq = 104;
+    expect(() => createHarness(f)).toThrow(/asOfSeq/);
+  });
+
+  it("refuses a hydration step whose bodies agree with each other but not with the step's asOfSeq", () => {
+    const f = ok() as { steps: { asOfSeq?: number }[] };
+    f.steps[0].asOfSeq = 99;
+    expect(() => createHarness(f)).toThrow(/asOfSeq/);
+  });
+
   it('refuses a zero clock offset', () => {
     expect(() => createHarness(ok(), { offsetMs: 0 })).toThrow(/offset/);
   });
