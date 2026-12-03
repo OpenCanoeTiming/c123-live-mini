@@ -9,7 +9,8 @@ import { describe, expect, it } from 'vitest';
 import type { ConnectionState } from '../transport/handshake';
 import { createHarness } from '../fixture/harness';
 import twoDay from '../fixture/fixtures/slalom-two-day-two-classes.json';
-import { fixture, known, notYet, phase, reads } from '../test/builders';
+import final from '../fixture/fixtures/slalom-final-categories-retraction.json';
+import { attempt, fixture, known, notYet, phase, reads } from '../test/builders';
 import { selectEventView, type EventViewInput } from './selectEventView';
 
 const EVENT = 'evt_twoday';
@@ -106,5 +107,63 @@ describe('navigation and selection', () => {
     expect(view.error).toBeNull();
     expect(view.selection.raceId).toBe('q-2');
     expect(view.programme.flatMap((d) => d.items.map((i) => i.id))).toEqual(['q-2']);
+  });
+});
+
+describe('the table area', () => {
+  const finalInput = (over: Partial<EventViewInput> = {}): EventViewInput => ({
+    eventId: 'evt_final',
+    addressPhaseId: 'f-31',
+    state: createHarness(final).store.getState(),
+    connection: { status: 'live', eventId: 'evt_final', lastFrameAt: 2_000 },
+    dataView: 'results',
+    onCourseOpen: true,
+    ...over,
+  });
+
+  it('fills the results, the categories and the start list of the open race from the store', () => {
+    const view = selectEventView(finalInput());
+    expect(view.race).toBe('success');
+    expect(view.results).toMatchObject({ kind: 'list', progress: 'Finále · 12 z 13 v cíli', receivedAt: 2_000 });
+    expect(view.categories.map((c) => c.id)).toEqual(['U23', 'SEN']);
+    expect(view.startlist?.total).toBe(13);
+    expect(view.detailedLoading.size).toBe(0);
+  });
+
+  it("applies the spectator's category, search, view mode and expanded rows", () => {
+    const view = selectEventView(
+      finalInput({ table: { catId: 'U23', query: 'eta', showOnlyFavorites: false, viewMode: 'detailed', expandedRows: new Set(['x']) } }),
+    );
+    expect(view.selection.catId).toBe('U23');
+    expect(view.results.kind === 'list' && view.results.view.rows.map((r) => String(r.row.bib))).toEqual(['12', '16', '17', '18']);
+    expect(view.viewMode).toBe('detailed');
+    expect(view.expandedRows).toEqual(new Set(['x']));
+  });
+
+  it('says "no results yet" for a race without a Standing', () => {
+    const view = selectEventView(input({ addressPhaseId: 'p-e44' }));
+    expect(view.results).toEqual({ kind: 'empty' });
+  });
+
+  it('counts a merged pair round in the programme as today: run-2 finishers of every boat on either run', () => {
+    const done = { status: known('finished' as const) };
+    const state = createHarness(
+      fixture(
+        reads({
+          phases: [
+            phase('r-1', { pair: { role: 'first', siblingPhaseId: 'r-2', combination: 'best' } }),
+            phase('r-2', { pair: { role: 'second', siblingPhaseId: 'r-1', combination: 'best' } }),
+          ],
+          attempts: [
+            attempt('r-1', '1', done), attempt('r-1', '2', done), attempt('r-1', '3', done),
+            attempt('r-2', '1', done), attempt('r-2', '2'),
+          ],
+        }),
+      ),
+    ).store.getState();
+    const view = selectEventView(
+      input({ eventId: 'evt_test', addressPhaseId: 'r-2', state, connection: { ...live, eventId: 'evt_test' }, dataView: 'schedule' }),
+    );
+    expect(view.programme.flatMap((d) => d.items).find((i) => i.id === 'r-2')?.progress).toEqual({ done: 1, total: 3 });
   });
 });
