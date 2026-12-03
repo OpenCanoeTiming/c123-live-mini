@@ -1,21 +1,24 @@
 import { Route, Switch, Router } from 'wouter';
 import { useHashLocation } from 'wouter/use-hash-location';
-import { EventListPage } from './pages/EventListPage';
-import { EventDetailPage } from './pages/EventDetailPage';
+import { LegacyEventList } from './legacy/LegacyEventList';
+import { LegacyEventDetail } from './legacy/LegacyEventDetail';
 
-/** Routes only; every page renders its own AppShell (header, layout, footer). */
+/**
+ * Routes only. Each route mounts a legacy container, which renders its page shell
+ * (src/shell); every shell renders its own AppShell (header, layout, footer).
+ */
 function App() {
   return (
     <Router hook={useHashLocation}>
       <Switch>
         <Route path="/">
-          <EventListPage />
+          <LegacyEventList />
         </Route>
         <Route path="/events/:eventId/race/:raceId">
-          {(params) => <EventDetailPage eventId={params.eventId} raceId={params.raceId} />}
+          {(params) => <LegacyEventDetail eventId={params.eventId} raceId={params.raceId} />}
         </Route>
         <Route path="/events/:eventId">
-          {(params) => <EventDetailPage eventId={params.eventId} />}
+          {(params) => <LegacyEventDetail eventId={params.eventId} />}
         </Route>
       </Switch>
     </Router>
