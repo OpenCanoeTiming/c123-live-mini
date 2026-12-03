@@ -40,11 +40,11 @@ describe('run detail', () => {
     ]);
   });
 
-  it("names the entry's age-category rank beside the bib, from the category Standing", () => {
+  it("names the entry's age-category rank beside the bib, from the category Standing, by the category name the filter shows", () => {
     const d = detail(createHarness(final).store.getState(), 'f-31', '14');
-    expect(d.ranks).toEqual([{ rank: { state: 'known', value: 2 }, label: 'U23' }]);
+    expect(d.ranks).toEqual([{ rank: { state: 'known', value: 2 }, label: 'Do 23 let' }]);
     const unplaced = detail(createHarness(final).store.getState(), 'f-31', '21');
-    expect(unplaced.ranks).toEqual([{ label: 'U23' }]);
+    expect(unplaced.ranks).toEqual([{ label: 'Do 23 let' }]);
   });
 
   it('shows the mark of a no-result run instead of its times', () => {
