@@ -14,7 +14,8 @@
     "seed": "npm run seed -w @c123-live-mini/server",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:ui": "vitest --ui"
+    "test:ui": "vitest --ui",
+    "check:live": "node scripts/live-check.mjs"
   },
   "//devDependencies": [
     "Rationale: @types/react and @types/react-dom are declared HERE, at the workspace",
