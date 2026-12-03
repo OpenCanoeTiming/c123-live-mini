@@ -1,0 +1,3683 @@
+{
+  "fixtureId": "slalom-final-categories-retraction",
+  "source": {
+    "kind": "synthetic",
+    "reason": "Synthetic fixture of the results table (c123-live-mini#294): a single-run final of one class with two age categories and a six-gate course (gate 4 upstream). The class standing ties two entries on rank 7 (delivered order 17 before 18, against their run times) and the U23 standing numbers them 5 and 6; a placed untimed row (outcome not-applicable, result null), a RAL placed by upstream, a non-ranked row with the fastest time, a DNF, a gate not judged and a boat not yet started. Step 1 marks bib 13 DSQ while the standing still ranks it (a half-correction), step 2 delivers the standing without it; step 3 retracts the finish of bib 12, step 4 delivers the standing without it. Evidence for the client display rules only (CONTRACTS 2.6, 5; CLIENT-OBLIGATIONS L41, L68-L70, L75, L81, L86-L89, L114; RULINGS R-27), nothing about upstream behaviour."
+  },
+  "domainLayerVersion": {
+    "contract": "0.2.0",
+    "generator": "hand-authored"
+  },
+  "asOfSeq": 0,
+  "steps": [
+    {
+      "kind": "hydration",
+      "observedAt": "2026-10-10T08:00:00.000Z",
+      "asOfSeq": 60,
+      "responses": {
+        "/public/events/evt_final": {
+          "asOfSeq": 60,
+          "event": {
+            "eventId": "evt_final",
+            "organiserId": "org_demo",
+            "name": "Synthetic final with categories",
+            "details": {
+              "state": "known",
+              "value": {
+                "startDate": "2026-10-10",
+                "endDate": "2026-10-10"
+              },
+              "observedAt": "2026-10-10T07:50:00.000Z",
+              "source": "bridge",
+              "confidence": "authoritative",
+              "provisional": false
+            }
+          },
+          "classes": [
+            {
+              "classId": "C1M",
+              "eventId": "evt_final",
+              "code": "C1M",
+              "name": {
+                "state": "known",
+                "value": "C1 muži",
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "discipline": "slalom",
+              "ageCategories": {
+                "state": "known",
+                "value": [
+                  {
+                    "ageCategoryId": "U23",
+                    "name": "Do 23 let"
+                  },
+                  {
+                    "ageCategoryId": "SEN",
+                    "name": "Senioři"
+                  }
+                ],
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              }
+            }
+          ],
+          "phases": [
+            {
+              "phaseId": "f-31",
+              "classId": "C1M",
+              "kind": "race",
+              "scoringKind": "duration",
+              "pair": null,
+              "heats": false,
+              "stage": "final",
+              "date": "2026-10-10",
+              "courseId": {
+                "state": "known",
+                "value": "1",
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "scheduledStart": {
+                "state": "known",
+                "value": "2026-10-10T10:00:00+02:00",
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "programmeOrder": {
+                "state": "known",
+                "value": 1,
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "title": {
+                "state": "not-yet"
+              },
+              "status": {
+                "state": "known",
+                "value": "running",
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              }
+            }
+          ],
+          "courses": [
+            {
+              "courseId": "1",
+              "eventId": "evt_final",
+              "layout": {
+                "state": "known",
+                "value": "SDDDUDDF",
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "gates": {
+                "state": "known",
+                "value": [
+                  {
+                    "number": 1,
+                    "kind": "downstream"
+                  },
+                  {
+                    "number": 2,
+                    "kind": "downstream"
+                  },
+                  {
+                    "number": 3,
+                    "kind": "downstream"
+                  },
+                  {
+                    "number": 4,
+                    "kind": "upstream"
+                  },
+                  {
+                    "number": 5,
+                    "kind": "downstream"
+                  },
+                  {
+                    "number": 6,
+                    "kind": "downstream"
+                  }
+                ],
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "slots": {
+                "state": "not-yet"
+              },
+              "sectorEndsAfterGate": {
+                "state": "known",
+                "value": [],
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "splitsAfterGate": {
+                "state": "known",
+                "value": [],
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "captions": {
+                "state": "not-yet"
+              }
+            }
+          ]
+        },
+        "/public/events/evt_final/classes/C1M/entries": {
+          "asOfSeq": 60,
+          "entries": [
+            {
+              "entryId": "e-11",
+              "classId": "C1M",
+              "displayName": {
+                "state": "known",
+                "value": "ALFA Adam",
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "members": {
+                "state": "known",
+                "value": [
+                  {
+                    "givenName": "Adam",
+                    "familyName": "Alfa",
+                    "birthYear": 2001,
+                    "externalId": null
+                  }
+                ],
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "club": {
+                "state": "known",
+                "value": "Club Alfa",
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "nation": {
+                "state": "known",
+                "value": "CZE",
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "ageCategoryId": {
+                "state": "known",
+                "value": "SEN",
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "eventBib": {
+                "state": "unavailable",
+                "reason": "not-applicable"
+              },
+              "isTeam": {
+                "state": "known",
+                "value": false,
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              }
+            },
+            {
+              "entryId": "e-12",
+              "classId": "C1M",
+              "displayName": {
+                "state": "known",
+                "value": "BETA Bruno",
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "members": {
+                "state": "known",
+                "value": [
+                  {
+                    "givenName": "Bruno",
+                    "familyName": "Beta",
+                    "birthYear": 2004,
+                    "externalId": null
+                  }
+                ],
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "club": {
+                "state": "known",
+                "value": "Club Beta",
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "nation": {
+                "state": "known",
+                "value": "CZE",
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "ageCategoryId": {
+                "state": "known",
+                "value": "U23",
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "eventBib": {
+                "state": "unavailable",
+                "reason": "not-applicable"
+              },
+              "isTeam": {
+                "state": "known",
+                "value": false,
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              }
+            },
+            {
+              "entryId": "e-13",
+              "classId": "C1M",
+              "displayName": {
+                "state": "known",
+                "value": "GAMA Cyril",
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "members": {
+                "state": "known",
+                "value": [
+                  {
+                    "givenName": "Cyril",
+                    "familyName": "Gama",
+                    "birthYear": 1998,
+                    "externalId": null
+                  }
+                ],
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "club": {
+                "state": "known",
+                "value": "Club Gama",
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "nation": {
+                "state": "known",
+                "value": "CZE",
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "ageCategoryId": {
+                "state": "known",
+                "value": "SEN",
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "eventBib": {
+                "state": "unavailable",
+                "reason": "not-applicable"
+              },
+              "isTeam": {
+                "state": "known",
+                "value": false,
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              }
+            },
+            {
+              "entryId": "e-14",
+              "classId": "C1M",
+              "displayName": {
+                "state": "known",
+                "value": "DELTA David",
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "members": {
+                "state": "known",
+                "value": [
+                  {
+                    "givenName": "David",
+                    "familyName": "Delta",
+                    "birthYear": 2005,
+                    "externalId": null
+                  }
+                ],
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "club": {
+                "state": "known",
+                "value": "Club Delta",
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "nation": {
+                "state": "known",
+                "value": "CZE",
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "ageCategoryId": {
+                "state": "known",
+                "value": "U23",
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "eventBib": {
+                "state": "unavailable",
+                "reason": "not-applicable"
+              },
+              "isTeam": {
+                "state": "known",
+                "value": false,
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              }
+            },
+            {
+              "entryId": "e-15",
+              "classId": "C1M",
+              "displayName": {
+                "state": "known",
+                "value": "EPSILON Emil",
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "members": {
+                "state": "known",
+                "value": [
+                  {
+                    "givenName": "Emil",
+                    "familyName": "Epsilon",
+                    "birthYear": 2004,
+                    "externalId": null
+                  }
+                ],
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "club": {
+                "state": "known",
+                "value": "Club Epsilon",
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "nation": {
+                "state": "known",
+                "value": "CZE",
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "ageCategoryId": {
+                "state": "known",
+                "value": "U23",
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "eventBib": {
+                "state": "unavailable",
+                "reason": "not-applicable"
+              },
+              "isTeam": {
+                "state": "known",
+                "value": false,
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              }
+            },
+            {
+              "entryId": "e-16",
+              "classId": "C1M",
+              "displayName": {
+                "state": "known",
+                "value": "ZETA Filip",
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "members": {
+                "state": "known",
+                "value": [
+                  {
+                    "givenName": "Filip",
+                    "familyName": "Zeta",
+                    "birthYear": 2003,
+                    "externalId": null
+                  }
+                ],
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "club": {
+                "state": "known",
+                "value": "Club Zeta",
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "nation": {
+                "state": "known",
+                "value": "CZE",
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "ageCategoryId": {
+                "state": "known",
+                "value": "U23",
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "eventBib": {
+                "state": "unavailable",
+                "reason": "not-applicable"
+              },
+              "isTeam": {
+                "state": "known",
+                "value": false,
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              }
+            },
+            {
+              "entryId": "e-17",
+              "classId": "C1M",
+              "displayName": {
+                "state": "known",
+                "value": "ETA Gustav",
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "members": {
+                "state": "known",
+                "value": [
+                  {
+                    "givenName": "Gustav",
+                    "familyName": "Eta",
+                    "birthYear": 2005,
+                    "externalId": null
+                  }
+                ],
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "club": {
+                "state": "known",
+                "value": "Club Eta",
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "nation": {
+                "state": "known",
+                "value": "CZE",
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "ageCategoryId": {
+                "state": "known",
+                "value": "U23",
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "eventBib": {
+                "state": "unavailable",
+                "reason": "not-applicable"
+              },
+              "isTeam": {
+                "state": "known",
+                "value": false,
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              }
+            },
+            {
+              "entryId": "e-18",
+              "classId": "C1M",
+              "displayName": {
+                "state": "known",
+                "value": "THETA Hugo",
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "members": {
+                "state": "known",
+                "value": [
+                  {
+                    "givenName": "Hugo",
+                    "familyName": "Theta",
+                    "birthYear": 2004,
+                    "externalId": null
+                  }
+                ],
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "club": {
+                "state": "known",
+                "value": "Club Theta",
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "nation": {
+                "state": "known",
+                "value": "CZE",
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "ageCategoryId": {
+                "state": "known",
+                "value": "U23",
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "eventBib": {
+                "state": "unavailable",
+                "reason": "not-applicable"
+              },
+              "isTeam": {
+                "state": "known",
+                "value": false,
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              }
+            },
+            {
+              "entryId": "e-19",
+              "classId": "C1M",
+              "displayName": {
+                "state": "known",
+                "value": "IOTA Ivan",
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "members": {
+                "state": "known",
+                "value": [
+                  {
+                    "givenName": "Ivan",
+                    "familyName": "Iota",
+                    "birthYear": 1997,
+                    "externalId": null
+                  }
+                ],
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "club": {
+                "state": "known",
+                "value": "Club Iota",
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "nation": {
+                "state": "known",
+                "value": "CZE",
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "ageCategoryId": {
+                "state": "known",
+                "value": "SEN",
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "eventBib": {
+                "state": "unavailable",
+                "reason": "not-applicable"
+              },
+              "isTeam": {
+                "state": "known",
+                "value": false,
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              }
+            },
+            {
+              "entryId": "e-20",
+              "classId": "C1M",
+              "displayName": {
+                "state": "known",
+                "value": "KAPPA Jan",
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "members": {
+                "state": "known",
+                "value": [
+                  {
+                    "givenName": "Jan",
+                    "familyName": "Kappa",
+                    "birthYear": 1999,
+                    "externalId": null
+                  }
+                ],
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "club": {
+                "state": "known",
+                "value": "Club Kappa",
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "nation": {
+                "state": "known",
+                "value": "CZE",
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "ageCategoryId": {
+                "state": "known",
+                "value": "SEN",
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "eventBib": {
+                "state": "unavailable",
+                "reason": "not-applicable"
+              },
+              "isTeam": {
+                "state": "known",
+                "value": false,
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              }
+            },
+            {
+              "entryId": "e-21",
+              "classId": "C1M",
+              "displayName": {
+                "state": "known",
+                "value": "LAMBDA Karel",
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "members": {
+                "state": "known",
+                "value": [
+                  {
+                    "givenName": "Karel",
+                    "familyName": "Lambda",
+                    "birthYear": 2006,
+                    "externalId": null
+                  }
+                ],
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "club": {
+                "state": "known",
+                "value": "Club Lambda",
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "nation": {
+                "state": "known",
+                "value": "CZE",
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "ageCategoryId": {
+                "state": "known",
+                "value": "U23",
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "eventBib": {
+                "state": "unavailable",
+                "reason": "not-applicable"
+              },
+              "isTeam": {
+                "state": "known",
+                "value": false,
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              }
+            },
+            {
+              "entryId": "e-22",
+              "classId": "C1M",
+              "displayName": {
+                "state": "known",
+                "value": "MY Leo",
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "members": {
+                "state": "known",
+                "value": [
+                  {
+                    "givenName": "Leo",
+                    "familyName": "My",
+                    "birthYear": 1995,
+                    "externalId": null
+                  }
+                ],
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "club": {
+                "state": "known",
+                "value": "Club My",
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "nation": {
+                "state": "known",
+                "value": "CZE",
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "ageCategoryId": {
+                "state": "known",
+                "value": "SEN",
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "eventBib": {
+                "state": "unavailable",
+                "reason": "not-applicable"
+              },
+              "isTeam": {
+                "state": "known",
+                "value": false,
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              }
+            },
+            {
+              "entryId": "e-23",
+              "classId": "C1M",
+              "displayName": {
+                "state": "known",
+                "value": "NY Marek",
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "members": {
+                "state": "known",
+                "value": [
+                  {
+                    "givenName": "Marek",
+                    "familyName": "Ny",
+                    "birthYear": 2000,
+                    "externalId": null
+                  }
+                ],
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "club": {
+                "state": "known",
+                "value": "Club Ny",
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "nation": {
+                "state": "known",
+                "value": "CZE",
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "ageCategoryId": {
+                "state": "known",
+                "value": "SEN",
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "eventBib": {
+                "state": "unavailable",
+                "reason": "not-applicable"
+              },
+              "isTeam": {
+                "state": "known",
+                "value": false,
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              }
+            }
+          ]
+        },
+        "/public/events/evt_final/classes/C1M/standings": {
+          "asOfSeq": 60,
+          "standings": [
+            {
+              "standingKey": "st-c1m",
+              "classId": "C1M",
+              "scope": {
+                "kind": "phase",
+                "phaseId": "f-31"
+              },
+              "ageCategoryId": null,
+              "asOf": "2026-10-10T07:49:00.000Z",
+              "entries": [
+                {
+                  "entryId": "e-11",
+                  "bib": "11",
+                  "rank": 1,
+                  "order": 1,
+                  "result": {
+                    "kind": "duration",
+                    "runSeconds": 88,
+                    "penaltySeconds": 2,
+                    "totalSeconds": 90
+                  },
+                  "behindSeconds": 0,
+                  "provisional": false,
+                  "underReview": false
+                },
+                {
+                  "entryId": "e-12",
+                  "bib": "12",
+                  "rank": 2,
+                  "order": 2,
+                  "result": {
+                    "kind": "duration",
+                    "runSeconds": 91.5,
+                    "penaltySeconds": 0,
+                    "totalSeconds": 91.5
+                  },
+                  "behindSeconds": 1.5,
+                  "provisional": false,
+                  "underReview": false
+                },
+                {
+                  "entryId": "e-13",
+                  "bib": "13",
+                  "rank": 3,
+                  "order": 3,
+                  "result": {
+                    "kind": "duration",
+                    "runSeconds": 90,
+                    "penaltySeconds": 2,
+                    "totalSeconds": 92
+                  },
+                  "behindSeconds": 2,
+                  "provisional": false,
+                  "underReview": false
+                },
+                {
+                  "entryId": "e-14",
+                  "bib": "14",
+                  "rank": 4,
+                  "order": 4,
+                  "result": {
+                    "kind": "duration",
+                    "runSeconds": 91,
+                    "penaltySeconds": 2,
+                    "totalSeconds": 93
+                  },
+                  "behindSeconds": 3,
+                  "provisional": false,
+                  "underReview": false
+                },
+                {
+                  "entryId": "e-15",
+                  "bib": "15",
+                  "rank": 5,
+                  "order": 5,
+                  "result": {
+                    "kind": "duration",
+                    "runSeconds": 94,
+                    "penaltySeconds": 0,
+                    "totalSeconds": 94
+                  },
+                  "behindSeconds": 4,
+                  "provisional": false,
+                  "underReview": false
+                },
+                {
+                  "entryId": "e-16",
+                  "bib": "16",
+                  "rank": 6,
+                  "order": 6,
+                  "result": {
+                    "kind": "duration",
+                    "runSeconds": 93,
+                    "penaltySeconds": 2,
+                    "totalSeconds": 95
+                  },
+                  "behindSeconds": 5,
+                  "provisional": false,
+                  "underReview": false
+                },
+                {
+                  "entryId": "e-17",
+                  "bib": "17",
+                  "rank": 7,
+                  "order": 7,
+                  "result": {
+                    "kind": "duration",
+                    "runSeconds": 96,
+                    "penaltySeconds": 0,
+                    "totalSeconds": 96
+                  },
+                  "behindSeconds": 6,
+                  "provisional": false,
+                  "underReview": false
+                },
+                {
+                  "entryId": "e-18",
+                  "bib": "18",
+                  "rank": 7,
+                  "order": 8,
+                  "result": {
+                    "kind": "duration",
+                    "runSeconds": 94,
+                    "penaltySeconds": 2,
+                    "totalSeconds": 96
+                  },
+                  "behindSeconds": 6,
+                  "provisional": false,
+                  "underReview": false
+                },
+                {
+                  "entryId": "e-19",
+                  "bib": "19",
+                  "rank": 9,
+                  "order": 9,
+                  "result": null,
+                  "behindSeconds": null,
+                  "provisional": false,
+                  "underReview": false
+                },
+                {
+                  "entryId": "e-20",
+                  "bib": "20",
+                  "rank": 10,
+                  "order": 10,
+                  "result": {
+                    "kind": "no-result",
+                    "status": "ral"
+                  },
+                  "behindSeconds": null,
+                  "provisional": false,
+                  "underReview": false
+                },
+                {
+                  "entryId": "e-21",
+                  "bib": "21",
+                  "rank": null,
+                  "order": null,
+                  "result": {
+                    "kind": "duration",
+                    "runSeconds": 87,
+                    "penaltySeconds": 2,
+                    "totalSeconds": 89
+                  },
+                  "behindSeconds": null,
+                  "provisional": false,
+                  "underReview": false
+                },
+                {
+                  "entryId": "e-22",
+                  "bib": "22",
+                  "rank": null,
+                  "order": null,
+                  "result": {
+                    "kind": "no-result",
+                    "status": "dnf"
+                  },
+                  "behindSeconds": null,
+                  "provisional": false,
+                  "underReview": false
+                },
+                {
+                  "entryId": "e-23",
+                  "bib": "23",
+                  "rank": null,
+                  "order": null,
+                  "result": {
+                    "kind": "pending"
+                  },
+                  "behindSeconds": null,
+                  "provisional": false,
+                  "underReview": false
+                }
+              ]
+            },
+            {
+              "standingKey": "st-c1m-u23",
+              "classId": "C1M",
+              "scope": {
+                "kind": "phase",
+                "phaseId": "f-31"
+              },
+              "ageCategoryId": "U23",
+              "asOf": "2026-10-10T07:49:00.000Z",
+              "entries": [
+                {
+                  "entryId": "e-12",
+                  "bib": "12",
+                  "rank": 1,
+                  "order": 1,
+                  "result": {
+                    "kind": "duration",
+                    "runSeconds": 91.5,
+                    "penaltySeconds": 0,
+                    "totalSeconds": 91.5
+                  },
+                  "behindSeconds": 0,
+                  "provisional": false,
+                  "underReview": false
+                },
+                {
+                  "entryId": "e-14",
+                  "bib": "14",
+                  "rank": 2,
+                  "order": 2,
+                  "result": {
+                    "kind": "duration",
+                    "runSeconds": 91,
+                    "penaltySeconds": 2,
+                    "totalSeconds": 93
+                  },
+                  "behindSeconds": 1.5,
+                  "provisional": false,
+                  "underReview": false
+                },
+                {
+                  "entryId": "e-15",
+                  "bib": "15",
+                  "rank": 3,
+                  "order": 3,
+                  "result": {
+                    "kind": "duration",
+                    "runSeconds": 94,
+                    "penaltySeconds": 0,
+                    "totalSeconds": 94
+                  },
+                  "behindSeconds": 2.5,
+                  "provisional": false,
+                  "underReview": false
+                },
+                {
+                  "entryId": "e-16",
+                  "bib": "16",
+                  "rank": 4,
+                  "order": 4,
+                  "result": {
+                    "kind": "duration",
+                    "runSeconds": 93,
+                    "penaltySeconds": 2,
+                    "totalSeconds": 95
+                  },
+                  "behindSeconds": 3.5,
+                  "provisional": false,
+                  "underReview": false
+                },
+                {
+                  "entryId": "e-17",
+                  "bib": "17",
+                  "rank": 5,
+                  "order": 5,
+                  "result": {
+                    "kind": "duration",
+                    "runSeconds": 96,
+                    "penaltySeconds": 0,
+                    "totalSeconds": 96
+                  },
+                  "behindSeconds": 4.5,
+                  "provisional": false,
+                  "underReview": false
+                },
+                {
+                  "entryId": "e-18",
+                  "bib": "18",
+                  "rank": 6,
+                  "order": 6,
+                  "result": {
+                    "kind": "duration",
+                    "runSeconds": 94,
+                    "penaltySeconds": 2,
+                    "totalSeconds": 96
+                  },
+                  "behindSeconds": 4.5,
+                  "provisional": false,
+                  "underReview": false
+                },
+                {
+                  "entryId": "e-21",
+                  "bib": "21",
+                  "rank": null,
+                  "order": null,
+                  "result": {
+                    "kind": "duration",
+                    "runSeconds": 87,
+                    "penaltySeconds": 2,
+                    "totalSeconds": 89
+                  },
+                  "behindSeconds": null,
+                  "provisional": false,
+                  "underReview": false
+                }
+              ]
+            },
+            {
+              "standingKey": "st-c1m-sen",
+              "classId": "C1M",
+              "scope": {
+                "kind": "phase",
+                "phaseId": "f-31"
+              },
+              "ageCategoryId": "SEN",
+              "asOf": "2026-10-10T07:49:00.000Z",
+              "entries": [
+                {
+                  "entryId": "e-11",
+                  "bib": "11",
+                  "rank": 1,
+                  "order": 1,
+                  "result": {
+                    "kind": "duration",
+                    "runSeconds": 88,
+                    "penaltySeconds": 2,
+                    "totalSeconds": 90
+                  },
+                  "behindSeconds": 0,
+                  "provisional": false,
+                  "underReview": false
+                },
+                {
+                  "entryId": "e-13",
+                  "bib": "13",
+                  "rank": 2,
+                  "order": 2,
+                  "result": {
+                    "kind": "duration",
+                    "runSeconds": 90,
+                    "penaltySeconds": 2,
+                    "totalSeconds": 92
+                  },
+                  "behindSeconds": 2,
+                  "provisional": false,
+                  "underReview": false
+                },
+                {
+                  "entryId": "e-19",
+                  "bib": "19",
+                  "rank": 3,
+                  "order": 3,
+                  "result": null,
+                  "behindSeconds": null,
+                  "provisional": false,
+                  "underReview": false
+                },
+                {
+                  "entryId": "e-20",
+                  "bib": "20",
+                  "rank": 4,
+                  "order": 4,
+                  "result": {
+                    "kind": "no-result",
+                    "status": "ral"
+                  },
+                  "behindSeconds": null,
+                  "provisional": false,
+                  "underReview": false
+                },
+                {
+                  "entryId": "e-22",
+                  "bib": "22",
+                  "rank": null,
+                  "order": null,
+                  "result": {
+                    "kind": "no-result",
+                    "status": "dnf"
+                  },
+                  "behindSeconds": null,
+                  "provisional": false,
+                  "underReview": false
+                },
+                {
+                  "entryId": "e-23",
+                  "bib": "23",
+                  "rank": null,
+                  "order": null,
+                  "result": {
+                    "kind": "pending"
+                  },
+                  "behindSeconds": null,
+                  "provisional": false,
+                  "underReview": false
+                }
+              ]
+            }
+          ]
+        },
+        "/public/events/evt_final/phases/f-31/attempts": {
+          "asOfSeq": 60,
+          "attempts": [
+            {
+              "attemptId": "f-31:11",
+              "phaseId": "f-31",
+              "bib": "11",
+              "entry": {
+                "state": "known",
+                "value": {
+                  "entryId": "e-11"
+                },
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "run": {
+                "state": "known",
+                "value": 1,
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "startOrder": {
+                "state": "known",
+                "value": 1,
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "scheduledStart": {
+                "state": "known",
+                "value": "2026-10-10T10:00:00+02:00",
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "heat": {
+                "state": "unavailable",
+                "reason": "not-applicable"
+              },
+              "startLane": {
+                "state": "unavailable",
+                "reason": "not-applicable"
+              },
+              "status": {
+                "state": "known",
+                "value": "finished",
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "outcome": {
+                "state": "known",
+                "value": {
+                  "kind": "duration",
+                  "runSeconds": 88,
+                  "penaltySeconds": 2,
+                  "totalSeconds": 90
+                },
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "gates": {
+                "state": "known",
+                "value": [
+                  {
+                    "number": 1,
+                    "penalty": 0
+                  },
+                  {
+                    "number": 2,
+                    "penalty": 2
+                  },
+                  {
+                    "number": 3,
+                    "penalty": 0
+                  },
+                  {
+                    "number": 4,
+                    "penalty": 0
+                  },
+                  {
+                    "number": 5,
+                    "penalty": 0
+                  },
+                  {
+                    "number": 6,
+                    "penalty": 0
+                  }
+                ],
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "splits": {
+                "state": "unavailable",
+                "reason": "not-applicable"
+              },
+              "faults": {
+                "state": "unavailable",
+                "reason": "not-applicable"
+              },
+              "courseOrder": {
+                "state": "not-yet"
+              },
+              "timeToBeat": {
+                "state": "not-yet"
+              },
+              "placement": {
+                "state": "known",
+                "value": {
+                  "rank": 1,
+                  "order": 1
+                },
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "pairTotal": {
+                "state": "unavailable",
+                "reason": "not-applicable"
+              },
+              "countingRun": {
+                "state": "unavailable",
+                "reason": "not-applicable"
+              },
+              "underReview": {
+                "state": "known",
+                "value": false,
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "qualified": {
+                "state": "unavailable",
+                "reason": "not-applicable"
+              }
+            },
+            {
+              "attemptId": "f-31:12",
+              "phaseId": "f-31",
+              "bib": "12",
+              "entry": {
+                "state": "known",
+                "value": {
+                  "entryId": "e-12"
+                },
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "run": {
+                "state": "known",
+                "value": 1,
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "startOrder": {
+                "state": "known",
+                "value": 2,
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "scheduledStart": {
+                "state": "known",
+                "value": "2026-10-10T10:01:00+02:00",
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "heat": {
+                "state": "unavailable",
+                "reason": "not-applicable"
+              },
+              "startLane": {
+                "state": "unavailable",
+                "reason": "not-applicable"
+              },
+              "status": {
+                "state": "known",
+                "value": "finished",
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "outcome": {
+                "state": "known",
+                "value": {
+                  "kind": "duration",
+                  "runSeconds": 91.5,
+                  "penaltySeconds": 0,
+                  "totalSeconds": 91.5
+                },
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "gates": {
+                "state": "known",
+                "value": [
+                  {
+                    "number": 1,
+                    "penalty": 0
+                  },
+                  {
+                    "number": 2,
+                    "penalty": 0
+                  },
+                  {
+                    "number": 3,
+                    "penalty": 0
+                  },
+                  {
+                    "number": 4,
+                    "penalty": 0
+                  },
+                  {
+                    "number": 5,
+                    "penalty": 0
+                  },
+                  {
+                    "number": 6,
+                    "penalty": 0
+                  }
+                ],
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "splits": {
+                "state": "unavailable",
+                "reason": "not-applicable"
+              },
+              "faults": {
+                "state": "unavailable",
+                "reason": "not-applicable"
+              },
+              "courseOrder": {
+                "state": "not-yet"
+              },
+              "timeToBeat": {
+                "state": "not-yet"
+              },
+              "placement": {
+                "state": "known",
+                "value": {
+                  "rank": 2,
+                  "order": 2
+                },
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "pairTotal": {
+                "state": "unavailable",
+                "reason": "not-applicable"
+              },
+              "countingRun": {
+                "state": "unavailable",
+                "reason": "not-applicable"
+              },
+              "underReview": {
+                "state": "known",
+                "value": false,
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "qualified": {
+                "state": "unavailable",
+                "reason": "not-applicable"
+              }
+            },
+            {
+              "attemptId": "f-31:13",
+              "phaseId": "f-31",
+              "bib": "13",
+              "entry": {
+                "state": "known",
+                "value": {
+                  "entryId": "e-13"
+                },
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "run": {
+                "state": "known",
+                "value": 1,
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "startOrder": {
+                "state": "known",
+                "value": 3,
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "scheduledStart": {
+                "state": "known",
+                "value": "2026-10-10T10:02:00+02:00",
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "heat": {
+                "state": "unavailable",
+                "reason": "not-applicable"
+              },
+              "startLane": {
+                "state": "unavailable",
+                "reason": "not-applicable"
+              },
+              "status": {
+                "state": "known",
+                "value": "finished",
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "outcome": {
+                "state": "known",
+                "value": {
+                  "kind": "duration",
+                  "runSeconds": 90,
+                  "penaltySeconds": 2,
+                  "totalSeconds": 92
+                },
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "gates": {
+                "state": "known",
+                "value": [
+                  {
+                    "number": 1,
+                    "penalty": 0
+                  },
+                  {
+                    "number": 2,
+                    "penalty": 0
+                  },
+                  {
+                    "number": 3,
+                    "penalty": 2
+                  },
+                  {
+                    "number": 4,
+                    "penalty": 0
+                  },
+                  {
+                    "number": 5,
+                    "penalty": 0
+                  },
+                  {
+                    "number": 6,
+                    "penalty": 0
+                  }
+                ],
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "splits": {
+                "state": "unavailable",
+                "reason": "not-applicable"
+              },
+              "faults": {
+                "state": "unavailable",
+                "reason": "not-applicable"
+              },
+              "courseOrder": {
+                "state": "not-yet"
+              },
+              "timeToBeat": {
+                "state": "not-yet"
+              },
+              "placement": {
+                "state": "known",
+                "value": {
+                  "rank": 3,
+                  "order": 3
+                },
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "pairTotal": {
+                "state": "unavailable",
+                "reason": "not-applicable"
+              },
+              "countingRun": {
+                "state": "unavailable",
+                "reason": "not-applicable"
+              },
+              "underReview": {
+                "state": "known",
+                "value": false,
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "qualified": {
+                "state": "unavailable",
+                "reason": "not-applicable"
+              }
+            },
+            {
+              "attemptId": "f-31:14",
+              "phaseId": "f-31",
+              "bib": "14",
+              "entry": {
+                "state": "known",
+                "value": {
+                  "entryId": "e-14"
+                },
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "run": {
+                "state": "known",
+                "value": 1,
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "startOrder": {
+                "state": "known",
+                "value": 4,
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "scheduledStart": {
+                "state": "known",
+                "value": "2026-10-10T10:03:00+02:00",
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "heat": {
+                "state": "unavailable",
+                "reason": "not-applicable"
+              },
+              "startLane": {
+                "state": "unavailable",
+                "reason": "not-applicable"
+              },
+              "status": {
+                "state": "known",
+                "value": "finished",
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "outcome": {
+                "state": "known",
+                "value": {
+                  "kind": "duration",
+                  "runSeconds": 91,
+                  "penaltySeconds": 2,
+                  "totalSeconds": 93
+                },
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "gates": {
+                "state": "known",
+                "value": [
+                  {
+                    "number": 1,
+                    "penalty": 0
+                  },
+                  {
+                    "number": 2,
+                    "penalty": 0
+                  },
+                  {
+                    "number": 3,
+                    "penalty": 0
+                  },
+                  {
+                    "number": 4,
+                    "penalty": 2
+                  },
+                  {
+                    "number": 5,
+                    "penalty": 0
+                  },
+                  {
+                    "number": 6,
+                    "penalty": null
+                  }
+                ],
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "splits": {
+                "state": "unavailable",
+                "reason": "not-applicable"
+              },
+              "faults": {
+                "state": "unavailable",
+                "reason": "not-applicable"
+              },
+              "courseOrder": {
+                "state": "not-yet"
+              },
+              "timeToBeat": {
+                "state": "not-yet"
+              },
+              "placement": {
+                "state": "known",
+                "value": {
+                  "rank": 4,
+                  "order": 4
+                },
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "pairTotal": {
+                "state": "unavailable",
+                "reason": "not-applicable"
+              },
+              "countingRun": {
+                "state": "unavailable",
+                "reason": "not-applicable"
+              },
+              "underReview": {
+                "state": "known",
+                "value": false,
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "qualified": {
+                "state": "unavailable",
+                "reason": "not-applicable"
+              }
+            },
+            {
+              "attemptId": "f-31:15",
+              "phaseId": "f-31",
+              "bib": "15",
+              "entry": {
+                "state": "known",
+                "value": {
+                  "entryId": "e-15"
+                },
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "run": {
+                "state": "known",
+                "value": 1,
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "startOrder": {
+                "state": "known",
+                "value": 5,
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "scheduledStart": {
+                "state": "known",
+                "value": "2026-10-10T10:04:00+02:00",
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "heat": {
+                "state": "unavailable",
+                "reason": "not-applicable"
+              },
+              "startLane": {
+                "state": "unavailable",
+                "reason": "not-applicable"
+              },
+              "status": {
+                "state": "known",
+                "value": "finished",
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "outcome": {
+                "state": "known",
+                "value": {
+                  "kind": "duration",
+                  "runSeconds": 94,
+                  "penaltySeconds": 0,
+                  "totalSeconds": 94
+                },
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "gates": {
+                "state": "known",
+                "value": [
+                  {
+                    "number": 1,
+                    "penalty": 0
+                  },
+                  {
+                    "number": 2,
+                    "penalty": 0
+                  },
+                  {
+                    "number": 3,
+                    "penalty": 0
+                  },
+                  {
+                    "number": 4,
+                    "penalty": 0
+                  },
+                  {
+                    "number": 5,
+                    "penalty": 0
+                  },
+                  {
+                    "number": 6,
+                    "penalty": 0
+                  }
+                ],
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "splits": {
+                "state": "unavailable",
+                "reason": "not-applicable"
+              },
+              "faults": {
+                "state": "unavailable",
+                "reason": "not-applicable"
+              },
+              "courseOrder": {
+                "state": "not-yet"
+              },
+              "timeToBeat": {
+                "state": "not-yet"
+              },
+              "placement": {
+                "state": "known",
+                "value": {
+                  "rank": 5,
+                  "order": 5
+                },
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "pairTotal": {
+                "state": "unavailable",
+                "reason": "not-applicable"
+              },
+              "countingRun": {
+                "state": "unavailable",
+                "reason": "not-applicable"
+              },
+              "underReview": {
+                "state": "known",
+                "value": false,
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "qualified": {
+                "state": "unavailable",
+                "reason": "not-applicable"
+              }
+            },
+            {
+              "attemptId": "f-31:16",
+              "phaseId": "f-31",
+              "bib": "16",
+              "entry": {
+                "state": "known",
+                "value": {
+                  "entryId": "e-16"
+                },
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "run": {
+                "state": "known",
+                "value": 1,
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "startOrder": {
+                "state": "known",
+                "value": 6,
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "scheduledStart": {
+                "state": "known",
+                "value": "2026-10-10T10:05:00+02:00",
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "heat": {
+                "state": "unavailable",
+                "reason": "not-applicable"
+              },
+              "startLane": {
+                "state": "unavailable",
+                "reason": "not-applicable"
+              },
+              "status": {
+                "state": "known",
+                "value": "finished",
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "outcome": {
+                "state": "known",
+                "value": {
+                  "kind": "duration",
+                  "runSeconds": 93,
+                  "penaltySeconds": 2,
+                  "totalSeconds": 95
+                },
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "gates": {
+                "state": "known",
+                "value": [
+                  {
+                    "number": 1,
+                    "penalty": 2
+                  },
+                  {
+                    "number": 2,
+                    "penalty": 0
+                  },
+                  {
+                    "number": 3,
+                    "penalty": 0
+                  },
+                  {
+                    "number": 4,
+                    "penalty": 0
+                  },
+                  {
+                    "number": 5,
+                    "penalty": 0
+                  },
+                  {
+                    "number": 6,
+                    "penalty": 0
+                  }
+                ],
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "splits": {
+                "state": "unavailable",
+                "reason": "not-applicable"
+              },
+              "faults": {
+                "state": "unavailable",
+                "reason": "not-applicable"
+              },
+              "courseOrder": {
+                "state": "not-yet"
+              },
+              "timeToBeat": {
+                "state": "not-yet"
+              },
+              "placement": {
+                "state": "known",
+                "value": {
+                  "rank": 6,
+                  "order": 6
+                },
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "pairTotal": {
+                "state": "unavailable",
+                "reason": "not-applicable"
+              },
+              "countingRun": {
+                "state": "unavailable",
+                "reason": "not-applicable"
+              },
+              "underReview": {
+                "state": "known",
+                "value": false,
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "qualified": {
+                "state": "unavailable",
+                "reason": "not-applicable"
+              }
+            },
+            {
+              "attemptId": "f-31:17",
+              "phaseId": "f-31",
+              "bib": "17",
+              "entry": {
+                "state": "known",
+                "value": {
+                  "entryId": "e-17"
+                },
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "run": {
+                "state": "known",
+                "value": 1,
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "startOrder": {
+                "state": "known",
+                "value": 7,
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "scheduledStart": {
+                "state": "known",
+                "value": "2026-10-10T10:06:00+02:00",
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "heat": {
+                "state": "unavailable",
+                "reason": "not-applicable"
+              },
+              "startLane": {
+                "state": "unavailable",
+                "reason": "not-applicable"
+              },
+              "status": {
+                "state": "known",
+                "value": "finished",
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "outcome": {
+                "state": "known",
+                "value": {
+                  "kind": "duration",
+                  "runSeconds": 96,
+                  "penaltySeconds": 0,
+                  "totalSeconds": 96
+                },
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "gates": {
+                "state": "known",
+                "value": [
+                  {
+                    "number": 1,
+                    "penalty": 0
+                  },
+                  {
+                    "number": 2,
+                    "penalty": 0
+                  },
+                  {
+                    "number": 3,
+                    "penalty": 0
+                  },
+                  {
+                    "number": 4,
+                    "penalty": 0
+                  },
+                  {
+                    "number": 5,
+                    "penalty": 0
+                  },
+                  {
+                    "number": 6,
+                    "penalty": 0
+                  }
+                ],
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "splits": {
+                "state": "unavailable",
+                "reason": "not-applicable"
+              },
+              "faults": {
+                "state": "unavailable",
+                "reason": "not-applicable"
+              },
+              "courseOrder": {
+                "state": "not-yet"
+              },
+              "timeToBeat": {
+                "state": "not-yet"
+              },
+              "placement": {
+                "state": "known",
+                "value": {
+                  "rank": 7,
+                  "order": 7
+                },
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "pairTotal": {
+                "state": "unavailable",
+                "reason": "not-applicable"
+              },
+              "countingRun": {
+                "state": "unavailable",
+                "reason": "not-applicable"
+              },
+              "underReview": {
+                "state": "known",
+                "value": false,
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "qualified": {
+                "state": "unavailable",
+                "reason": "not-applicable"
+              }
+            },
+            {
+              "attemptId": "f-31:18",
+              "phaseId": "f-31",
+              "bib": "18",
+              "entry": {
+                "state": "known",
+                "value": {
+                  "entryId": "e-18"
+                },
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "run": {
+                "state": "known",
+                "value": 1,
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "startOrder": {
+                "state": "known",
+                "value": 8,
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "scheduledStart": {
+                "state": "known",
+                "value": "2026-10-10T10:07:00+02:00",
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "heat": {
+                "state": "unavailable",
+                "reason": "not-applicable"
+              },
+              "startLane": {
+                "state": "unavailable",
+                "reason": "not-applicable"
+              },
+              "status": {
+                "state": "known",
+                "value": "finished",
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "outcome": {
+                "state": "known",
+                "value": {
+                  "kind": "duration",
+                  "runSeconds": 94,
+                  "penaltySeconds": 2,
+                  "totalSeconds": 96
+                },
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "gates": {
+                "state": "known",
+                "value": [
+                  {
+                    "number": 1,
+                    "penalty": 0
+                  },
+                  {
+                    "number": 2,
+                    "penalty": 0
+                  },
+                  {
+                    "number": 3,
+                    "penalty": 0
+                  },
+                  {
+                    "number": 4,
+                    "penalty": 0
+                  },
+                  {
+                    "number": 5,
+                    "penalty": 2
+                  },
+                  {
+                    "number": 6,
+                    "penalty": 0
+                  }
+                ],
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "splits": {
+                "state": "unavailable",
+                "reason": "not-applicable"
+              },
+              "faults": {
+                "state": "unavailable",
+                "reason": "not-applicable"
+              },
+              "courseOrder": {
+                "state": "not-yet"
+              },
+              "timeToBeat": {
+                "state": "not-yet"
+              },
+              "placement": {
+                "state": "known",
+                "value": {
+                  "rank": 7,
+                  "order": 8
+                },
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "pairTotal": {
+                "state": "unavailable",
+                "reason": "not-applicable"
+              },
+              "countingRun": {
+                "state": "unavailable",
+                "reason": "not-applicable"
+              },
+              "underReview": {
+                "state": "known",
+                "value": false,
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "qualified": {
+                "state": "unavailable",
+                "reason": "not-applicable"
+              }
+            },
+            {
+              "attemptId": "f-31:19",
+              "phaseId": "f-31",
+              "bib": "19",
+              "entry": {
+                "state": "known",
+                "value": {
+                  "entryId": "e-19"
+                },
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "run": {
+                "state": "known",
+                "value": 1,
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "startOrder": {
+                "state": "known",
+                "value": 9,
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "scheduledStart": {
+                "state": "known",
+                "value": "2026-10-10T10:08:00+02:00",
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "heat": {
+                "state": "unavailable",
+                "reason": "not-applicable"
+              },
+              "startLane": {
+                "state": "unavailable",
+                "reason": "not-applicable"
+              },
+              "status": {
+                "state": "known",
+                "value": "finished",
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "outcome": {
+                "state": "unavailable",
+                "reason": "not-applicable"
+              },
+              "gates": {
+                "state": "unavailable",
+                "reason": "not-applicable"
+              },
+              "splits": {
+                "state": "unavailable",
+                "reason": "not-applicable"
+              },
+              "faults": {
+                "state": "unavailable",
+                "reason": "not-applicable"
+              },
+              "courseOrder": {
+                "state": "not-yet"
+              },
+              "timeToBeat": {
+                "state": "not-yet"
+              },
+              "placement": {
+                "state": "known",
+                "value": {
+                  "rank": 9,
+                  "order": 9
+                },
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "pairTotal": {
+                "state": "unavailable",
+                "reason": "not-applicable"
+              },
+              "countingRun": {
+                "state": "unavailable",
+                "reason": "not-applicable"
+              },
+              "underReview": {
+                "state": "known",
+                "value": false,
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "qualified": {
+                "state": "unavailable",
+                "reason": "not-applicable"
+              }
+            },
+            {
+              "attemptId": "f-31:20",
+              "phaseId": "f-31",
+              "bib": "20",
+              "entry": {
+                "state": "known",
+                "value": {
+                  "entryId": "e-20"
+                },
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "run": {
+                "state": "known",
+                "value": 1,
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "startOrder": {
+                "state": "known",
+                "value": 10,
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "scheduledStart": {
+                "state": "known",
+                "value": "2026-10-10T10:09:00+02:00",
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "heat": {
+                "state": "unavailable",
+                "reason": "not-applicable"
+              },
+              "startLane": {
+                "state": "unavailable",
+                "reason": "not-applicable"
+              },
+              "status": {
+                "state": "known",
+                "value": "ral",
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "outcome": {
+                "state": "known",
+                "value": {
+                  "kind": "no-result",
+                  "status": "ral"
+                },
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "gates": {
+                "state": "known",
+                "value": [
+                  {
+                    "number": 1,
+                    "penalty": 0
+                  },
+                  {
+                    "number": 2,
+                    "penalty": 0
+                  },
+                  {
+                    "number": 3,
+                    "penalty": 0
+                  },
+                  {
+                    "number": 4,
+                    "penalty": 0
+                  },
+                  {
+                    "number": 5,
+                    "penalty": 0
+                  },
+                  {
+                    "number": 6,
+                    "penalty": 0
+                  }
+                ],
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "splits": {
+                "state": "unavailable",
+                "reason": "not-applicable"
+              },
+              "faults": {
+                "state": "unavailable",
+                "reason": "not-applicable"
+              },
+              "courseOrder": {
+                "state": "not-yet"
+              },
+              "timeToBeat": {
+                "state": "not-yet"
+              },
+              "placement": {
+                "state": "known",
+                "value": {
+                  "rank": 10,
+                  "order": 10
+                },
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "pairTotal": {
+                "state": "unavailable",
+                "reason": "not-applicable"
+              },
+              "countingRun": {
+                "state": "unavailable",
+                "reason": "not-applicable"
+              },
+              "underReview": {
+                "state": "known",
+                "value": false,
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "qualified": {
+                "state": "unavailable",
+                "reason": "not-applicable"
+              }
+            },
+            {
+              "attemptId": "f-31:21",
+              "phaseId": "f-31",
+              "bib": "21",
+              "entry": {
+                "state": "known",
+                "value": {
+                  "entryId": "e-21"
+                },
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "run": {
+                "state": "known",
+                "value": 1,
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "startOrder": {
+                "state": "known",
+                "value": 11,
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "scheduledStart": {
+                "state": "known",
+                "value": "2026-10-10T10:10:00+02:00",
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "heat": {
+                "state": "unavailable",
+                "reason": "not-applicable"
+              },
+              "startLane": {
+                "state": "unavailable",
+                "reason": "not-applicable"
+              },
+              "status": {
+                "state": "known",
+                "value": "non-ranked",
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "outcome": {
+                "state": "known",
+                "value": {
+                  "kind": "duration",
+                  "runSeconds": 87,
+                  "penaltySeconds": 2,
+                  "totalSeconds": 89
+                },
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "gates": {
+                "state": "known",
+                "value": [
+                  {
+                    "number": 1,
+                    "penalty": 0
+                  },
+                  {
+                    "number": 2,
+                    "penalty": 0
+                  },
+                  {
+                    "number": 3,
+                    "penalty": 0
+                  },
+                  {
+                    "number": 4,
+                    "penalty": 2
+                  },
+                  {
+                    "number": 5,
+                    "penalty": 0
+                  },
+                  {
+                    "number": 6,
+                    "penalty": 0
+                  }
+                ],
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "splits": {
+                "state": "unavailable",
+                "reason": "not-applicable"
+              },
+              "faults": {
+                "state": "unavailable",
+                "reason": "not-applicable"
+              },
+              "courseOrder": {
+                "state": "not-yet"
+              },
+              "timeToBeat": {
+                "state": "not-yet"
+              },
+              "placement": {
+                "state": "not-yet"
+              },
+              "pairTotal": {
+                "state": "unavailable",
+                "reason": "not-applicable"
+              },
+              "countingRun": {
+                "state": "unavailable",
+                "reason": "not-applicable"
+              },
+              "underReview": {
+                "state": "known",
+                "value": false,
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "qualified": {
+                "state": "unavailable",
+                "reason": "not-applicable"
+              }
+            },
+            {
+              "attemptId": "f-31:22",
+              "phaseId": "f-31",
+              "bib": "22",
+              "entry": {
+                "state": "known",
+                "value": {
+                  "entryId": "e-22"
+                },
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "run": {
+                "state": "known",
+                "value": 1,
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "startOrder": {
+                "state": "known",
+                "value": 12,
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "scheduledStart": {
+                "state": "known",
+                "value": "2026-10-10T10:11:00+02:00",
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "heat": {
+                "state": "unavailable",
+                "reason": "not-applicable"
+              },
+              "startLane": {
+                "state": "unavailable",
+                "reason": "not-applicable"
+              },
+              "status": {
+                "state": "known",
+                "value": "dnf",
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "outcome": {
+                "state": "known",
+                "value": {
+                  "kind": "no-result",
+                  "status": "dnf"
+                },
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "gates": {
+                "state": "known",
+                "value": [
+                  {
+                    "number": 1,
+                    "penalty": 0
+                  },
+                  {
+                    "number": 2,
+                    "penalty": 0
+                  },
+                  {
+                    "number": 3,
+                    "penalty": 0
+                  },
+                  {
+                    "number": 4,
+                    "penalty": null
+                  },
+                  {
+                    "number": 5,
+                    "penalty": null
+                  },
+                  {
+                    "number": 6,
+                    "penalty": null
+                  }
+                ],
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "splits": {
+                "state": "unavailable",
+                "reason": "not-applicable"
+              },
+              "faults": {
+                "state": "unavailable",
+                "reason": "not-applicable"
+              },
+              "courseOrder": {
+                "state": "not-yet"
+              },
+              "timeToBeat": {
+                "state": "not-yet"
+              },
+              "placement": {
+                "state": "not-yet"
+              },
+              "pairTotal": {
+                "state": "unavailable",
+                "reason": "not-applicable"
+              },
+              "countingRun": {
+                "state": "unavailable",
+                "reason": "not-applicable"
+              },
+              "underReview": {
+                "state": "known",
+                "value": false,
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "qualified": {
+                "state": "unavailable",
+                "reason": "not-applicable"
+              }
+            },
+            {
+              "attemptId": "f-31:23",
+              "phaseId": "f-31",
+              "bib": "23",
+              "entry": {
+                "state": "known",
+                "value": {
+                  "entryId": "e-23"
+                },
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "run": {
+                "state": "known",
+                "value": 1,
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "startOrder": {
+                "state": "known",
+                "value": 13,
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "scheduledStart": {
+                "state": "known",
+                "value": "2026-10-10T10:12:00+02:00",
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "heat": {
+                "state": "unavailable",
+                "reason": "not-applicable"
+              },
+              "startLane": {
+                "state": "unavailable",
+                "reason": "not-applicable"
+              },
+              "status": {
+                "state": "known",
+                "value": "not-started",
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "outcome": {
+                "state": "known",
+                "value": {
+                  "kind": "pending"
+                },
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "gates": {
+                "state": "known",
+                "value": [],
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "splits": {
+                "state": "unavailable",
+                "reason": "not-applicable"
+              },
+              "faults": {
+                "state": "unavailable",
+                "reason": "not-applicable"
+              },
+              "courseOrder": {
+                "state": "not-yet"
+              },
+              "timeToBeat": {
+                "state": "not-yet"
+              },
+              "placement": {
+                "state": "not-yet"
+              },
+              "pairTotal": {
+                "state": "unavailable",
+                "reason": "not-applicable"
+              },
+              "countingRun": {
+                "state": "unavailable",
+                "reason": "not-applicable"
+              },
+              "underReview": {
+                "state": "known",
+                "value": false,
+                "observedAt": "2026-10-10T07:50:00.000Z",
+                "source": "bridge",
+                "confidence": "authoritative",
+                "provisional": false
+              },
+              "qualified": {
+                "state": "unavailable",
+                "reason": "not-applicable"
+              }
+            }
+          ]
+        },
+        "/public/events/evt_final/oncourse": {
+          "asOfSeq": 60,
+          "attempts": [],
+          "featuredByUpstream": null,
+          "asOf": null
+        }
+      }
+    },
+    {
+      "observedAt": "2026-10-10T08:00:01.000Z",
+      "seq": 61,
+      "type": "attempt.updated",
+      "attemptId": "f-31:13",
+      "fields": {
+        "status": {
+          "state": "known",
+          "value": "dsq",
+          "observedAt": "2026-10-10T08:00:01.000Z",
+          "source": "bridge",
+          "confidence": "authoritative",
+          "provisional": false
+        },
+        "outcome": {
+          "state": "known",
+          "value": {
+            "kind": "no-result",
+            "status": "dsq"
+          },
+          "observedAt": "2026-10-10T08:00:01.000Z",
+          "source": "bridge",
+          "confidence": "authoritative",
+          "provisional": false
+        },
+        "placement": {
+          "state": "not-yet"
+        }
+      }
+    },
+    {
+      "observedAt": "2026-10-10T08:00:02.000Z",
+      "seq": 62,
+      "type": "standing.updated",
+      "standing": {
+        "standingKey": "st-c1m",
+        "classId": "C1M",
+        "scope": {
+          "kind": "phase",
+          "phaseId": "f-31"
+        },
+        "ageCategoryId": null,
+        "asOf": "2026-10-10T08:00:02.000Z",
+        "entries": [
+          {
+            "entryId": "e-11",
+            "bib": "11",
+            "rank": 1,
+            "order": 1,
+            "result": {
+              "kind": "duration",
+              "runSeconds": 88,
+              "penaltySeconds": 2,
+              "totalSeconds": 90
+            },
+            "behindSeconds": 0,
+            "provisional": false,
+            "underReview": false
+          },
+          {
+            "entryId": "e-12",
+            "bib": "12",
+            "rank": 2,
+            "order": 2,
+            "result": {
+              "kind": "duration",
+              "runSeconds": 91.5,
+              "penaltySeconds": 0,
+              "totalSeconds": 91.5
+            },
+            "behindSeconds": 1.5,
+            "provisional": false,
+            "underReview": false
+          },
+          {
+            "entryId": "e-14",
+            "bib": "14",
+            "rank": 3,
+            "order": 3,
+            "result": {
+              "kind": "duration",
+              "runSeconds": 91,
+              "penaltySeconds": 2,
+              "totalSeconds": 93
+            },
+            "behindSeconds": 3,
+            "provisional": false,
+            "underReview": false
+          },
+          {
+            "entryId": "e-15",
+            "bib": "15",
+            "rank": 4,
+            "order": 4,
+            "result": {
+              "kind": "duration",
+              "runSeconds": 94,
+              "penaltySeconds": 0,
+              "totalSeconds": 94
+            },
+            "behindSeconds": 4,
+            "provisional": false,
+            "underReview": false
+          },
+          {
+            "entryId": "e-16",
+            "bib": "16",
+            "rank": 5,
+            "order": 5,
+            "result": {
+              "kind": "duration",
+              "runSeconds": 93,
+              "penaltySeconds": 2,
+              "totalSeconds": 95
+            },
+            "behindSeconds": 5,
+            "provisional": false,
+            "underReview": false
+          },
+          {
+            "entryId": "e-17",
+            "bib": "17",
+            "rank": 6,
+            "order": 6,
+            "result": {
+              "kind": "duration",
+              "runSeconds": 96,
+              "penaltySeconds": 0,
+              "totalSeconds": 96
+            },
+            "behindSeconds": 6,
+            "provisional": false,
+            "underReview": false
+          },
+          {
+            "entryId": "e-18",
+            "bib": "18",
+            "rank": 6,
+            "order": 7,
+            "result": {
+              "kind": "duration",
+              "runSeconds": 94,
+              "penaltySeconds": 2,
+              "totalSeconds": 96
+            },
+            "behindSeconds": 6,
+            "provisional": false,
+            "underReview": false
+          },
+          {
+            "entryId": "e-19",
+            "bib": "19",
+            "rank": 8,
+            "order": 8,
+            "result": null,
+            "behindSeconds": null,
+            "provisional": false,
+            "underReview": false
+          },
+          {
+            "entryId": "e-20",
+            "bib": "20",
+            "rank": 9,
+            "order": 9,
+            "result": {
+              "kind": "no-result",
+              "status": "ral"
+            },
+            "behindSeconds": null,
+            "provisional": false,
+            "underReview": false
+          },
+          {
+            "entryId": "e-13",
+            "bib": "13",
+            "rank": null,
+            "order": null,
+            "result": {
+              "kind": "no-result",
+              "status": "dsq"
+            },
+            "behindSeconds": null,
+            "provisional": false,
+            "underReview": false
+          },
+          {
+            "entryId": "e-21",
+            "bib": "21",
+            "rank": null,
+            "order": null,
+            "result": {
+              "kind": "duration",
+              "runSeconds": 87,
+              "penaltySeconds": 2,
+              "totalSeconds": 89
+            },
+            "behindSeconds": null,
+            "provisional": false,
+            "underReview": false
+          },
+          {
+            "entryId": "e-22",
+            "bib": "22",
+            "rank": null,
+            "order": null,
+            "result": {
+              "kind": "no-result",
+              "status": "dnf"
+            },
+            "behindSeconds": null,
+            "provisional": false,
+            "underReview": false
+          },
+          {
+            "entryId": "e-23",
+            "bib": "23",
+            "rank": null,
+            "order": null,
+            "result": {
+              "kind": "pending"
+            },
+            "behindSeconds": null,
+            "provisional": false,
+            "underReview": false
+          }
+        ]
+      }
+    },
+    {
+      "observedAt": "2026-10-10T08:00:03.000Z",
+      "seq": 63,
+      "type": "attempt.updated",
+      "attemptId": "f-31:12",
+      "fields": {
+        "status": {
+          "state": "known",
+          "value": "not-started",
+          "observedAt": "2026-10-10T08:00:03.000Z",
+          "source": "bridge",
+          "confidence": "authoritative",
+          "provisional": false
+        },
+        "outcome": {
+          "state": "not-yet"
+        },
+        "placement": {
+          "state": "not-yet"
+        },
+        "gates": {
+          "state": "not-yet"
+        }
+      }
+    },
+    {
+      "observedAt": "2026-10-10T08:00:04.000Z",
+      "seq": 64,
+      "type": "standing.updated",
+      "standing": {
+        "standingKey": "st-c1m",
+        "classId": "C1M",
+        "scope": {
+          "kind": "phase",
+          "phaseId": "f-31"
+        },
+        "ageCategoryId": null,
+        "asOf": "2026-10-10T08:00:04.000Z",
+        "entries": [
+          {
+            "entryId": "e-11",
+            "bib": "11",
+            "rank": 1,
+            "order": 1,
+            "result": {
+              "kind": "duration",
+              "runSeconds": 88,
+              "penaltySeconds": 2,
+              "totalSeconds": 90
+            },
+            "behindSeconds": 0,
+            "provisional": false,
+            "underReview": false
+          },
+          {
+            "entryId": "e-14",
+            "bib": "14",
+            "rank": 2,
+            "order": 2,
+            "result": {
+              "kind": "duration",
+              "runSeconds": 91,
+              "penaltySeconds": 2,
+              "totalSeconds": 93
+            },
+            "behindSeconds": 3,
+            "provisional": false,
+            "underReview": false
+          },
+          {
+            "entryId": "e-15",
+            "bib": "15",
+            "rank": 3,
+            "order": 3,
+            "result": {
+              "kind": "duration",
+              "runSeconds": 94,
+              "penaltySeconds": 0,
+              "totalSeconds": 94
+            },
+            "behindSeconds": 4,
+            "provisional": false,
+            "underReview": false
+          },
+          {
+            "entryId": "e-16",
+            "bib": "16",
+            "rank": 4,
+            "order": 4,
+            "result": {
+              "kind": "duration",
+              "runSeconds": 93,
+              "penaltySeconds": 2,
+              "totalSeconds": 95
+            },
+            "behindSeconds": 5,
+            "provisional": false,
+            "underReview": false
+          },
+          {
+            "entryId": "e-17",
+            "bib": "17",
+            "rank": 5,
+            "order": 5,
+            "result": {
+              "kind": "duration",
+              "runSeconds": 96,
+              "penaltySeconds": 0,
+              "totalSeconds": 96
+            },
+            "behindSeconds": 6,
+            "provisional": false,
+            "underReview": false
+          },
+          {
+            "entryId": "e-18",
+            "bib": "18",
+            "rank": 5,
+            "order": 6,
+            "result": {
+              "kind": "duration",
+              "runSeconds": 94,
+              "penaltySeconds": 2,
+              "totalSeconds": 96
+            },
+            "behindSeconds": 6,
+            "provisional": false,
+            "underReview": false
+          },
+          {
+            "entryId": "e-19",
+            "bib": "19",
+            "rank": 7,
+            "order": 7,
+            "result": null,
+            "behindSeconds": null,
+            "provisional": false,
+            "underReview": false
+          },
+          {
+            "entryId": "e-20",
+            "bib": "20",
+            "rank": 8,
+            "order": 8,
+            "result": {
+              "kind": "no-result",
+              "status": "ral"
+            },
+            "behindSeconds": null,
+            "provisional": false,
+            "underReview": false
+          },
+          {
+            "entryId": "e-12",
+            "bib": "12",
+            "rank": null,
+            "order": null,
+            "result": {
+              "kind": "pending"
+            },
+            "behindSeconds": null,
+            "provisional": false,
+            "underReview": false
+          },
+          {
+            "entryId": "e-13",
+            "bib": "13",
+            "rank": null,
+            "order": null,
+            "result": {
+              "kind": "no-result",
+              "status": "dsq"
+            },
+            "behindSeconds": null,
+            "provisional": false,
+            "underReview": false
+          },
+          {
+            "entryId": "e-21",
+            "bib": "21",
+            "rank": null,
+            "order": null,
+            "result": {
+              "kind": "duration",
+              "runSeconds": 87,
+              "penaltySeconds": 2,
+              "totalSeconds": 89
+            },
+            "behindSeconds": null,
+            "provisional": false,
+            "underReview": false
+          },
+          {
+            "entryId": "e-22",
+            "bib": "22",
+            "rank": null,
+            "order": null,
+            "result": {
+              "kind": "no-result",
+              "status": "dnf"
+            },
+            "behindSeconds": null,
+            "provisional": false,
+            "underReview": false
+          },
+          {
+            "entryId": "e-23",
+            "bib": "23",
+            "rank": null,
+            "order": null,
+            "result": {
+              "kind": "pending"
+            },
+            "behindSeconds": null,
+            "provisional": false,
+            "underReview": false
+          }
+        ]
+      }
+    }
+  ]
+}

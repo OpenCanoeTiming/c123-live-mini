@@ -10,7 +10,8 @@ import type { EventStore } from '../store/eventStore';
 import type { Transport } from '../transport/handshake';
 import type { EventDetailViewModel } from '../shell/EventDetailView';
 import type { DataView } from '../utils/dataView';
-import { selectEventView } from '../view/selectEventView';
+import type { ViewMode } from '../components/ResultList';
+import { selectEventView, type TableInput } from '../view/selectEventView';
 import { listedRounds, roundForClass, roundForDay } from '../view/navigation';
 import { racePath } from '../view/programme';
 
@@ -24,6 +25,10 @@ export type EventViewHandlers = {
   onViewChange: (view: DataView) => void;
   onToggleOnCourse: () => void;
   onProgrammeRaceClick: (phaseId: string) => void;
+  onCategoryChange: (catId: string | null) => void;
+  onSearchChange: (query: string) => void;
+  onToggleExpand: (key: string) => void;
+  onViewModeChange: (mode: ViewMode) => void;
 };
 
 export function useEventView(
@@ -36,17 +41,32 @@ export function useEventView(
   const connection = useSyncExternalStore(transport.subscribe, transport.getState);
   const [dataView, setDataView] = useState<DataView>('results');
   const [onCourseOpen, setOnCourseOpen] = useState(true);
+  const [catId, setCatId] = useState<string | null>(null);
+  const [search, setSearch] = useState({ key: '', query: '' });
+  const [viewMode, setViewMode] = useState<ViewMode>('simple');
+  const [expandedRows, setExpandedRows] = useState<Set<string>>(() => new Set());
 
   useEffect(() => {
     transport.open(eventId);
     return () => transport.close();
   }, [eventId, transport]);
 
+  // A query belongs to the class, category and data view it was typed in, as today (#149).
+  const [searchKey, setSearchKey] = useState('');
+  const query = search.key === searchKey ? search.query : '';
+  const table = useMemo<TableInput>(
+    () => ({ catId, query, showOnlyFavorites: false, viewMode, expandedRows }),
+    [catId, query, viewMode, expandedRows],
+  );
+
   const view = useMemo(
     () =>
-      selectEventView({ eventId, addressPhaseId: raceId ?? null, state, connection, dataView, onCourseOpen }),
-    [eventId, raceId, state, connection, dataView, onCourseOpen],
+      selectEventView({ eventId, addressPhaseId: raceId ?? null, state, connection, dataView, onCourseOpen, table }),
+    [eventId, raceId, state, connection, dataView, onCourseOpen, table],
   );
+
+  const currentKey = `${dataView}|${view.selection.classId ?? ''}|${view.selection.catId ?? ''}`;
+  useEffect(() => setSearchKey(currentKey), [currentKey]);
 
   const go = useCallback((phaseId: string | null) => {
     if (phaseId !== null) navigate(racePath(eventId, phaseId));
@@ -68,8 +88,17 @@ export function useEventView(
         setDataView('results');
         go(phaseId);
       },
+      onCategoryChange: setCatId,
+      onSearchChange: (next) => setSearch({ key: currentKey, query: next }),
+      onToggleExpand: (key) =>
+        setExpandedRows((rows) => {
+          const next = new Set(rows);
+          if (!next.delete(key)) next.add(key);
+          return next;
+        }),
+      onViewModeChange: setViewMode,
     }),
-    [navigate, go, store, day, classId],
+    [navigate, go, store, day, classId, currentKey],
   );
 
   return { view, handlers };

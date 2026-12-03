@@ -50,6 +50,9 @@ describe('new path boundary', () => {
         'view/programme.ts',
         'view/selectEventView.ts',
         'view/livePolicy.ts',
+        'view/results.ts',
+        'view/runDetail.ts',
+        'view/startlist.ts',
       ]),
     );
   });

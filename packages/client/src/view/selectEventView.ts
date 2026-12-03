@@ -3,8 +3,8 @@
  * and the transport's state: header, navigation, the open race, programme.
  * CO L66 (the indicator), L73, L111, L310, L312; #277 choices 2, 3, 12, 15.
  *
- * The table area is `tableArea` below: a placeholder until results and the
- * start list (#294) and on course (#296) fill it.
+ * The table area is `tableArea` below: the results and the start list of the
+ * open race (#294); on course and favourites are #296.
  */
 import type { EventState } from '../store/eventStore';
 import type { ConnectionState } from '../transport/handshake';
@@ -14,6 +14,14 @@ import type { ConnectionStateView, EventHeaderView } from './types';
 import { classLabel, dateRangeLabel, shortDayLabel } from './labels';
 import { classIds, eventDays, listedRounds, openPhase } from './navigation';
 import { selectProgramme } from './programme';
+import { selectResults, type TableChoices } from './results';
+import { selectStartlist } from './startlist';
+import type { ViewMode } from '../components/ResultList';
+
+/** The spectator's choices for the table of the open race. */
+export type TableInput = TableChoices & { viewMode: ViewMode; expandedRows: Set<string> };
+
+const NO_TABLE: TableInput = { catId: null, query: '', showOnlyFavorites: false, viewMode: 'simple', expandedRows: new Set() };
 
 export type EventViewInput = {
   /** The event of the route. */
@@ -24,6 +32,8 @@ export type EventViewInput = {
   connection: ConnectionState;
   dataView: DataView;
   onCourseOpen: boolean;
+  /** Category, search, favourites only, view mode, expanded rows; none chosen when absent. */
+  table?: TableInput;
 };
 
 function initials(title: string): string {
@@ -70,22 +80,35 @@ function standalone(labels: string[]): boolean {
   return labels.length > 3 || labels.reduce((n, l) => n + l.length, 0) > 12;
 }
 
-/** The table area: a placeholder until #294 (results, start list) and #296 (on course). */
-function tableArea(): Pick<
+type TableArea = Pick<
   EventDetailViewModel,
   'race' | 'results' | 'startlist' | 'categories' | 'viewMode' | 'expandedRows' | 'detailedLoading' | 'favorites'
-> & { onCourse: Omit<EventDetailViewModel['onCourse'], 'isOpen'> } {
-  return {
+> & { onCourse: Omit<EventDetailViewModel['onCourse'], 'isOpen'> };
+
+/**
+ * The table area: results, categories and start list of the open race from
+ * the store. The run details come with the race (#277 choice 16), so nothing
+ * is ever loading. On course and favourites are #296.
+ */
+function tableArea(
+  state: EventState | null,
+  open: string | null,
+  table: TableInput,
+  receivedAt: number | null,
+): { area: TableArea; catId: string | null } {
+  const selected = state && open !== null ? selectResults(state, open, table) : null;
+  const area: TableArea = {
     race: 'success',
-    results: { kind: 'empty' },
-    startlist: null,
-    categories: [],
-    viewMode: 'simple',
-    expandedRows: new Set(),
+    results: selected?.results.kind === 'list' ? { ...selected.results, receivedAt } : (selected?.results ?? { kind: 'empty' }),
+    startlist: state && open !== null ? selectStartlist(state, open, table) : null,
+    categories: selected?.categories ?? [],
+    viewMode: table.viewMode,
+    expandedRows: table.expandedRows,
     detailedLoading: new Set(),
-    favorites: { showOnly: false, count: 0 },
+    favorites: { showOnly: table.showOnlyFavorites, count: 0 },
     onCourse: { riders: [], receivedAt: null, stale: false, started: 0 },
   };
+  return { area, catId: selected?.catId ?? null };
 }
 
 const EMPTY_NAV: EventDetailViewModel['nav'] = { days: [], classes: [], classesStandalone: false, rounds: [] };
@@ -93,7 +116,8 @@ const NO_SELECTION: EventDetailViewModel['selection'] = { day: null, classId: nu
 
 export function selectEventView(input: EventViewInput): EventDetailViewModel {
   const { eventId, state, connection, dataView } = input;
-  const table = tableArea();
+  const choices = input.table ?? NO_TABLE;
+  const table = tableArea(null, null, choices, null).area;
   const base: EventDetailViewModel = {
     page: 'loading',
     error: null,
@@ -135,9 +159,12 @@ export function selectEventView(input: EventViewInput): EventDetailViewModel {
   });
   const classId = openRound?.classId ?? null;
   const roundsOfClass = ofDay.filter((r) => r.classId === classId);
+  const { area, catId } = tableArea(state, open, choices, base.receivedAt);
 
   return {
     ...base,
+    ...area,
+    onCourse: base.onCourse,
     page: 'ready',
     header: header(state),
     nav: {
@@ -149,8 +176,8 @@ export function selectEventView(input: EventViewInput): EventDetailViewModel {
           ? roundsOfClass.map((r) => ({ value: r.phaseId, label: r.label }))
           : [],
     },
-    selection: { day, classId, raceId: open, catId: null, raceClassId: classId },
-    programme: selectProgramme(state, open),
+    selection: { day, classId, raceId: open, catId, raceClassId: classId },
+    programme: selectProgramme(state, open, catId),
     noRaces: rounds.length === 0,
   };
 }
