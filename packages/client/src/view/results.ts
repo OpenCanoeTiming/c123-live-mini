@@ -227,12 +227,20 @@ export function selectResults(state: EventState, phaseId: string, choices: Table
   const round = roundOf(state, phaseId);
   if (!round) return { results: { kind: 'empty' }, categories: [], catId: null };
 
-  const runs = [...attemptsOf(state, round.open.phaseId), ...(round.first ? attemptsOf(state, round.first.phaseId) : [])];
-  const present = new Set(runs.map((a) => categoryOf(entryOf(state, a))));
+  // The ids of the round's published category Standings; the class's name when it lists the id,
+  // in its order, and the bare id after them otherwise.
+  const id = round.open.phaseId;
+  const published = new Set(
+    [...state.standings.values()]
+      .filter((s) => (s.scope.kind === 'phase' && s.scope.phaseId === id) || (s.scope.kind === 'pair' && s.scope.secondPhaseId === id))
+      .flatMap((s) => (s.ageCategoryId === null ? [] : [s.ageCategoryId])),
+  );
   const ageCategories = state.classes.get(round.open.classId)?.ageCategories;
-  const categories = (ageCategories?.state === 'known' ? ageCategories.value : [])
-    .filter((c) => present.has(c.ageCategoryId))
-    .map((c) => ({ id: c.ageCategoryId, label: c.name }));
+  const listed = (ageCategories?.state === 'known' ? ageCategories.value : []).filter((c) => published.has(c.ageCategoryId));
+  const categories = [
+    ...listed.map((c) => ({ id: c.ageCategoryId, label: c.name })),
+    ...[...published].filter((p) => !listed.some((c) => c.ageCategoryId === p)).sort().map((p) => ({ id: p, label: p })),
+  ];
   const catId = categories.some((c) => c.id === choices.catId) ? choices.catId : null;
 
   const standing = standingOf(state, round, catId);
