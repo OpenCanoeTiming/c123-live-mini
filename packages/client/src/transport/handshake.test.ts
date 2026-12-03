@@ -1,0 +1,556 @@
+/**
+ * @vitest-environment node
+ *
+ * The transport's handshake per event (CONTRACTS §1.6, §8.4), tier 3: a fake
+ * `fetch` serving the §8.4 reads and a fake `EventSource` sending §8.4 stream
+ * frames, both typed by the contract package, on the test Clock. The bodies
+ * and messages are the synthetic fixture of the store (RULINGS R-27).
+ */
+import { beforeEach, describe, expect, it } from 'vitest';
+import { createTestClock, type TestClock } from '@czechcanoe/rvp-design-system';
+import type {
+  ErrorEnvelope,
+  PublicAttemptsResponse,
+  PublicEntriesResponse,
+  PublicEventResponse,
+  PublicEventsResponse,
+  PublicOnCourseResponse,
+  PublicStandingsResponse,
+  PublicStreamMessage,
+} from '@opencanoetiming/c123-contract';
+import { createEventStore, type EventStore } from '../store/eventStore';
+import { parseFixture } from '../fixture/fixture';
+import firstFinish from '../fixture/fixtures/slalom-two-runs-first-finish.json';
+import type { FetchLike, FetchResponse } from './api';
+import type { EventSourceLike } from './stream';
+import { createTransport, type Transport } from './handshake';
+import { HEARTBEAT_INTERVAL_MS, RECONNECT_BACKOFF_MS, STALE_AFTER_MS } from './liveness';
+
+// ---------------------------------------------------------------- fakes
+
+type Body =
+  | PublicEventResponse
+  | PublicEntriesResponse
+  | PublicStandingsResponse
+  | PublicAttemptsResponse
+  | PublicOnCourseResponse
+  | PublicEventsResponse;
+type Route = { status: 200; body: Body } | { status: 404; body: ErrorEnvelope };
+
+/** An error envelope whose `message` records every read (CONTRACTS §1.4: only `code` is read). */
+function envelope(code: 'event-not-found' | 'class-not-found' | 'phase-not-found', reads: string[]): ErrorEnvelope {
+  const error = { code } as { code: typeof code; message: string };
+  Object.defineProperty(error, 'message', {
+    enumerable: true,
+    get() {
+      reads.push(code);
+      return `no such thing (${code})`;
+    },
+  });
+  return { error };
+}
+
+class FakeEventSource implements EventSourceLike {
+  onopen: ((ev: Event) => void) | null = null;
+  onmessage: ((ev: MessageEvent) => void) | null = null;
+  onerror: ((ev: Event) => void) | null = null;
+  closed = false;
+  constructor(
+    readonly url: string,
+    private readonly log: string[],
+  ) {
+    log.push(`stream ${url}`);
+  }
+  open() {
+    this.log.push(`open ${this.url}`);
+    this.onopen?.(new Event('open'));
+  }
+  send(message: PublicStreamMessage) {
+    this.onmessage?.(new MessageEvent('message', { data: JSON.stringify(message) }));
+  }
+  sendRaw(data: string) {
+    this.onmessage?.(new MessageEvent('message', { data }));
+  }
+  fail() {
+    this.onerror?.(new Event('error'));
+  }
+  close() {
+    this.closed = true;
+  }
+}
+
+function createFakeServer(routes: Record<string, Route>, log: string[]) {
+  const requests: { url: string; signal: AbortSignal | undefined }[] = [];
+  let held: (() => void)[] | null = null;
+  let network = true;
+  const fetch: FetchLike = (url, init) => {
+    log.push(`GET ${url}`);
+    requests.push({ url, signal: init?.signal });
+    if (!network) return Promise.reject(new TypeError('network down'));
+    const route = routes[url];
+    const respond = (): FetchResponse =>
+      route
+        ? { ok: route.status === 200, status: route.status, json: async () => route.body }
+        : { ok: false, status: 500, json: async () => null };
+    if (held) {
+      const queue = held;
+      return new Promise((resolve) => queue.push(() => resolve(respond())));
+    }
+    return Promise.resolve(respond());
+  };
+  return {
+    fetch,
+    requests,
+    /** Holds every response requested from now on until `release`. */
+    hold() {
+      held = [];
+    },
+    release() {
+      const queue = held ?? [];
+      held = null;
+      for (const r of queue) r();
+    },
+    setNetwork(up: boolean) {
+      network = up;
+    },
+    count(path: string) {
+      return requests.filter((r) => r.url === path).length;
+    },
+  };
+}
+
+/** Lets every pending promise chain run. */
+async function settle() {
+  for (let i = 0; i < 50; i += 1) await Promise.resolve();
+}
+
+// ---------------------------------------------------------------- the fixture as a server
+
+const fixture = parseFixture(firstFinish);
+const A = fixture.eventId; // evt_jarni
+const B = 'evt_other';
+const steps = fixture.steps.map((s) => s.message);
+const update = (seq: number) => steps.find((m) => m.type !== 'heartbeat' && m.seq === seq)!;
+const heartbeat = steps.find((m) => m.type === 'heartbeat')!;
+
+const EVENT = `/public/events/${A}`;
+const STREAM = `/public/events/${A}/stream`;
+const PATHS = [
+  EVENT,
+  `${EVENT}/classes/K1M/entries`,
+  `${EVENT}/classes/K1M/standings`,
+  `${EVENT}/phases/K1M_BR1/attempts`,
+  `${EVENT}/phases/K1M_BR2/attempts`,
+  `${EVENT}/oncourse`,
+];
+
+function routesOf(eventId: string, edit: (r: Record<string, Route>) => void = () => {}): Record<string, Route> {
+  const text = JSON.stringify(fixture.hydrationStep.responses).replaceAll(A, eventId);
+  const responses = JSON.parse(text) as Record<string, Body>;
+  const routes: Record<string, Route> = {};
+  for (const [path, body] of Object.entries(responses)) routes[path] = { status: 200, body };
+  edit(routes);
+  return routes;
+}
+
+function statusOf(store: EventStore, attemptId: string): unknown {
+  const status = store.getState().attempts.get(attemptId)?.status;
+  return status && status.state === 'known' ? status.value : status?.state;
+}
+
+// ---------------------------------------------------------------- setup
+
+let log: string[];
+let messageReads: string[];
+let clock: TestClock;
+let store: EventStore;
+let calls: string[];
+let streams: FakeEventSource[];
+let server: ReturnType<typeof createFakeServer>;
+let transport: Transport;
+
+function setup(routes: Record<string, Route>) {
+  log = [];
+  clock = createTestClock({ now: Date.parse(fixture.hydrationStep.observedAt) + 250 });
+  const inner = createEventStore();
+  calls = [];
+  store = {
+    ...inner,
+    reset: (id) => {
+      calls.push(`reset ${id}`);
+      inner.reset(id);
+    },
+    hydrate: (id, bodies, buffered) => {
+      calls.push(`hydrate ${id}`);
+      inner.hydrate(id, bodies, buffered);
+    },
+    apply: (id, m) => {
+      calls.push(`apply ${id} ${m.type === 'heartbeat' ? 'heartbeat' : m.seq}`);
+      inner.apply(id, m);
+    },
+  };
+  streams = [];
+  server = createFakeServer(routes, log);
+  transport = createTransport({
+    fetch: server.fetch,
+    openStream: (url) => {
+      const es = new FakeEventSource(url, log);
+      streams.push(es);
+      return es;
+    },
+    clock,
+    store,
+  });
+}
+
+const last = () => streams[streams.length - 1]!;
+
+async function openLive(eventId = A) {
+  transport.open(eventId);
+  last().open();
+  await settle();
+  expect(transport.getState().status).toBe('live');
+}
+
+beforeEach(() => {
+  messageReads = [];
+  setup(routesOf(A));
+});
+
+// ---------------------------------------------------------------- the handshake
+
+describe('handshake: stream first, then every read (§1.6 steps 1–3)', () => {
+  it('opens the stream and requests no snapshot before it is open', async () => {
+    transport.open(A);
+    await settle();
+    expect(streams.map((s) => s.url)).toEqual([STREAM]);
+    expect(server.requests).toEqual([]);
+    expect(transport.getState()).toEqual({ status: 'connecting', eventId: A });
+
+    last().open();
+    await settle();
+    expect(log[0]).toBe(`stream ${STREAM}`);
+    expect(log[1]).toBe(`open ${STREAM}`);
+    expect(log[2]).toBe(`GET ${EVENT}`);
+    expect([...server.requests.map((r) => r.url)].sort()).toEqual([...PATHS].sort());
+  });
+
+  it('resets the store to the event before the first hydration, and hydrates under the read path tag', async () => {
+    await openLive();
+    expect(calls).toEqual([`reset ${A}`, `hydrate ${A}`]);
+    const state = store.getState();
+    expect(state.eventId).toBe(A);
+    expect(state.event?.eventId).toBe(A);
+    expect(state.attempts.size).toBe(6);
+    expect(state.entries.size).toBe(3);
+    expect(transport.getState()).toEqual({ status: 'live', eventId: A, lastFrameAt: clock.now() });
+  });
+
+  it('takes the event tag from the read path, not from the response body', async () => {
+    setup(
+      routesOf(A, (r) => {
+        const body = r[EVENT]!.body as PublicEventResponse;
+        r[EVENT] = { status: 200, body: { ...body, event: { ...body.event, eventId: 'evt_elsewhere' } } };
+      }),
+    );
+    await openLive();
+    expect(calls).toEqual([`reset ${A}`, `hydrate ${A}`]);
+    expect(store.getState().eventId).toBe(A);
+    expect(store.getState().attempts.size).toBe(6);
+  });
+});
+
+describe('handshake: buffer, discard at or below the smallest asOfSeq, apply the rest (§1.6 steps 2, 4, 5)', () => {
+  beforeEach(() => {
+    // the on-course read was answered later than the others: the smallest asOfSeq stays 40
+    setup(
+      routesOf(A, (r) => {
+        r[`${EVENT}/oncourse`] = { status: 200, body: { ...(r[`${EVENT}/oncourse`]!.body as PublicOnCourseResponse), asOfSeq: 43 } };
+      }),
+    );
+  });
+
+  it('applies nothing before the hydration, then hands the buffer over in seq order', async () => {
+    server.hold();
+    transport.open(A);
+    last().open();
+    await settle();
+    // at or below hydratedSeq 40: would mark the athlete finished if applied
+    last().send({ ...(update(46) as Extract<PublicStreamMessage, { type: 'attempt.updated' }>), seq: 40 });
+    last().send(update(42)); // on-course
+    last().send(update(41)); // at-start, arrives out of order
+    last().send(update(43));
+    expect(store.getState().attempts.size).toBe(0);
+    expect(calls).toEqual([`reset ${A}`]);
+
+    server.release();
+    await settle();
+    expect(calls).toEqual([`reset ${A}`, `hydrate ${A}`]);
+    const state = store.getState();
+    expect(statusOf(store, 'K1M_BR1:1')).toBe('on-course');
+    expect(state.onCourse.attemptIds).toEqual(['K1M_BR1:1']);
+    expect(state.hydratedSeq).toBe(40);
+    expect(state.appliedSeq).toBe(43);
+  });
+
+  it('applies live messages after the hydration as they come', async () => {
+    await openLive();
+    last().send(update(41));
+    last().send(update(42));
+    expect(statusOf(store, 'K1M_BR1:1')).toBe('on-course');
+    expect(calls.slice(2)).toEqual([`apply ${A} 41`, `apply ${A} 42`]);
+  });
+
+  it('a heartbeat changes nothing in the store', async () => {
+    await openLive();
+    const before = store.getState();
+    last().send(heartbeat);
+    expect(store.getState()).toBe(before);
+    expect(calls.some((c) => c.endsWith('heartbeat'))).toBe(false);
+  });
+
+  it('a heartbeat buffered before the hydration is not handed over', async () => {
+    server.hold();
+    transport.open(A);
+    last().open();
+    await settle();
+    last().send(heartbeat);
+    server.release();
+    await settle();
+    expect(store.getState().appliedSeq).toBe(40);
+  });
+
+  it('ignores an unknown type and a frame that is not JSON', async () => {
+    await openLive();
+    const before = store.getState();
+    last().sendRaw(JSON.stringify({ seq: 50, type: 'sources.updated', sources: [] }));
+    last().sendRaw(JSON.stringify({ seq: 51, type: 'write.updated' }));
+    last().sendRaw('not json');
+    expect(store.getState()).toBe(before);
+    expect(transport.getState().status).toBe('live');
+  });
+});
+
+// ---------------------------------------------------------------- liveness
+
+describe('liveness: two missed heartbeat intervals make the connection stale (§8.4; CO L66)', () => {
+  it('is two intervals of 15 s', () => {
+    expect(HEARTBEAT_INTERVAL_MS).toBe(15_000);
+    expect(STALE_AFTER_MS).toBe(30_000);
+  });
+
+  it('stays live while frames come', async () => {
+    await openLive();
+    clock.advance(20_000);
+    last().send(heartbeat);
+    clock.advance(20_000);
+    expect(transport.getState()).toEqual({ status: 'live', eventId: A, lastFrameAt: clock.now() - 20_000 });
+  });
+
+  it('30 s of silence on an open connection: stale, nothing cleared, the stream closed', async () => {
+    await openLive();
+    last().send(update(41));
+    const lastFrameAt = clock.now();
+    const before = store.getState();
+    clock.advance(STALE_AFTER_MS - 1);
+    expect(transport.getState().status).toBe('live');
+    clock.advance(1);
+    expect(transport.getState()).toEqual({ status: 'stale', eventId: A, lastFrameAt });
+    expect(streams[0]!.closed).toBe(true);
+    expect(store.getState()).toBe(before);
+    expect(calls.filter((c) => c.startsWith('reset'))).toHaveLength(1);
+  });
+
+  it('after silence, repeats the whole handshake with backoff: a new stream, then every read again', async () => {
+    await openLive();
+    clock.advance(STALE_AFTER_MS);
+    expect(streams).toHaveLength(1);
+    clock.advance(RECONNECT_BACKOFF_MS[0] - 1);
+    expect(streams).toHaveLength(1);
+    clock.advance(1);
+    expect(streams).toHaveLength(2);
+    await settle();
+    expect(server.count(EVENT)).toBe(1); // not before the new stream is open
+    expect(transport.getState().status).toBe('stale');
+
+    last().open();
+    await settle();
+    for (const path of PATHS) expect(server.count(path)).toBe(2);
+    expect(calls).toEqual([`reset ${A}`, `hydrate ${A}`, `hydrate ${A}`]);
+    expect(transport.getState()).toEqual({ status: 'live', eventId: A, lastFrameAt: clock.now() });
+  });
+
+  it('a stream error repeats the whole handshake, never a resume of the stream alone', async () => {
+    await openLive();
+    last().send(update(41));
+    last().fail();
+    expect(streams[0]!.closed).toBe(true);
+    expect(transport.getState().status).toBe('stale');
+    expect(statusOf(store, 'K1M_BR1:1')).toBe('at-start');
+    await settle();
+    clock.advance(RECONNECT_BACKOFF_MS[0]);
+    last().open();
+    await settle();
+    // the event is read once more after the stream error, to tell a vanished event from a lost connection
+    expect(server.count(EVENT)).toBe(3);
+    for (const path of PATHS.slice(1)) expect(server.count(path)).toBe(2);
+    expect(calls.filter((c) => c.startsWith('hydrate'))).toHaveLength(2);
+  });
+
+  it('backs off longer after each failed attempt, and a network error is a connection state', async () => {
+    server.setNetwork(false);
+    transport.open(A);
+    last().open();
+    await settle();
+    expect(transport.getState()).toEqual({ status: 'connecting', eventId: A });
+    expect(last().closed).toBe(true);
+    clock.advance(RECONNECT_BACKOFF_MS[0]);
+    expect(streams).toHaveLength(2);
+    last().open();
+    await settle();
+    clock.advance(RECONNECT_BACKOFF_MS[0]);
+    expect(streams).toHaveLength(2);
+    clock.advance(RECONNECT_BACKOFF_MS[1] - RECONNECT_BACKOFF_MS[0]);
+    expect(streams).toHaveLength(3);
+    server.setNetwork(true);
+    last().open();
+    await settle();
+    expect(transport.getState().status).toBe('live');
+  });
+});
+
+// ---------------------------------------------------------------- leaving
+
+describe('leaving an event: its stream closed, its reads cancelled, a late response dropped', () => {
+  it('a snapshot of A resolving after B was opened is not hydrated, and A’s stream is closed', async () => {
+    setup({ ...routesOf(A), ...routesOf(B) });
+    server.hold();
+    transport.open(A);
+    const streamA = last();
+    streamA.open();
+    await settle();
+    expect(server.count(EVENT)).toBe(1);
+
+    transport.open(B);
+    expect(streamA.closed).toBe(true);
+    expect(server.requests[0]!.signal?.aborted).toBe(true);
+    expect(calls).toEqual([`reset ${A}`, `reset ${B}`]);
+
+    server.release();
+    await settle();
+    expect(calls).toEqual([`reset ${A}`, `reset ${B}`]);
+    expect(store.getState().eventId).toBe(B);
+    expect(store.getState().event).toBeNull();
+    expect(store.getState().attempts.size).toBe(0);
+
+    streamA.send(update(41)); // a late frame of A
+    expect(calls).toEqual([`reset ${A}`, `reset ${B}`]);
+
+    last().open();
+    await settle();
+    expect(last().url).toBe(`/public/events/${B}/stream`);
+    expect(calls).toEqual([`reset ${A}`, `reset ${B}`, `hydrate ${B}`]);
+    expect(store.getState().event?.eventId).toBe(B);
+  });
+
+  it('close: the stream closed, the store reset, a late response dropped, no reconnection', async () => {
+    server.hold();
+    transport.open(A);
+    last().open();
+    await settle();
+    transport.close();
+    expect(last().closed).toBe(true);
+    expect(transport.getState()).toEqual({ status: 'idle' });
+    expect(calls).toEqual([`reset ${A}`, `reset ${A}`]);
+    server.release();
+    await settle();
+    expect(store.getState().event).toBeNull();
+    clock.advance(10 * 60_000);
+    expect(streams).toHaveLength(1);
+  });
+
+  it('a timer of the left event does not fire into the next one', async () => {
+    setup({ ...routesOf(A), ...routesOf(B) });
+    await openLive(A);
+    transport.open(B);
+    last().open();
+    await settle();
+    clock.advance(STALE_AFTER_MS - 1);
+    expect(transport.getState()).toMatchObject({ status: 'live', eventId: B });
+    expect(streams).toHaveLength(2);
+  });
+});
+
+// ---------------------------------------------------------------- errors
+
+describe('errors: only error.code is read; not-found codes are typed results (§1.4, §8.4)', () => {
+  it('a phase-not-found for one Phase skips that Phase and hydrates the rest', async () => {
+    setup(
+      routesOf(A, (r) => {
+        r[`${EVENT}/phases/K1M_BR2/attempts`] = { status: 404, body: envelope('phase-not-found', messageReads) };
+      }),
+    );
+    await openLive();
+    const ids = [...store.getState().attempts.keys()];
+    expect(ids.sort()).toEqual(['K1M_BR1:1', 'K1M_BR1:2', 'K1M_BR1:3']);
+    expect(messageReads).toEqual([]);
+  });
+
+  it('a class-not-found skips that class and hydrates the rest', async () => {
+    setup(
+      routesOf(A, (r) => {
+        r[`${EVENT}/classes/K1M/entries`] = { status: 404, body: envelope('class-not-found', messageReads) };
+        r[`${EVENT}/classes/K1M/standings`] = { status: 404, body: envelope('class-not-found', messageReads) };
+      }),
+    );
+    await openLive();
+    expect(store.getState().entries.size).toBe(0);
+    expect(store.getState().attempts.size).toBe(6);
+    expect(messageReads).toEqual([]);
+  });
+
+  it('an unknown event: its stream fails without opening, the event read answers event-not-found, no reconnection', async () => {
+    setup(
+      routesOf(A, (r) => {
+        r[EVENT] = { status: 404, body: envelope('event-not-found', messageReads) };
+      }),
+    );
+    transport.open(A);
+    last().fail(); // a 404 on the stream fires `error`, never `open`
+    await settle();
+    expect(transport.getState()).toEqual({ status: 'event-not-found', eventId: A });
+    expect(last().closed).toBe(true);
+    clock.advance(10 * 60_000);
+    expect(streams).toHaveLength(1);
+    expect(server.count(EVENT)).toBe(1);
+    expect(messageReads).toEqual([]);
+  });
+
+  it('a held event that vanishes: the stream fails, the event read answers event-not-found, no reconnection', async () => {
+    const routes = routesOf(A);
+    setup(routes);
+    await openLive();
+    routes[EVENT] = { status: 404, body: envelope('event-not-found', messageReads) };
+    last().fail();
+    await settle();
+    expect(transport.getState()).toEqual({ status: 'event-not-found', eventId: A });
+    expect(last().closed).toBe(true);
+    clock.advance(10 * 60_000);
+    expect(streams).toHaveLength(1);
+    expect(messageReads).toEqual([]);
+  });
+
+  it('a stream that fails without opening while the event read fails otherwise: backs off and retries', async () => {
+    setup(
+      routesOf(A, (r) => {
+        delete r[EVENT]; // the fake answers 500
+      }),
+    );
+    transport.open(A);
+    last().fail();
+    await settle();
+    expect(transport.getState()).toEqual({ status: 'connecting', eventId: A });
+    clock.advance(RECONNECT_BACKOFF_MS[0]);
+    expect(streams).toHaveLength(2);
+  });
+});
