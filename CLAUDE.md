@@ -81,7 +81,7 @@ npm run dev      # shared (watch) + server + client
 npm test         # vitest, all workspaces
 ```
 
-The client proxies `/api` (incl. WebSocket at `/api/v1/events/:eventId/ws`) → `localhost:3000`.
+The client reads `/public/...` and the event's SSE stream, same origin; it proxies `/public`, `/ingest` and the legacy `/api` → `localhost:3000`. It calls nothing under `/api/v1` and opens no WebSocket. To run the new line locally (provision an event, start, point a bridge at it, or a fixture): README "The new line locally".
 
 ### Railway access
 

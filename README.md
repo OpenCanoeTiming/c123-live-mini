@@ -42,6 +42,19 @@ npm test
 
 One package alone: `npm run dev -w @c123-live-mini/server` or `npm run dev -w @c123-live-mini/client`. Sample data: `npm run seed`.
 
+### The new line locally
+
+The page reads the public API (`/public/...`) and its Server-Sent Events stream from the same origin; it lists only events of the new store (events of the legacy tables are not shown). To see an event:
+
+1. Provision it on the local database; this prints its `eventId` and its key:
+   ```bash
+   npm run live:provision -w @c123-live-mini/server -- --organiser "TJ Example" --name "Example slalom"
+   ```
+2. Start everything with `npm run dev` (the client proxies `/public` and `/ingest` to the server).
+3. Point a bridge (c123-server) at `http://localhost:3000` with that event's key; it pushes to `/ingest/v2`. The event appears on http://localhost:5173 once something is pushed.
+
+Without a bridge, `?source=fixture&fixture=<name>` runs the page on a bundled fixture (`packages/client/src/fixture/fixtures`), e.g. http://localhost:5173/?source=fixture&fixture=slalom-two-day-two-classes.
+
 ## Environment variables
 
 | Variable | Default | Scope | Description |
