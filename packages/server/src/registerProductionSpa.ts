@@ -11,14 +11,17 @@ function pathnameOnly(url: string): string {
   return q === -1 ? url : url.slice(0, q);
 }
 
+const API_PREFIXES = ['/api', '/public', '/ingest'];
+
 /**
- * Exact-match test for the API mount point. Returns true for `/api` and
- * `/api/*`, but NOT for lookalikes such as `/api.js` — those should fall
- * through to the SPA static handler.
+ * Exact-match test for the API mount points: the legacy `/api` and the live
+ * tier's `/public` and `/ingest`. Returns true for `/api` and `/api/*`, but
+ * NOT for lookalikes such as `/api.js` — those should fall through to the
+ * SPA static handler.
  */
 function isApiRequestPath(url: string): boolean {
   const p = pathnameOnly(url);
-  return p === '/api' || p.startsWith('/api/');
+  return API_PREFIXES.some((prefix) => p === prefix || p.startsWith(`${prefix}/`));
 }
 
 function sendJsonNotFound(reply: FastifyReply): void {
@@ -58,7 +61,8 @@ function sendJsonNotFound(reply: FastifyReply): void {
  *   `setNotFoundHandler` takes care of that so the SPA fallback logic is
  *   centralized.
  * - `setNotFoundHandler` — returns JSON 404 for:
- *     • unknown `/api/*` paths (predictable client error handling)
+ *     • unknown `/api/*`, `/public/*` and `/ingest/*` paths (predictable
+ *       client error handling)
  *     • non-GET/HEAD methods
  *     • requests without `Accept: text/html` (e.g. stale hashed asset
  *       fetches from the browser — these must not receive `index.html`

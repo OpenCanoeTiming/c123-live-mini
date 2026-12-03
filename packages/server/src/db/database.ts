@@ -17,6 +17,7 @@ import * as m010 from './migrations/010_data_abstraction.js';
 import * as m011 from './migrations/011_remove_legacy_columns.js';
 import * as m012 from './migrations/012_add_status_changed_at.js';
 import * as m013 from './migrations/013_add_event_image.js';
+import * as m014 from './migrations/014_live_store.js';
 
 const migrations: Record<string, Migration> = {
   '001_create_events': m001,
@@ -32,6 +33,7 @@ const migrations: Record<string, Migration> = {
   '011_remove_legacy_columns': m011,
   '012_add_status_changed_at': m012,
   '013_add_event_image': m013,
+  '014_live_store': m014,
 };
 
 class StaticMigrationProvider implements MigrationProvider {
