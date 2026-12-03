@@ -51,6 +51,8 @@ type Session = {
   failures: number;
   lastFrameAt: number | null;
   retry: ClockHandle | null;
+  /** The event read after a stream error, while it is pending. */
+  probe: AbortController | null;
 };
 
 type Attempt = {
@@ -103,18 +105,41 @@ export function createTransport(options: TransportOptions): Transport {
   function leave() {
     endAttempt();
     if (session?.retry != null) clock.clearTimeout(session.retry);
+    session?.probe?.abort();
     session = null;
   }
 
   function fail(s: Session) {
     endAttempt();
     set(waiting(s));
+    backOff(s);
+  }
+
+  function backOff(s: Session) {
     const delay = backoffDelay(s.failures);
     s.failures += 1;
     s.retry = clock.setTimeout(() => {
       s.retry = null;
       connect(s);
     }, delay);
+  }
+
+  /**
+   * A stream error: the stream of an unknown event answers 404, which fires `error` and never
+   * `open` (§8.4). The event read tells a vanished event from a lost connection before backing off.
+   */
+  function streamFailed(s: Session) {
+    endAttempt();
+    set(waiting(s));
+    const mine = token;
+    const probe = new AbortController();
+    s.probe = probe;
+    void api.event(s.eventId, probe.signal).then((result) => {
+      if (mine !== token || session !== s) return;
+      s.probe = null;
+      if (result.kind === 'not-found' && result.code === 'event-not-found') gone(s);
+      else backOff(s);
+    });
   }
 
   function gone(s: Session) {
@@ -160,7 +185,7 @@ export function createTransport(options: TransportOptions): Transport {
       else a.buffer.push(message);
     };
     a.stream.onerror = () => {
-      if (current()) fail(s);
+      if (current()) streamFailed(s);
     };
   }
 
@@ -206,7 +231,7 @@ export function createTransport(options: TransportOptions): Transport {
     open(eventId) {
       leave();
       store.reset(eventId);
-      session = { eventId, shown: false, failures: 0, lastFrameAt: null, retry: null };
+      session = { eventId, shown: false, failures: 0, lastFrameAt: null, retry: null, probe: null };
       connect(session);
     },
 
