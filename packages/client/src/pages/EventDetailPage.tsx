@@ -31,7 +31,7 @@ import {
   navVisibility,
   roundItems,
 } from '../utils/eventNav';
-import { startedOnCourse, toOnCourseView } from '../utils/onCourse';
+import { startedOnCourse } from '../utils/onCourse';
 import { liveConnection } from '../utils/eventHeader';
 import { raceState, resultsProgress, resultsProgressCounts } from '../utils/mapToResultsTable';
 import { AppShell } from '../components/AppShell';
@@ -42,6 +42,14 @@ import { ResultList, type ViewMode } from '../components/ResultList';
 import { StartlistPanel } from '../components/StartlistPanel';
 import { OnCoursePanel } from '../components/OnCoursePanel';
 import { ScheduleView } from '../components/ScheduleView';
+import {
+  toCategoryOptions,
+  toEventHeaderView,
+  toOnCourseView,
+  toResultsView,
+  toScheduleView,
+  toStartlistView,
+} from '../legacy/toView';
 import { useEventLiveState, type EventLiveStateAction } from '../hooks/useEventLiveState';
 import { useFavorites } from '../hooks/useFavorites';
 import { useEventWebSocket } from '../hooks/useEventWebSocket';
@@ -687,6 +695,38 @@ export function EventDetailPage({ eventId, raceId: urlRaceId }: EventDetailPageP
     return { raceId: selectedRaceId, done, total };
   }, [results, selectedCatId, selectedRaceId, races, startlist]);
 
+  // Selected race (class, best-run) for the views below
+  const selectedRace = races.find((r) => r.raceId === selectedRaceId);
+  const selectedRaceClassId = selectedRace?.classId ?? null;
+  const isBR = selectedRace ? isBestRunRace(selectedRace.raceType) : false;
+
+  // View types of the components (legacy/toView)
+  const resultsView = useMemo(
+    () =>
+      filteredResults
+        ? toResultsView(filteredResults, {
+            isBestRun: isBR,
+            selectedCatId,
+            classId: selectedRaceClassId,
+            isFavorite: favorites.isFavorite,
+            detailedCache: liveState.detailedCache,
+          })
+        : null,
+    [filteredResults, isBR, selectedCatId, selectedRaceClassId, favorites.isFavorite, liveState.detailedCache]
+  );
+  const startlistView = useMemo(
+    () =>
+      toStartlistView(filteredStartlist ?? [], { classId: selectedRaceClassId, isFavorite: favorites.isFavorite }),
+    [filteredStartlist, selectedRaceClassId, favorites.isFavorite]
+  );
+  const categoryOptions = useMemo(() => toCategoryOptions(availableCategories), [availableCategories]);
+  const scheduleDays = useMemo(
+    () =>
+      toScheduleView(races, { eventId, classNameMap, currentRaceId: selectedRaceId, progress: programProgress }),
+    [races, eventId, classNameMap, selectedRaceId, programProgress]
+  );
+  const headerView = useMemo(() => (eventDetail ? toEventHeaderView(eventDetail) : null), [eventDetail]);
+
   // Classes racing on the selected day
   const filteredClassGroups = useMemo(
     () => classGroupsForDay(classGroups, days, selectedDay),
@@ -760,13 +800,10 @@ export function EventDetailPage({ eventId, raceId: urlRaceId }: EventDetailPageP
 
   // Find races for selected class
   const selectedGroup = filteredClassGroups.find((g) => g.classId === selectedClassId);
-  const selectedRace = races.find((r) => r.raceId === selectedRaceId);
-  const selectedRaceClassId = selectedRace?.classId ?? null;
   const displayRaces = selectedGroup?.displayRaces ?? [];
   const hasMergedBR = selectedGroup
     ? selectedGroup.races.length !== selectedGroup.displayRaces.length
     : false;
-  const isBR = selectedRace ? isBestRunRace(selectedRace.raceType) : false;
 
   const nav = navVisibility(dataView, {
     days: days.length,
@@ -788,9 +825,9 @@ export function EventDetailPage({ eventId, raceId: urlRaceId }: EventDetailPageP
   return (
     <AppShell
       stickyHeader={
-        eventDetail && (
+        headerView && (
           <EventHeader
-            event={eventDetail}
+            event={headerView}
             live={Boolean(shouldConnect)}
             connectionState={connectionState}
             hasConnected={hasConnected}
@@ -848,22 +885,19 @@ export function EventDetailPage({ eventId, raceId: urlRaceId }: EventDetailPageP
           </Card>
         )}
 
-        {resultsState === 'success' && dataView === 'results' && showResultList && filteredResults && (
+        {resultsState === 'success' && dataView === 'results' && showResultList && filteredResults && resultsView && (
           <ResultList
-            data={filteredResults}
-            isBestRun={isBR}
+            view={resultsView}
             selectedCatId={selectedCatId}
             expandedRows={expandedRows}
             onToggleExpand={handleToggleExpand}
-            detailedCache={liveState.detailedCache}
             detailedLoading={detailedLoading}
             viewMode={viewMode}
             onViewModeChange={setViewMode}
             onSearchChange={setSearchQuery}
             searchResetKey={`${selectedClassId ?? ''}|${selectedCatId ?? ''}`}
-            categories={availableCategories}
+            categories={categoryOptions}
             onCategoryChange={handleCategoryChange}
-            isFavorite={favorites.isFavorite}
             onToggleFavorite={favorites.toggleFavorite}
             raceClassId={selectedRaceClassId}
             showOnlyFavorites={favorites.showOnlyFavorites}
@@ -899,12 +933,11 @@ export function EventDetailPage({ eventId, raceId: urlRaceId }: EventDetailPageP
 
         {resultsState === 'success' && dataView === 'startlist' && startlist && startlist.length > 0 && (
           <StartlistPanel
-            entries={filteredStartlist ?? []}
+            view={startlistView}
             total={startlist.length}
             filtered={Boolean(deferredSearchQuery.trim()) || favorites.showOnlyFavorites}
             onSearchChange={setSearchQuery}
             searchResetKey={`startlist|${selectedClassId ?? ''}|${selectedCatId ?? ''}`}
-            isFavorite={favorites.isFavorite}
             onToggleFavorite={favorites.toggleFavorite}
             raceClassId={selectedRaceClassId}
             showOnlyFavorites={favorites.showOnlyFavorites}
@@ -924,11 +957,7 @@ export function EventDetailPage({ eventId, raceId: urlRaceId }: EventDetailPageP
 
         {dataView === 'schedule' && (
           <ScheduleView
-            races={races}
-            classNameMap={classNameMap}
-            eventId={eventId}
-            currentRaceId={selectedRaceId}
-            progress={programProgress}
+            days={scheduleDays}
             onRaceClick={(raceId) => {
               const race = races.find((r) => r.raceId === raceId);
               if (race) {

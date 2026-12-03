@@ -5,15 +5,14 @@ import {
   EventHeader as DsEventHeader,
   StatusBadge,
 } from '@czechcanoe/rvp-design-system';
-import type { EventDetail } from '../services/api';
-import type { ConnectionState } from '../hooks/useEventWebSocket';
-import { eventInitials, eventStatusBadge, eventSubtitle, liveConnection } from '../utils/eventHeader';
+import type { ConnectionStateView, EventHeaderView } from '../view/types';
+import { eventStatusBadge, liveConnection } from '../utils/eventHeader';
 
 interface EventHeaderProps {
-  event: EventDetail;
+  event: EventHeaderView;
   /** The event is followed live (socket open or opening); omitted for static events. */
   live?: boolean;
-  connectionState?: ConnectionState;
+  connectionState?: ConnectionStateView;
   /** The socket has opened at least once on this page. */
   hasConnected?: boolean;
   /** `clock.now()` at the last data receipt (see EventDetailPage). */
@@ -38,14 +37,14 @@ export function EventHeader({
     ? liveConnection(connectionState, hasConnected)
     : { connection: undefined, stale: false };
   const badge = eventStatusBadge(event.status, stale);
-  const initials = eventInitials(event.mainTitle);
+  const initials = event.initials;
 
   return (
     <DsEventHeader
       ref={headerRef}
-      title={event.mainTitle}
+      title={event.title}
       titleAs="h1"
-      subtitle={eventSubtitle(event)}
+      subtitle={event.subtitle}
       backHref="#/"
       status={badge ? <StatusBadge state={badge.state} label={badge.label} /> : undefined}
       dataAge={live ? <DataAge receivedAt={receivedAt} connection={connection} /> : undefined}

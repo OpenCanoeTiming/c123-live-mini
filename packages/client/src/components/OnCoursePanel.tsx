@@ -2,7 +2,7 @@ import {
   OnCoursePanel as DsOnCoursePanel,
   type OnCourseRiderData,
 } from '@czechcanoe/rvp-design-system';
-import type { OnCourseRiderView } from '../utils/onCourse';
+import type { OnCourseRiderView } from '../view/types';
 
 interface OnCoursePanelProps {
   riders: OnCourseRiderView[];

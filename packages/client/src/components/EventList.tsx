@@ -1,10 +1,9 @@
 import { Avatar, Badge, Card, Icon, StatusBadge } from '@czechcanoe/rvp-design-system';
-import type { EventListItem } from '../services/api';
-import { eventCardState, formatEventDate } from '../utils/eventList';
+import type { EventCardView } from '../view/types';
 import styles from './EventList.module.css';
 
 interface EventListProps {
-  events: EventListItem[];
+  events: EventCardView[];
   /** Cards of the live section: brand-tinted frame and a larger title. */
   emphasised?: boolean;
 }
@@ -14,12 +13,11 @@ export function EventList({ events, emphasised = false }: EventListProps) {
   return (
     <div className={styles.list}>
       {events.map((event) => {
-        const dateLabel = formatEventDate(event.startDate, event.endDate);
-        const state = eventCardState(event.status);
+        const { dateLabel, state } = event;
         return (
           <Card
-            key={event.eventId}
-            href={`#/events/${event.eventId}`}
+            key={event.id}
+            href={event.href}
             variant="surface"
             tone={emphasised ? 'highlight' : 'default'}
             padding="md"
@@ -39,9 +37,9 @@ export function EventList({ events, emphasised = false }: EventListProps) {
               )}
               <div className={styles.main}>
                 <div className={emphasised ? styles.titleEmphasised : styles.title}>
-                  {event.mainTitle}
+                  {event.title}
                 </div>
-                {event.subTitle && <div className={styles.subtitle}>{event.subTitle}</div>}
+                {event.subtitle && <div className={styles.subtitle}>{event.subtitle}</div>}
                 {(event.location || dateLabel) && (
                   <div className={styles.meta}>
                     {event.location && (

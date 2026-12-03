@@ -9,6 +9,7 @@ import {
 import { getEvents, ApiError, type EventListItem } from '../services/api';
 import { AppShell } from '../components/AppShell';
 import { EventList } from '../components/EventList';
+import { toEventCards } from '../legacy/toView';
 import { branding } from '../config/branding';
 import { STATUS_SECTIONS, groupEventsByStatus, sectionDescription } from '../utils/eventList';
 import styles from './EventListPage.module.css';
@@ -100,7 +101,7 @@ export function EventListPage() {
                     meta={sectionDescription(key, groups[key].length)}
                   />
                 )}
-                <EventList events={groups[key]} emphasised={isLive} />
+                <EventList events={toEventCards(groups[key])} emphasised={isLive} />
               </section>
             ) : null
           )}
