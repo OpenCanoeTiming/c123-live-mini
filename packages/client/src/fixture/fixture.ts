@@ -21,6 +21,8 @@ export type DeltaStep = { observedAt: string; message: PublicStreamMessage };
 
 export type Fixture = {
   fixtureId: string;
+  /** The event of the hydration's event read: the tag of the hydration and of every step. */
+  eventId: string;
   reason: string;
   hydrationStep: HydrationStep;
   hydration: HydrationBodies;
@@ -63,11 +65,13 @@ function time(v: unknown, where: string): number {
   return t;
 }
 
-/** Sorts the hydration step's §8.4 read bodies by their paths. */
-function bodies(responses: Record<string, unknown>): HydrationBodies {
+/** Sorts the hydration step's §8.4 read bodies by their paths; every body is at the step's `asOfSeq`. */
+function bodies(responses: Record<string, unknown>, asOfSeq: number): HydrationBodies {
   const out: Partial<HydrationBodies> = { entries: [], standings: [], attempts: [], onCourse: null };
   for (const [path, body] of Object.entries(responses)) {
     if (!isObject(body) || typeof body.asOfSeq !== 'number') fail(`hydration: ${path} has no asOfSeq`);
+    if (body.asOfSeq !== asOfSeq)
+      fail(`hydration: ${path} is at asOfSeq ${body.asOfSeq}, the step at ${asOfSeq}; the bodies are read at one asOfSeq`);
     if (/^\/public\/events\/[^/]+$/.test(path)) out.event = body as unknown as HydrationBodies['event'];
     else if (/^\/public\/events\/[^/]+\/classes\/[^/]+\/entries$/.test(path))
       out.entries!.push(body as unknown as HydrationBodies['entries'][number]);
@@ -101,7 +105,8 @@ export function parseFixture(raw: unknown): Fixture {
   if (!isObject(first) || first.kind !== 'hydration' || !isObject(first.responses))
     fail('the first step must be kind "hydration" with responses');
   time(first.observedAt, 'step 0');
-  const hydration = bodies(first.responses);
+  if (typeof first.asOfSeq !== 'number') fail('the hydration step needs an asOfSeq');
+  const hydration = bodies(first.responses, first.asOfSeq);
 
   const deltas = rest.map((step, i): DeltaStep => {
     const where = `step ${i + 1}`;
@@ -118,6 +123,7 @@ export function parseFixture(raw: unknown): Fixture {
 
   return {
     fixtureId: raw.fixtureId,
+    eventId: hydration.event.event.eventId,
     reason: source.reason,
     hydrationStep: first as unknown as HydrationStep,
     hydration,

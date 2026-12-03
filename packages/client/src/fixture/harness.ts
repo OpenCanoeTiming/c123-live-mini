@@ -32,7 +32,8 @@ export function createHarness(raw: unknown, options: { offsetMs?: number } = {})
   const clock = createTestClock({ now: at + offsetMs });
   const store = createEventStore();
   const hydration = overTheWire(fixture.hydration);
-  store.hydrate(hydration);
+  store.reset(fixture.eventId);
+  store.hydrate(fixture.eventId, hydration);
 
   let index = 0;
   function next(): boolean {
@@ -42,7 +43,7 @@ export function createHarness(raw: unknown, options: { offsetMs?: number } = {})
     const t = Date.parse(step.observedAt);
     clock.advance(t - at);
     at = t;
-    store.apply(overTheWire(step.message));
+    store.apply(fixture.eventId, overTheWire(step.message));
     return true;
   }
 

@@ -11,6 +11,7 @@ import {
   attempt,
   course,
   entry,
+  EVENT_ID,
   fixture,
   klass,
   known,
@@ -58,25 +59,24 @@ describe('hydration', () => {
 });
 
 describe('seq', () => {
+  /** Hydrates directly, with the attempts bodies read later than the rest (asOfSeq 104 against 100). */
+  function hydratedWithLaterAttempts(attempts: ReturnType<typeof attempt>[]) {
+    const h = createHarness(fixture(reads({ asOfSeq: 100, attempts })));
+    h.store.hydrate(EVENT_ID, { ...h.hydration, attempts: h.hydration.attempts.map((b) => ({ ...b, asOfSeq: 104 })) });
+    return h.store;
+  }
+
   it('discards a message at or below the smallest asOfSeq', () => {
-    const r = reads({ asOfSeq: 100, attempts: [attempt('R1', '1', { status: known('finished') })] });
-    (r['/public/events/evt_test/phases/R1/attempts'] as { asOfSeq: number }).asOfSeq = 104;
-    const s = play(
-      fixture(r, [
-        { seq: 99, type: 'attempt.updated', attemptId: 'R1:1', fields: { status: known('on-course') } },
-        { seq: 100, type: 'attempt.updated', attemptId: 'R1:1', fields: { status: known('at-start') } },
-      ]),
-    );
-    expect(s.attempts.get('R1:1')?.status).toEqual(known('finished'));
+    const store = hydratedWithLaterAttempts([attempt('R1', '1', { status: known('finished') })]);
+    store.apply(EVENT_ID, { seq: 99, type: 'attempt.updated', attemptId: 'R1:1', fields: { status: known('on-course') } });
+    store.apply(EVENT_ID, { seq: 100, type: 'attempt.updated', attemptId: 'R1:1', fields: { status: known('at-start') } });
+    expect(store.getState().attempts.get('R1:1')?.status).toEqual(known('finished'));
   });
 
   it('applies a message above the smallest asOfSeq, though a later body already reflects it', () => {
-    const r = reads({ asOfSeq: 100, attempts: [attempt('R1', '1')] });
-    (r['/public/events/evt_test/phases/R1/attempts'] as { asOfSeq: number }).asOfSeq = 104;
-    const s = play(
-      fixture(r, [{ seq: 101, type: 'attempt.updated', attemptId: 'R1:1', fields: { status: known('dns') } }]),
-    );
-    expect(s.attempts.get('R1:1')?.status).toEqual(known('dns'));
+    const store = hydratedWithLaterAttempts([attempt('R1', '1')]);
+    store.apply(EVENT_ID, { seq: 101, type: 'attempt.updated', attemptId: 'R1:1', fields: { status: known('dns') } });
+    expect(store.getState().attempts.get('R1:1')?.status).toEqual(known('dns'));
   });
 
   it('discards a message already applied', () => {
@@ -92,12 +92,25 @@ describe('seq', () => {
 
   it('applies buffered messages in seq order after hydration', () => {
     const h = createHarness(fixture(reads({ attempts: [attempt('R1', '1')] })));
-    h.store.hydrate(h.hydration, [
+    h.store.hydrate(EVENT_ID, h.hydration, [
       { seq: 103, type: 'attempt.updated', attemptId: 'R1:1', fields: { status: known('finished') } },
       { seq: 99, type: 'attempt.updated', attemptId: 'R1:1', fields: { status: known('dns') } },
       { seq: 101, type: 'attempt.updated', attemptId: 'R1:1', fields: { status: known('on-course') } },
     ]);
     expect(h.store.getState().attempts.get('R1:1')?.status).toEqual(known('finished'));
+  });
+
+  it('pins the seq order of buffered messages: one out of order is not lost to the applied-seq discard', () => {
+    // Applied in arrival order, 103 would raise appliedSeq and 102 would be discarded with its gates.
+    const h = createHarness(fixture(reads({ attempts: [attempt('R1', '1')] })));
+    h.store.hydrate(EVENT_ID, h.hydration, [
+      { seq: 103, type: 'attempt.updated', attemptId: 'R1:1', fields: { status: known('finished') } },
+      { seq: 102, type: 'attempt.updated', attemptId: 'R1:1', fields: { gates } },
+    ]);
+    const a = h.store.getState().attempts.get('R1:1');
+    expect(a?.status).toEqual(known('finished'));
+    expect(a?.gates).toEqual(gates);
+    expect(h.store.getState().appliedSeq).toBe(103);
   });
 
   it('a heartbeat changes nothing', () => {

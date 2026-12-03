@@ -21,14 +21,15 @@ export function createFixtureSource(raw: unknown, deps: { clock: Clock; store: E
     }
     const at = Date.parse(step.observedAt);
     handle = clock.setTimeout(() => {
-      store.apply(overTheWire(step.message));
+      store.apply(fixture.eventId, overTheWire(step.message));
       schedule(index + 1, at);
     }, at - previousAt);
   }
 
   return {
     start() {
-      store.hydrate(overTheWire(fixture.hydration));
+      store.reset(fixture.eventId);
+      store.hydrate(fixture.eventId, overTheWire(fixture.hydration));
       schedule(0, Date.parse(fixture.hydrationStep.observedAt));
     },
     stop() {
