@@ -12,7 +12,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "migrate": "tsx src/db/migrate.ts",
-    "seed": "tsx src/db/seed.ts"
+    "seed": "tsx src/db/seed.ts",
+    "live:provision": "tsx src/live/provision-cli.ts"
   },
   "dependencies": {
     "@c123-live-mini/shared": "*",

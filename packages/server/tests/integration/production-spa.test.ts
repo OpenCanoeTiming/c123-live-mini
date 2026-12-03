@@ -112,6 +112,27 @@ describe('Production SPA serving', () => {
       await app.close();
     });
 
+    it.each(['/public/x', '/ingest/x'])(
+      'returns JSON 404 for unknown %s (live tier prefixes, never HTML)',
+      async (url) => {
+        const app = await buildAppWithSpa();
+
+        const res = await app.inject({
+          method: 'GET',
+          url,
+          headers: { accept: 'text/html' },
+        });
+        expect(res.statusCode).toBe(404);
+        expect(res.headers['content-type']).toContain('application/json');
+        expect(JSON.parse(res.body)).toEqual({
+          error: 'Not found',
+          message: 'Resource not found',
+        });
+
+        await app.close();
+      }
+    );
+
     it('returns JSON 404 for non-GET methods on unknown paths', async () => {
       const app = await buildAppWithSpa();
 
