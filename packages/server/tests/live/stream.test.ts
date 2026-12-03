@@ -358,6 +358,36 @@ describe('public stream', () => {
     await pushed(put(event.key, 'classes/K1M', classBody()))
   })
 
+  it('leaves no subscription and no heartbeat for a client that left before the stream opened', async () => {
+    // A second server whose hook holds the request until its client has gone, so the handler
+    // starts only after the connection closed.
+    const late = Fastify({ logger: false })
+    const lateClock = fakeClock()
+    const lateBus = countingBus()
+    let arrived!: () => void
+    const entered = new Promise<void>((resolve) => (arrived = resolve))
+    late.addHook('onRequest', async (request) => {
+      if (!request.url.endsWith('/stream')) return
+      const closed = new Promise((resolve) => request.raw.socket.once('close', resolve))
+      arrived()
+      await closed
+    })
+    registerLive(late, { db, bus: lateBus.bus, clock: lateClock })
+    const url = await late.listen({ port: 0, host: '127.0.0.1' })
+    try {
+      const abort = new AbortController()
+      const res = fetch(`${url}/public/events/${event.eventId}/stream`, { signal: abort.signal }).catch(() => undefined)
+      await entered
+      abort.abort()
+      await res
+      await new Promise((r) => setTimeout(r, 100))
+      expect(lateBus.active()).toBe(0)
+      expect(lateClock.pending()).toBe(0)
+    } finally {
+      await late.close()
+    }
+  })
+
   describe('public shapes', () => {
     async function entryMembers(setting: BirthDatePublication): Promise<{ e12: PublicPerson[]; e7: PublicPerson[]; rename: PublicStreamMessage }> {
       const ev = await provision(setting)
