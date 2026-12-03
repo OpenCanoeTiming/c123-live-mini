@@ -83,6 +83,23 @@ npm test         # vitest, all workspaces
 
 The client proxies `/api` (incl. WebSocket at `/api/v1/events/:eventId/ws`) → `localhost:3000`.
 
+### Check against a recording (`npm run check:live`)
+
+Tier 4, local, not in CI (the recordings are not public). It proves that the public reads equal the on-site reads on a replayed race.
+
+```bash
+npm run build -w @c123-live-mini/shared -w @c123-live-mini/server
+# 1. provision one event on a temporary database (prints eventId and key), then start the live service on it
+DATABASE_PATH=<tmp>/live.db npm run live:provision -w @c123-live-mini/server -- --organiser "Check" --name "Replay"
+DATABASE_PATH=<tmp>/live.db PORT=3911 node packages/server/dist/index.js
+# 2. replay a recording through the c123-server dev environment, the bridge pointed at that service and key
+(cd ../c123-server && node scripts/dev-env.mjs --recording <id> --speed 30 --state-dir <dir> --live-url http://127.0.0.1:3911 --live-key <key>)
+# 3. compare (waits until the bridge has nothing pending and the live service has been quiet for --settle seconds)
+npm run check:live -- --onsite http://127.0.0.1:<onsite port> --live http://127.0.0.1:3911 --event <eventId>
+```
+
+Exit 0: no difference; 1: differences printed; 2: usage or an unreachable address. A difference is never waived in the script.
+
 ### Railway access
 
 Railway CLI + MCP server (`@railway/mcp-server`) are wired up via `.mcp.json` (project-scoped, committed). Auth is shared with the local Railway CLI — run `railway login --browserless` once per machine to enable both.
