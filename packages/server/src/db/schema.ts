@@ -201,6 +201,8 @@ export interface LiveAttemptsTable {
   phase_id: string;
   bib: string;
   data: string;
+  /** JSON: per field, the bridge envelope an organiser correction is held against */
+  bridge_held: DefaultedText;
 }
 
 export interface LiveOnCourseTable {

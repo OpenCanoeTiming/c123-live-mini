@@ -58,6 +58,17 @@ function sameContent(a: unknown, b: unknown): boolean {
   return isDeepStrictEqual(a, b)
 }
 
+/**
+ * The same value for INV-2 rule 4: `state`, a known `value` and an `unavailable` reason. A
+ * re-delivery of the value the bridge held never displaces an assertion, whatever its envelope.
+ */
+function sameValue(a: Envelope, b: Envelope): boolean {
+  if (a.state !== b.state) return false
+  if (a.state === 'known' && b.state === 'known') return isDeepStrictEqual(a.value, b.value)
+  if (a.state === 'unavailable' && b.state === 'unavailable') return a.reason === b.reason
+  return true
+}
+
 function isEnvelope(x: unknown): boolean {
   return typeof x === 'object' && x !== null && typeof (x as { state?: unknown }).state === 'string'
 }
@@ -91,7 +102,7 @@ function present(
   }
   const bridge = held[field]
   if (bridge !== undefined) {
-    if (sameContent(bridge, incoming)) return current
+    if (sameValue(bridge, incoming)) return current
     delete held[field]
   }
   return incoming

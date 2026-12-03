@@ -12,6 +12,7 @@ import type {
 } from '@opencanoetiming/c123-contract'
 import type { Database } from '../db/schema.js'
 import type { BirthDatePublication } from './provision.js'
+import type { LiveAttemptRecord } from './merge.js'
 import { currentSeq, nextSeq } from './seq.js'
 
 /** The Event with the settings provisioned out of band (CONTRACTS §8.4). */
@@ -41,6 +42,8 @@ export interface LiveStoreReader {
   listEntries(eventId: string, classId?: string): Promise<Entry[]>
   getAttempt(eventId: string, phaseId: string, bib: string): Promise<Attempt | undefined>
   listAttempts(eventId: string, phaseId: string): Promise<Attempt[]>
+  /** The Attempt with the bridge envelopes its organiser corrections are held against. */
+  getAttemptRecord(eventId: string, phaseId: string, bib: string): Promise<LiveAttemptRecord | undefined>
   getOnCourse(eventId: string): Promise<OnCourseState | undefined>
   getClassification(eventId: string, phaseId: string): Promise<ClassificationPut | undefined>
   listStandings(eventId: string, classId?: string): Promise<PublicStanding[]>
@@ -54,7 +57,7 @@ export interface LiveStoreWriter extends LiveStoreReader {
   putPhase(eventId: string, value: LivePhase): Promise<void>
   deletePhase(eventId: string, phaseId: string): Promise<void>
   putEntry(eventId: string, value: Entry): Promise<void>
-  putAttempt(eventId: string, value: Attempt): Promise<void>
+  putAttempt(eventId: string, value: Attempt, bridgeHeld?: LiveAttemptRecord['bridgeHeld']): Promise<void>
   deleteAttempt(eventId: string, phaseId: string, bib: string): Promise<void>
   putOnCourse(eventId: string, value: OnCourseState): Promise<void>
   putClassification(eventId: string, phaseId: string, value: ClassificationPut): Promise<void>
@@ -204,6 +207,17 @@ class Reader implements LiveStoreReader {
     return row && toAttempt(row)
   }
 
+  async getAttemptRecord(eventId: string, phaseId: string, bib: string): Promise<LiveAttemptRecord | undefined> {
+    const row = await this.db
+      .selectFrom('live_attempts')
+      .selectAll()
+      .where('event_id', '=', eventId)
+      .where('phase_id', '=', phaseId)
+      .where('bib', '=', bib)
+      .executeTakeFirst()
+    return row && { attempt: toAttempt(row), bridgeHeld: parse(row.bridge_held) }
+  }
+
   async listAttempts(eventId: string, phaseId: string): Promise<Attempt[]> {
     const rows = await this.db
       .selectFrom('live_attempts')
@@ -283,12 +297,12 @@ class Writer extends Reader implements LiveStoreWriter {
       .execute()
   }
 
-  async putAttempt(eventId: string, value: Attempt): Promise<void> {
-    const data = body(value, 'attemptId', 'phaseId', 'bib')
+  async putAttempt(eventId: string, value: Attempt, bridgeHeld: LiveAttemptRecord['bridgeHeld'] = {}): Promise<void> {
+    const row = { data: body(value, 'attemptId', 'phaseId', 'bib'), bridge_held: JSON.stringify(bridgeHeld) }
     await this.db
       .insertInto('live_attempts')
-      .values({ event_id: eventId, phase_id: value.phaseId, bib: value.bib, data })
-      .onConflict((oc) => oc.columns(['event_id', 'phase_id', 'bib']).doUpdateSet({ data }))
+      .values({ event_id: eventId, phase_id: value.phaseId, bib: value.bib, ...row })
+      .onConflict((oc) => oc.columns(['event_id', 'phase_id', 'bib']).doUpdateSet(row))
       .execute()
   }
 
