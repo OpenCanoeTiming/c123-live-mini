@@ -50,6 +50,7 @@ type Unstamped = StampedMessage extends infer M ? (M extends StampedMessage ? Om
 export async function ingest(deps: UnitDeps, eventId: string, change: LiveChange): Promise<UnitResult> {
   const ingestTime = new Date(deps.clock.now()).toISOString()
   const messages = await deps.store.transaction(async (tx) => {
+    await tx.recordPush(eventId, ingestTime)
     const own: Unstamped[] = []
     const phases = await apply(tx, eventId, change, ingestTime, own)
     const standings = await refresh(tx, eventId, phases, ingestTime)
