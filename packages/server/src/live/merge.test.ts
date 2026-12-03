@@ -166,6 +166,18 @@ describe('mergeAttempt: organiser corrections (operator-write, provisional false
     expect(changed).toEqual([])
   })
 
+  it('is not displaced by a re-delivery of the held value under another source tag', () => {
+    // After an on-site restart the bridge may state the same value from xml instead of tcp.
+    const { next, changed } = mergeAttempt(corrected(), { entry: known({ entryId: '30034.K1M' }, 'xml', T2) })
+    expect(next.attempt.entry).toEqual(correction)
+    expect(changed).toEqual([])
+  })
+
+  it('is not displaced by a re-delivery of the held value with another envelope', () => {
+    const redelivered: Observed<{ entryId: string }> = { ...known({ entryId: '30034.K1M' }, 'tcp', T2, true), confidence: 'inferred' }
+    expect(mergeAttempt(corrected(), { entry: redelivered }).next.attempt.entry).toEqual(correction)
+  })
+
   it('is displaced by a bridge observation that changes the bridge’s retained value', () => {
     const changedUpstream = known({ entryId: '30111.K1M' }, 'tcp', T2)
     const { next, changed } = mergeAttempt(corrected(), { entry: changedUpstream })
