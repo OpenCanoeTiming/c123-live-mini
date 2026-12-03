@@ -4,13 +4,10 @@
  * stale. Every timer is on the injected Clock.
  */
 import type { Clock, ClockHandle } from '@czechcanoe/rvp-design-system';
+import { RECONNECT_BACKOFF_MS, STALE_AFTER_MS } from '../view/livePolicy';
 
-export const HEARTBEAT_INTERVAL_MS = 15_000;
-export const MISSED_HEARTBEATS = 2;
-export const STALE_AFTER_MS = HEARTBEAT_INTERVAL_MS * MISSED_HEARTBEATS;
-
-/** The wait before each repeated handshake; the last value repeats. */
-export const RECONNECT_BACKOFF_MS = [1_000, 2_000, 4_000, 8_000, 15_000, 30_000] as const;
+/** The constants are the client's policy (view/livePolicy.ts). */
+export { HEARTBEAT_INTERVAL_MS, MISSED_HEARTBEATS, RECONNECT_BACKOFF_MS, STALE_AFTER_MS } from '../view/livePolicy';
 
 export function backoffDelay(failures: number): number {
   return RECONNECT_BACKOFF_MS[Math.min(failures, RECONNECT_BACKOFF_MS.length - 1)]!;

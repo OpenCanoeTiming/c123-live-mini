@@ -1,0 +1,80 @@
+/**
+ * @vitest-environment jsdom
+ *
+ * The real calendar shell from typed responses (CO L311, L312; #277 choices 1, 2, 13).
+ */
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import type { PublicEventSummary } from '@opencanoetiming/c123-contract';
+import type { ReadResult } from '../transport/api';
+import { createFixtureTransport, fixtureCalendar } from '../fixture/fixtureTransport';
+import twoDay from '../fixture/fixtures/slalom-two-day-two-classes.json';
+import { createTestClock } from '@czechcanoe/rvp-design-system';
+import { createEventStore } from '../store/eventStore';
+import { LiveEventList } from './LiveEventList';
+
+afterEach(cleanup);
+
+const summary = (eventId: string, name: string, status: PublicEventSummary['status']): PublicEventSummary => ({
+  eventId,
+  organiserName: 'TJ Test',
+  name,
+  dateRange: status === 'upcoming' ? null : { start: '2026-09-19', end: '2026-09-20' },
+  status,
+});
+
+describe('the calendar', () => {
+  it('renders the groups of the delivered status with their cards', async () => {
+    const load = () =>
+      Promise.resolve<ReadResult<PublicEventSummary[]>>({
+        kind: 'ok',
+        body: [summary('a', 'Jarní slalom', 'live'), summary('b', 'Letní slalom', 'upcoming'), summary('c', 'Podzimní slalom', 'past')],
+      });
+    render(<LiveEventList load={load} />);
+    const link = await screen.findByRole('link', { name: /Jarní slalom/ });
+    expect(link).toHaveAttribute('href', '#/events/a');
+    expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual([
+      expect.stringContaining('Probíhá živě'),
+      'Nadcházející',
+      'Skončené',
+    ]);
+    expect(screen.getByText('LIVE • 1')).toBeInTheDocument();
+  });
+
+  it('says that there are no events for an empty list', async () => {
+    render(<LiveEventList load={() => Promise.resolve({ kind: 'ok', body: [] })} />);
+    expect(await screen.findByText('Žádné závody nejsou k dispozici')).toBeInTheDocument();
+  });
+
+  it('retries after an error', async () => {
+    const load = vi
+      .fn<() => Promise<ReadResult<PublicEventSummary[]>>>()
+      .mockResolvedValueOnce({ kind: 'network' })
+      .mockResolvedValue({ kind: 'ok', body: [summary('a', 'Jarní slalom', 'live')] });
+    render(<LiveEventList load={load} />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Zkusit znovu' }));
+    expect(await screen.findByRole('link', { name: /Jarní slalom/ })).toBeInTheDocument();
+  });
+
+  it("holds the fixture's event in fixture mode, live, with the date range of its Phases", async () => {
+    const events = fixtureCalendar([twoDay]);
+    expect(events).toEqual([
+      {
+        eventId: 'evt_twoday',
+        organiserName: expect.any(String),
+        name: 'Synthetic two-day slalom',
+        dateRange: { start: '2026-09-19', end: '2026-09-20' },
+        status: 'live',
+      },
+    ]);
+    render(<LiveEventList load={() => Promise.resolve({ kind: 'ok', body: events })} />);
+    expect(await screen.findByRole('link', { name: /Synthetic two-day slalom/ })).toHaveAttribute('href', '#/events/evt_twoday');
+  });
+
+  it('the fixture transport reports an event it does not hold as not found', () => {
+    const t = createFixtureTransport([twoDay], { clock: createTestClock({ now: 1_000 }), store: createEventStore() });
+    t.open('evt_other');
+    expect(t.getState()).toEqual({ status: 'event-not-found', eventId: 'evt_other' });
+  });
+});
