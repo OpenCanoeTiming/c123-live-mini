@@ -168,9 +168,8 @@ export function assembleVectorStanding(vector: Vector): PublicStanding | undefin
     attempt.underReview = fact(f.underReview, false)
     return { attempt, entryId: f.entryId, ageCategoryId: f.ageCategoryId ?? null }
   })
-  const categories = [...new Set(facts.flatMap((f) => (f.ageCategoryId === undefined ? [] : [f.ageCategoryId])))]
   const key = standingKey(scope, vector.ageCategoryId ?? null)
-  const assembled = assembleStandings({ phase, ageCategories: categories, attempts }, VECTOR_TIME).find((s) => s.standingKey === key)
+  const assembled = assembleStandings({ phase, attempts }, VECTOR_TIME).find((s) => s.standingKey === key)
   return assembled && publishable(undefined, assembled)
 }
 
@@ -261,7 +260,7 @@ export class LiveVectorHarness {
           return { attempt, entryId, ageCategoryId: category?.state === 'known' ? category.value : null }
         })
       const assembled = new Map(
-        assembleStandings({ phase, ageCategories: [], attempts, classification: this.classifications.get(phaseId) }, at).map((s) => [
+        assembleStandings({ phase, attempts, classification: this.classifications.get(phaseId) }, at).map((s) => [
           s.standingKey,
           s,
         ]),
