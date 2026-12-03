@@ -1,5 +1,14 @@
 import { z } from 'zod'
-import type { ClassPut, CoursePut, EntryPut, PhasePut } from '@opencanoetiming/c123-contract'
+import type {
+  AttemptPut,
+  ClassificationPut,
+  ClassPut,
+  CoursePut,
+  EntryPut,
+  OnCoursePut,
+  PhaseAttemptsPut,
+  PhasePut,
+} from '@opencanoetiming/c123-contract'
 import type { FieldIssue } from './errors.js'
 
 // The §8.3 request bodies (CONTRACTS §8.3, §8.6). Objects are strict: a body is one of the shapes,
@@ -72,6 +81,89 @@ export const entryPutSchema = z.strictObject({
   members: z.array(member),
 })
 
+// An Attempt's fields arrive wrapped (CONTRACTS §1.2, §8.3), each value refined for its field.
+const observed = <T extends z.ZodType>(value: T) =>
+  z.discriminatedUnion('state', [
+    z.strictObject({
+      state: z.literal('known'),
+      value,
+      observedAt: timestamp,
+      eventTime: timestamp.optional(),
+      source: z.enum(['tcp', 'xml', 'operator-write', 'bridge']),
+      confidence: z.enum(['authoritative', 'inferred']),
+      provisional: z.boolean(),
+    }),
+    z.strictObject({ state: z.literal('not-yet') }),
+    z.strictObject({ state: z.literal('unavailable'), reason: z.enum(['not-configured', 'source-unreachable', 'not-applicable']) }),
+  ])
+
+const noResult = z.enum(['dns', 'dnf', 'dsq', 'dsq-r', 'dqb', 'cap', 'ral', 'other'])
+const attemptStatus = z.enum(['not-started', 'at-start', 'on-course', 'left-without-finish', 'finished', 'non-ranked', ...noResult.options])
+
+const outcome = z.discriminatedUnion('kind', [
+  z.strictObject({ kind: z.literal('pending') }),
+  z.strictObject({ kind: z.literal('running'), elapsedSeconds: z.number(), penaltySeconds: z.number() }),
+  z.strictObject({ kind: z.literal('duration'), runSeconds: z.number(), penaltySeconds: z.number(), totalSeconds: z.number() }),
+  z.strictObject({ kind: z.literal('ordinal'), order: z.number() }),
+  z.strictObject({ kind: z.literal('no-result'), status: noResult }),
+])
+
+const attemptGate = z.strictObject({
+  number: z.number(),
+  penalty: z.number().nullable(),
+  memberPenalties: z.array(z.number().nullable()).optional(),
+})
+
+const attemptFields = {
+  entry: observed(z.strictObject({ entryId: id })),
+  run: observed(z.number()),
+  startOrder: observed(z.number()),
+  scheduledStart: observed(timestamp),
+  heat: observed(z.number()),
+  startLane: observed(z.number()),
+  status: observed(attemptStatus),
+  outcome: observed(outcome),
+  gates: observed(z.array(attemptGate)),
+  splits: observed(z.array(z.strictObject({ number: z.number(), elapsedSeconds: z.number() }))),
+  faults: observed(z.strictObject({ count: z.number(), gates: z.array(z.string()), lastCleanSlot: z.number() })),
+  courseOrder: observed(z.number()),
+  timeToBeat: observed(z.strictObject({ mode: z.enum(['target', 'delta']), seconds: z.number(), holder: z.string().optional() })),
+  placement: observed(z.strictObject({ rank: z.number(), order: z.number() })),
+  pairTotal: observed(z.number().nullable()),
+  countingRun: observed(z.union([z.literal(1), z.literal(2)])),
+  underReview: observed(z.boolean()),
+  qualified: observed(z.boolean()),
+}
+
+/** Any non-empty subset of the Attempt's Observed fields (CONTRACTS §8.3). */
+export const attemptPutSchema = z
+  .strictObject(attemptFields)
+  .partial()
+  .refine((body) => Object.keys(body).length > 0, { message: 'empty' })
+
+export const phaseAttemptsPutSchema = z.strictObject({
+  attempts: z.array(z.strictObject(attemptFields).partial().extend({ bib: id })),
+})
+
+const classificationRow = z.strictObject({
+  entryId: id,
+  bib: z.string(),
+  rank: z.number().nullable(),
+  order: z.number(),
+  decidedIn: z.string().nullable(),
+})
+
+/** `rows: []` is refused (CONTRACTS §8.3, §8.6): an emptied classification is never shown. */
+export const classificationPutSchema = z.strictObject({
+  rows: z.array(classificationRow).min(1),
+  asOf: timestamp,
+})
+
+export const onCoursePutSchema = z.strictObject({
+  attemptIds: z.array(id),
+  featuredByUpstream: id.nullable(),
+})
+
 // Compile-time: each schema accepts exactly the package's type.
 type Same<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false
 const schemasMatchPackage: [
@@ -79,7 +171,11 @@ const schemasMatchPackage: [
   Same<z.infer<typeof coursePutSchema>, CoursePut>,
   Same<z.infer<typeof phasePutSchema>, PhasePut>,
   Same<z.infer<typeof entryPutSchema>, EntryPut>,
-] = [true, true, true, true]
+  Same<z.infer<typeof attemptPutSchema>, AttemptPut>,
+  Same<z.infer<typeof phaseAttemptsPutSchema>, PhaseAttemptsPut>,
+  Same<z.infer<typeof classificationPutSchema>, ClassificationPut>,
+  Same<z.infer<typeof onCoursePutSchema>, OnCoursePut>,
+] = [true, true, true, true, true, true, true, true]
 void schemasMatchPackage
 
 /** The legacy ingest's top-level keys: a JSON body carrying one is a vendor payload. */
@@ -106,6 +202,7 @@ function issues(error: z.ZodError): FieldIssue[] {
     const field = at.length > 0 ? at.join('.') : 'body'
     if (issue.code === 'invalid_type' && issue.input === undefined) return [{ field, issue: 'missing' }]
     if (issue.code === 'invalid_value') return [{ field, issue: 'not-in-vocabulary' }]
+    if (issue.code === 'custom') return [{ field, issue: issue.message }]
     return [{ field, issue: issue.code }]
   })
 }
