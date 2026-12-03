@@ -41,7 +41,8 @@ export interface LiveStoreReader {
   getEntry(eventId: string, entryId: string): Promise<Entry | undefined>
   listEntries(eventId: string, classId?: string): Promise<Entry[]>
   getAttempt(eventId: string, phaseId: string, bib: string): Promise<Attempt | undefined>
-  listAttempts(eventId: string, phaseId: string): Promise<Attempt[]>
+  /** The Attempts of one Phase, or of the whole event without `phaseId`. */
+  listAttempts(eventId: string, phaseId?: string): Promise<Attempt[]>
   /** The Attempt with the bridge envelopes its organiser corrections are held against. */
   getAttemptRecord(eventId: string, phaseId: string, bib: string): Promise<LiveAttemptRecord | undefined>
   getOnCourse(eventId: string): Promise<OnCourseState | undefined>
@@ -218,15 +219,10 @@ class Reader implements LiveStoreReader {
     return row && { attempt: toAttempt(row), bridgeHeld: parse(row.bridge_held) }
   }
 
-  async listAttempts(eventId: string, phaseId: string): Promise<Attempt[]> {
-    const rows = await this.db
-      .selectFrom('live_attempts')
-      .selectAll()
-      .where('event_id', '=', eventId)
-      .where('phase_id', '=', phaseId)
-      .orderBy('bib')
-      .execute()
-    return rows.map(toAttempt)
+  async listAttempts(eventId: string, phaseId?: string): Promise<Attempt[]> {
+    let query = this.db.selectFrom('live_attempts').selectAll().where('event_id', '=', eventId)
+    if (phaseId !== undefined) query = query.where('phase_id', '=', phaseId)
+    return (await query.orderBy('phase_id').orderBy('bib').execute()).map(toAttempt)
   }
 
   async getOnCourse(eventId: string): Promise<OnCourseState | undefined> {
