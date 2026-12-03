@@ -1,17 +1,18 @@
 #!/usr/bin/env node
 // Tier-4 check: what the on-site server holds is what the live service serves (CONTRACTS section 8.4 against 7.1).
 //   node scripts/live-check.mjs --onsite <url> --live <url> --event <eventId> [--settle <seconds>] [--timeout <minutes>]
+//     [--player <control url>]
 // Waits until the bridge reports nothing pending (SourceStatus.live.pendingResources 0) and asOfSeq of the live service has not
-// moved for --settle seconds (default 30), then compares resource by resource. Exit 0: no difference; 1: differences (printed);
+// moved for --settle seconds (default 30), with --player, the player's Control API (GET /status) also reports the end of the recording; then compares resource by resource. Exit 0: no difference; 1: differences (printed);
 // 2: usage or an unreachable address. LIVE_CHECK_MAX (default 40) caps the printed differences. The on-site asOfSeq cannot serve as the quiet signal: its heartbeat (sources.updated, section
 // 7.2) takes a sequence number every 10 s of its clock, so it moves while nothing else happens. Compared by the contract's rules:
-// nullable bare fields of a Phase (8.3), only courses with known gates (2.12), no `asOf` of a Standing. Imports nothing from either server; starts no child process.
+// nullable bare fields of a Phase (8.3), only courses whose gates and splits are known (2.12), no `asOf` of a Standing. Imports nothing from either server; starts no child process.
 const MAX_PRINTED = Number(process.env.LIVE_CHECK_MAX ?? 40)
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 
 function usage(msg) {
   console.error(`live-check: ${msg}`)
-  console.error('usage: node scripts/live-check.mjs --onsite <url> --live <url> --event <eventId> [--settle <seconds>] [--timeout <minutes>]')
+  console.error('usage: node scripts/live-check.mjs --onsite <url> --live <url> --event <eventId> [--settle <seconds>] [--timeout <minutes>] [--player <control url>]')
   process.exit(2)
 }
 
@@ -25,6 +26,7 @@ function parseArgs(argv) {
     else if (a === '--event') o.event = next()
     else if (a === '--settle') o.settle = Number(next())
     else if (a === '--timeout') o.timeout = Number(next())
+    else if (a === '--player') o.player = next().replace(/\/+$/, '')
     else usage(`unknown argument ${a}`)
   }
   if (!o.onsite || !o.live || !o.event) usage('--onsite, --live and --event are required')
@@ -131,12 +133,18 @@ async function waitSettled(o) {
       stableSince = Date.now()
     }
     const quiet = (Date.now() - stableSince) / 1000
-    if (pending === 0 && quiet >= o.settle) return { seq, pending }
+    let ended = true
+    if (o.player) {
+      const player = await get(o.player, '/status')
+      if (player.error) usage(player.error)
+      ended = player.body.state === 'stopped' && player.body.position >= player.body.duration
+    }
+    if (pending === 0 && quiet >= o.settle && ended) return { seq, pending }
     if (Date.now() > deadline) {
       console.log(`FAIL: not settled after ${o.timeout} min (pendingResources ${pending}, live asOfSeq ${seq}, unchanged for ${Math.round(quiet)} s)`)
       process.exit(1)
     }
-    console.log(`waiting: pendingResources ${pending}, live asOfSeq ${seq}, unchanged for ${Math.round(quiet)} s of ${o.settle}`)
+    console.log(`waiting: pendingResources ${pending}, live asOfSeq ${seq}, unchanged for ${Math.round(quiet)} s of ${o.settle}${o.player ? (ended ? ', recording ended' : ', recording playing') : ''}`)
     await sleep(5000)
   }
 }
@@ -162,10 +170,15 @@ async function main() {
   const event = need(await pub(''))
   if (!current || !event) return finish(problems)
 
+  if (current.classes.length === 0) {
+    problems.push('the on-site server has no classes: wrong event or address, or nothing replayed')
+    return finish(problems)
+  }
   section('classes', compareSets('class', current.classes, event.classes, 'classId', (c) => omit(c, ['eventId'])))
-  // The bridge pushes a course once its gates are known (CONTRACTS 2.12); one without is not expected on live. Live having a
+  // The bridge pushes a course once its gates are known (CONTRACTS 2.12); one with any of gates, sectorEndsAfterGate, splitsAfterGate not known is not expected on live. Live having a
   // course on-site lacks still fails.
-  const pushedCourses = current.courses.filter((c) => c.gates?.state === 'known')
+  const pushedCourses = current.courses.filter((c) =>
+    ['gates', 'sectorEndsAfterGate', 'splitsAfterGate'].every((k) => c[k]?.state === 'known'))
   section('courses', compareSets('course', pushedCourses, event.courses, 'courseId',
     (c) => pick(c, ['courseId', 'gates', 'sectorEndsAfterGate', 'splitsAfterGate'])))
 
