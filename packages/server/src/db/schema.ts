@@ -156,6 +156,8 @@ export interface LiveEventsTable {
   details: DefaultedText;
   birth_date_publication: ColumnType<'none' | 'year' | 'full', 'none' | 'year' | 'full' | undefined>;
   created_at: DefaultedText;
+  /** ISO time of the last accepted push, null before the first */
+  last_push_at: ColumnType<string | null, string | null | undefined, string | null>;
 }
 
 export interface LiveKeysTable {

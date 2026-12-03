@@ -1,4 +1,4 @@
-import type { Kysely } from 'kysely'
+import type { Kysely, Selectable } from 'kysely'
 import type {
   Attempt,
   Class,
@@ -9,8 +9,9 @@ import type {
   LivePhase,
   OnCoursePutResponse,
   PublicStanding,
+  Timestamp,
 } from '@opencanoetiming/c123-contract'
-import type { Database } from '../db/schema.js'
+import type { Database, LiveEventsTable } from '../db/schema.js'
 import type { BirthDatePublication } from './provision.js'
 import type { LiveAttemptRecord } from './merge.js'
 import { currentSeq, nextSeq } from './seq.js'
@@ -20,6 +21,12 @@ export interface LiveEventRecord {
   event: Event
   organiserName: string
   birthDatePublication: BirthDatePublication
+}
+
+/** An event as the calendar lists it (CONTRACTS §8.4). */
+export interface LiveEventListing extends LiveEventRecord {
+  /** The ingest time of the event's last accepted push, null before the first. */
+  lastPushAt: Timestamp | null
 }
 
 /** What the ingest stores of a Course; layout, slots and captions are set elsewhere. */
@@ -32,6 +39,8 @@ export type OnCourseState = OnCoursePutResponse
  */
 export interface LiveStoreReader {
   getEvent(eventId: string): Promise<LiveEventRecord | undefined>
+  /** Every provisioned event, across organisers. */
+  listEvents(): Promise<LiveEventListing[]>
   getClass(eventId: string, classId: string): Promise<Class | undefined>
   listClasses(eventId: string): Promise<Class[]>
   getCourse(eventId: string, courseId: string): Promise<Course | undefined>
@@ -65,6 +74,8 @@ export interface LiveStoreWriter extends LiveStoreReader {
   deleteClassification(eventId: string, phaseId: string): Promise<void>
   putStanding(eventId: string, value: PublicStanding): Promise<void>
   deleteStanding(eventId: string, standingKey: string): Promise<void>
+  /** Records the event's last accepted push (CONTRACTS §8.4). */
+  recordPush(eventId: string, at: Timestamp): Promise<void>
   nextSeq(): Promise<number>
 }
 
@@ -122,17 +133,25 @@ function toAttempt(row: { phase_id: string; bib: string; data: string }): Attemp
   }
 }
 
+function toEventRecord(row: Selectable<LiveEventsTable>): LiveEventRecord {
+  return {
+    event: { eventId: row.event_id, organiserId: row.organiser_id, name: row.name, details: parse(row.details) },
+    organiserName: row.organiser_name,
+    birthDatePublication: row.birth_date_publication,
+  }
+}
+
 class Reader implements LiveStoreReader {
   constructor(protected readonly db: Kysely<Database>) {}
 
   async getEvent(eventId: string): Promise<LiveEventRecord | undefined> {
     const row = await this.db.selectFrom('live_events').selectAll().where('event_id', '=', eventId).executeTakeFirst()
-    if (!row) return undefined
-    return {
-      event: { eventId: row.event_id, organiserId: row.organiser_id, name: row.name, details: parse(row.details) },
-      organiserName: row.organiser_name,
-      birthDatePublication: row.birth_date_publication,
-    }
+    return row && toEventRecord(row)
+  }
+
+  async listEvents(): Promise<LiveEventListing[]> {
+    const rows = await this.db.selectFrom('live_events').selectAll().orderBy('event_id').execute()
+    return rows.map((row) => ({ ...toEventRecord(row), lastPushAt: row.last_push_at }))
   }
 
   async getClass(eventId: string, classId: string): Promise<Class | undefined> {
@@ -356,6 +375,10 @@ class Writer extends Reader implements LiveStoreWriter {
       .where('event_id', '=', eventId)
       .where('standing_key', '=', standingKey)
       .execute()
+  }
+
+  async recordPush(eventId: string, at: Timestamp): Promise<void> {
+    await this.db.updateTable('live_events').set({ last_push_at: at }).where('event_id', '=', eventId).execute()
   }
 
   nextSeq(): Promise<number> {
