@@ -98,7 +98,7 @@ DATABASE_PATH=<tmp>/live.db PORT=3911 node packages/server/dist/index.js
 npm run check:live -- --onsite http://127.0.0.1:<onsite port> --live http://127.0.0.1:3911 --event <eventId>
 ```
 
-Exit 0: no difference; 1: differences printed; 2: usage or an unreachable address. A difference is never waived in the script.
+Exit 0: no difference; 1: differences printed; 2: usage or an unreachable address. A difference is never waived in the script; it compares by the contract's rules: nullable bare Phase fields (CONTRACTS 8.3: on-site non-`known` equals live `unavailable`/`not-applicable`), courses whose gates are known (2.12), no `asOf` of a Standing. The quiet signal is the live service's `asOfSeq` (the on-site one never rests: its heartbeat takes a sequence number every 10 s of its clock).
 
 ### Railway access
 
