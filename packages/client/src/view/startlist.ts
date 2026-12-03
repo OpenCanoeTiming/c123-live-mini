@@ -65,6 +65,7 @@ export function selectStartlist(state: EventState, phaseId: string, choices: Tab
       categoryTag: e ? known<string>(e.ageCategoryId) : null,
       starts: [start !== null ? timeOfDay(start) : '—'],
       birth: birth(e),
+      ...(choices.isFavorite && e ? { favorite: choices.isFavorite(e.entryId) } : {}),
     };
     return { row, entryId: e?.entryId ?? null, bib: a.bib, timed: start !== null };
   });

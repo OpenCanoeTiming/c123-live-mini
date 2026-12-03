@@ -30,7 +30,7 @@ export function markOf(o: Outcome | null): Mark | undefined {
   return o?.kind === 'no-result' ? MARKS[o.status] : undefined;
 }
 
-function gatesOf(state: EventState, a: Attempt): RunDetailRun['gates'] {
+export function gatesOf(state: EventState, a: Attempt): RunDetailRun['gates'] {
   if (a.gates.state === 'unavailable') return a.gates.reason === 'not-configured' ? 'unavailable' : undefined;
   if (a.gates.state !== 'known' || a.gates.value.length === 0) return undefined;
   const judged = a.gates.value;
