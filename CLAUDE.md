@@ -83,6 +83,39 @@ npm test         # vitest, all workspaces
 
 The client reads `/public/...` and the event's SSE stream, same origin; it proxies `/public`, `/ingest` and the legacy `/api` → `localhost:3000`. It calls nothing under `/api/v1` and opens no WebSocket. To run the new line locally (provision an event, start, point a bridge at it, or a fixture): README "The new line locally".
 
+### Check against a recording (`npm run check:live`)
+
+Tier 4, local, not in CI (the recordings are not public). It proves that the public reads equal the on-site reads on a replayed race.
+
+POSIX shell:
+
+```bash
+NODE_AUTH_TOKEN=$(gh auth token) npm ci
+npm run build -w @c123-live-mini/shared -w @c123-live-mini/server
+# 1. provision one event on a temporary database (prints eventId and key), then start the live service on it
+DATABASE_PATH=<tmp>/live.db npm run live:provision -w @c123-live-mini/server -- --organiser "Check" --name "Replay"
+DATABASE_PATH=<tmp>/live.db PORT=3911 node packages/server/dist/index.js
+# 2. replay a recording through the c123-server dev environment, the bridge pointed at that service and key
+(cd ../c123-server && node scripts/dev-env.mjs --recording <id> --speed 30 --state-dir <dir> --live-url http://127.0.0.1:3911 --live-key <key>)
+# 3. compare; --player is player.controlPort of <dir>/state.json
+npm run check:live -- --onsite http://127.0.0.1:<onsite port> --live http://127.0.0.1:3911 --event <eventId> --player http://127.0.0.1:<control port>
+```
+
+PowerShell:
+
+```powershell
+$env:NODE_AUTH_TOKEN = (gh auth token); npm ci
+npm run build -w @c123-live-mini/shared -w @c123-live-mini/server
+$env:DATABASE_PATH = "<tmp>\live.db"; npm run live:provision -w @c123-live-mini/server -- --organiser "Check" --name "Replay"
+$env:PORT = "3911"; node packages/server/dist/index.js     # in its own window
+node ..\c123-server\scripts\dev-env.mjs --recording <id> --speed 30 --state-dir <dir> --live-url http://127.0.0.1:3911 --live-key <key>
+npm run check:live -- --onsite http://127.0.0.1:<onsite port> --live http://127.0.0.1:3911 --event <eventId> --player http://127.0.0.1:<control port>
+```
+
+The recipe passes `--player`: the wait then also requires the player to report the end of the recording. Without it the script waits for quiet only. An on-site server with no classes fails the run.
+
+Exit 0: no difference; 1: differences printed; 2: usage or an unreachable address. A difference is never waived in the script; it compares by the contract's rules: nullable bare Phase fields (CONTRACTS 8.3: on-site non-`known` equals live `unavailable`/`not-applicable`), courses whose gates are known (2.12), no `asOf` of a Standing. The quiet signal is the live service's `asOfSeq` (the on-site one never rests: its heartbeat takes a sequence number every 10 s of its clock).
+
 ### Railway access
 
 Railway CLI + MCP server (`@railway/mcp-server`) are wired up via `.mcp.json` (project-scoped, committed). Auth is shared with the local Railway CLI — run `railway login --browserless` once per machine to enable both.
