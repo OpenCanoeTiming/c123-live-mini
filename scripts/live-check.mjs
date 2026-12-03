@@ -4,7 +4,8 @@
 // Waits until the bridge reports nothing pending (SourceStatus.live.pendingResources 0) and asOfSeq of the live service has not
 // moved for --settle seconds (default 30), then compares resource by resource. Exit 0: no difference; 1: differences (printed);
 // 2: usage or an unreachable address. LIVE_CHECK_MAX (default 40) caps the printed differences. The on-site asOfSeq cannot serve as the quiet signal: its heartbeat (sources.updated, section
-// 7.2) takes a sequence number every 10 s of its clock, so it moves while nothing else happens. Imports nothing from either server; starts no child process.
+// 7.2) takes a sequence number every 10 s of its clock, so it moves while nothing else happens. Compared by the contract's rules:
+// nullable bare fields of a Phase (8.3), only courses with known gates (2.12), no `asOf` of a Standing. Imports nothing from either server; starts no child process.
 const MAX_PRINTED = Number(process.env.LIVE_CHECK_MAX ?? 40)
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 
@@ -79,18 +80,26 @@ function diff(a, b, path = '') {
   return out
 }
 
+// CONTRACTS 8.3, bare values are wrapped by the store: the bridge sends null for every on-site state that is not `known`, and live
+// serves it as unavailable/not-applicable. In these nullable body fields both sides count as "none" then; `known` must be equal.
+const NULLABLE_PHASE_FIELDS = ['courseId', 'scheduledStart', 'programmeOrder', 'title']
+const NONE = { state: 'none' }
+const onsiteNullable = (o, keys) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, keys.includes(k) && v?.state !== 'known' ? NONE : v]))
+const liveNullable = (o, keys) => Object.fromEntries(Object.entries(o).map(([k, v]) =>
+  [k, keys.includes(k) && v?.state === 'unavailable' && v.reason === 'not-applicable' ? NONE : v]))
+
 const omit = (o, keys) => Object.fromEntries(Object.entries(o).filter(([k]) => !keys.includes(k)))
 const pick = (o, keys) => Object.fromEntries(keys.filter((k) => k in o).map((k) => [k, o[k]]))
 const byId = (list, key) => new Map(list.map((x) => [x[key], x]))
 
 // Compare two id-keyed collections: a missing item, an extra one or a different one is a difference.
-function compareSets(label, onsite, live, key, view = (x) => x) {
+function compareSets(label, onsite, live, key, view = (x) => x, liveView = view) {
   const out = []
   const a = byId(onsite, key)
   const b = byId(live, key)
   for (const id of a.keys()) if (!b.has(id)) out.push(`${label} ${id}: missing from live`)
   for (const id of b.keys()) if (!a.has(id)) out.push(`${label} ${id}: extra in live`)
-  for (const [id, x] of a) if (b.has(id)) for (const d of diff(normalise(view(x)), normalise(view(b.get(id))))) out.push(`${label} ${id}: ${d}`)
+  for (const [id, x] of a) if (b.has(id)) for (const d of diff(normalise(view(x)), normalise(liveView(b.get(id))))) out.push(`${label} ${id}: ${d}`)
   return out
 }
 
@@ -154,7 +163,10 @@ async function main() {
   if (!current || !event) return finish(problems)
 
   section('classes', compareSets('class', current.classes, event.classes, 'classId', (c) => omit(c, ['eventId'])))
-  section('courses', compareSets('course', current.courses, event.courses, 'courseId',
+  // The bridge pushes a course once its gates are known (CONTRACTS 2.12); one without is not expected on live. Live having a
+  // course on-site lacks still fails.
+  const pushedCourses = current.courses.filter((c) => c.gates?.state === 'known')
+  section('courses', compareSets('course', pushedCourses, event.courses, 'courseId',
     (c) => pick(c, ['courseId', 'gates', 'sectorEndsAfterGate', 'splitsAfterGate'])))
 
   const onsitePhases = []
@@ -162,7 +174,8 @@ async function main() {
     const r = need(await get(o.onsite, `/api/classes/${encodeURIComponent(c.classId)}/phases`))
     if (r) onsitePhases.push(...r.phases)
   }
-  section('phases', compareSets('phase', onsitePhases, event.phases, 'phaseId', (p) => omit(p, ['format'])))
+  section('phases', compareSets('phase', onsitePhases, event.phases, 'phaseId',
+    (p) => onsiteNullable(omit(p, ['format']), NULLABLE_PHASE_FIELDS), (p) => liveNullable(omit(p, ['format']), NULLABLE_PHASE_FIELDS)))
 
   const entriesDiffs = []
   const standingsDiffs = []
@@ -177,7 +190,7 @@ async function main() {
     const sa = need(await get(o.onsite, `/api/classes/${id}/standings`))
     const sb = need(await pub(`/classes/${id}/standings`))
     if (sa && sb) {
-      standingsDiffs.push(...compareSets(`standings ${c.classId}: standing`, sa.standings, sb.standings, 'standingKey', (s) => omit(s, ['anomalies'])))
+      standingsDiffs.push(...compareSets(`standings ${c.classId}: standing`, sa.standings, sb.standings, 'standingKey', (s) => omit(s, ['anomalies', 'asOf'])))
     }
   }
   section('entries', entriesDiffs)
