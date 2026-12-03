@@ -40,6 +40,8 @@ export function registerStream(app: FastifyInstance, ctx: LiveContext): void {
 
     reply.hijack()
     const raw = reply.raw
+    // A client gone during the reads above never fires `close` again: nothing to subscribe.
+    if (raw.destroyed) return
     const write = (message: PublicStreamMessage): void => {
       raw.write(`data: ${JSON.stringify(message)}\n\n`)
     }
