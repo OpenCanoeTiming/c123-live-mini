@@ -122,7 +122,6 @@ describe('standings: scopes and keys (§5 step 1)', () => {
     const s = assembleStandings(
       {
         phase: phase(X4, { scoringKind: 'ordinal', heats: true, stage: 'quarter-final' }),
-       
         attempts: [
           row(X4, { bib: '4', heat: 2, placement: { rank: 1, order: 1 }, category: 'DM' }),
           row(X4, { bib: '3', heat: 1, placement: { rank: 2, order: 2 }, category: 'DM' }),
@@ -143,7 +142,6 @@ describe('standings: scopes and keys (§5 step 1)', () => {
     const s = assembleStandings(
       {
         phase: phase(XER, { classId: 'MX1', kind: 'classification', scoringKind: 'ordinal', stage: 'classification' }),
-       
         attempts: [],
         classification: {
           rows: [
@@ -178,7 +176,6 @@ describe('standings: whole-class entries (§5 steps 2, 3)', () => {
     const s = assembleStandings(
       {
         phase: phase(BR1),
-       
         attempts: [
           row(BR1, { bib: '1', placement: { rank: 2, order: 2 }, outcome: known(duration(79)) }),
           row(BR1, { bib: '2', placement: { rank: 1, order: 1 }, outcome: known(duration(81)) }),
@@ -196,7 +193,6 @@ describe('standings: whole-class entries (§5 steps 2, 3)', () => {
     const s = assembleStandings(
       {
         phase: phase(BR1),
-       
         attempts: [
           row(BR1, { bib: '10', status: 'dnf', outcome: known({ kind: 'no-result', status: 'dnf' }) }),
           row(BR1, { bib: '9', status: 'dnf' }),
@@ -225,7 +221,6 @@ describe('standings: whole-class entries (§5 steps 2, 3)', () => {
     const s = assembleStandings(
       {
         phase: phase(BR1),
-       
         attempts: [
           row(BR1, { bib: '1', placement: { rank: 1, order: 1 }, outcome: known(duration(80)) }),
           row(BR1, { bib: '2', placement: { rank: 2, order: 2 }, outcome: { state: 'unavailable', reason: 'not-applicable' } }),
@@ -240,7 +235,6 @@ describe('standings: whole-class entries (§5 steps 2, 3)', () => {
     const s = assembleStandings(
       {
         phase: phase(BR2, { pair: second(BR1) }),
-       
         attempts: [row(BR2, { bib: '1', placement: { rank: 1, order: 1 }, pairTotal: 80, outcome: known({ kind: 'running', elapsedSeconds: 12, penaltySeconds: 0 }) })],
       },
       NOW,
@@ -302,7 +296,6 @@ describe('standings: flags and behindSeconds (§5 steps 5, 6)', () => {
     const s = assembleStandings(
       {
         phase: phase(BR2, { pair: second(BR1) }),
-       
         attempts: [
           row(BR2, { bib: '1', placement: { rank: 1, order: 1 }, pairTotal: 80, outcome: known(duration(95)) }),
           row(BR2, { bib: '2', placement: { rank: 2, order: 2 }, pairTotal: 81.25, outcome: known(duration(81.25)) }),
@@ -319,7 +312,6 @@ describe('standings: flags and behindSeconds (§5 steps 5, 6)', () => {
     const s = assembleStandings(
       {
         phase: phase(BR1),
-       
         attempts: [
           row(BR1, { bib: '1', placement: { rank: 1, order: 1 }, outcome: known(duration(95)) }),
           row(BR1, { bib: '2', placement: { rank: 2, order: 2 }, outcome: known(duration(100.7)) }),
