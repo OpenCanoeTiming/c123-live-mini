@@ -10,27 +10,19 @@
 
 export interface Branding {
   appName: string;
+  /** Heading of the event list page (DS PageTitle; one colour, DS 2 has no title accent). */
   appSubtitle: string;
-  /**
-   * Optional substring of `appSubtitle` to render in the hero accent color
-   * (light blue per the `dv` section). Must literally appear inside
-   * `appSubtitle` — otherwise the hero just shows the full title in one
-   * colour. Leave unset to disable the accent.
-   */
-  appSubtitleAccent?: string;
   homeLink: string;
   homeLinkLabel: string;
 }
 
 // Use `||` (not `??`) so an empty-string value entered in the Railway UI
 // falls back to the default — clearing a variable without deleting it would
-// otherwise produce a blank header / hero with no warning.
+// otherwise produce a blank header / page title with no warning.
 export const branding: Branding = {
   appName: import.meta.env.VITE_APP_NAME || 'ČSK Live',
   appSubtitle:
     import.meta.env.VITE_APP_SUBTITLE || 'Živé výsledky kanoistického slalomu',
-  appSubtitleAccent:
-    import.meta.env.VITE_APP_SUBTITLE_ACCENT || 'kanoistického slalomu',
   homeLink: import.meta.env.VITE_HOME_LINK || 'https://kanoe.cz',
   homeLinkLabel: import.meta.env.VITE_HOME_LINK_LABEL || 'Zpět na kanoe.cz',
 };

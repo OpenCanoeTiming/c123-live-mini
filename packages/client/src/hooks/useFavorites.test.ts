@@ -3,6 +3,8 @@
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { renderHook, act } from '@testing-library/react';
+import { createElement, type ReactNode } from 'react';
+import { ClockProvider, createTestClock, type TestClock } from '@czechcanoe/rvp-design-system';
 import { useFavorites } from './useFavorites';
 import type { PublicRace, PublicOnCourseEntry } from '@c123-live-mini/shared';
 
@@ -275,10 +277,10 @@ describe('useFavorites — race status notifications', () => {
   it('sends notification when race status changes to official', () => {
     setupFavorites([{ bib: 5, classId: 'K1M-ZS' }]);
     const runningRaces: PublicRace[] = [
-      { raceId: 'K1M-ZS_BR1_26', classId: 'K1M-ZS', raceType: 'best-run-1', raceOrder: 1, startTime: null, raceStatus: 7 },
+      { raceId: 'K1M-ZS_BR1_26', classId: 'K1M-ZS', raceType: 'best-run-1', raceOrder: 1, startTime: null, raceStatus: 3 },
     ];
     const officialRaces: PublicRace[] = [
-      { raceId: 'K1M-ZS_BR1_26', classId: 'K1M-ZS', raceType: 'best-run-1', raceOrder: 1, startTime: null, raceStatus: 11 },
+      { raceId: 'K1M-ZS_BR1_26', classId: 'K1M-ZS', raceType: 'best-run-1', raceOrder: 1, startTime: null, raceStatus: 5 },
     ];
 
     const { rerender } = renderHook(
@@ -297,10 +299,10 @@ describe('useFavorites — race status notifications', () => {
   it('sends notification when race status changes to unofficial', () => {
     setupFavorites([{ bib: 5, classId: 'K1M-ZS' }]);
     const runningRaces: PublicRace[] = [
-      { raceId: 'K1M-ZS_BR1_26', classId: 'K1M-ZS', raceType: 'best-run-1', raceOrder: 1, startTime: null, raceStatus: 7 },
+      { raceId: 'K1M-ZS_BR1_26', classId: 'K1M-ZS', raceType: 'best-run-1', raceOrder: 1, startTime: null, raceStatus: 3 },
     ];
     const unofficialRaces: PublicRace[] = [
-      { raceId: 'K1M-ZS_BR1_26', classId: 'K1M-ZS', raceType: 'best-run-1', raceOrder: 1, startTime: null, raceStatus: 10 },
+      { raceId: 'K1M-ZS_BR1_26', classId: 'K1M-ZS', raceType: 'best-run-1', raceOrder: 1, startTime: null, raceStatus: 4 },
     ];
 
     const { rerender } = renderHook(
@@ -314,5 +316,86 @@ describe('useFavorites — race status notifications', () => {
 
     expect(notifSpy).toHaveBeenCalledTimes(1);
     expect(notifSpy.mock.calls[0][1].body).toContain('neoficiální');
+  });
+
+  it('does not notify again while the results stay unofficial', () => {
+    setupFavorites([{ bib: 5, classId: 'K1M-ZS' }]);
+    const at = (raceStatus: number): PublicRace[] => [
+      { raceId: 'K1M-ZS_BR1_26', classId: 'K1M-ZS', raceType: 'best-run-1', raceOrder: 1, startTime: null, raceStatus },
+    ];
+    const { rerender } = renderHook(({ r }) => useFavorites('event-1', r, emptyOncourse, []), {
+      initialProps: { r: at(4) },
+    });
+    notifSpy.mockClear();
+    rerender({ r: at(9) }); // unconfirmed: still unofficial
+    expect(notifSpy).not.toHaveBeenCalled();
+  });
+
+  it('does not notify for a protest or an interruption', () => {
+    setupFavorites([{ bib: 5, classId: 'K1M-ZS' }]);
+    const at = (raceStatus: number): PublicRace[] => [
+      { raceId: 'K1M-ZS_BR1_26', classId: 'K1M-ZS', raceType: 'best-run-1', raceOrder: 1, startTime: null, raceStatus },
+    ];
+    const { rerender } = renderHook(({ r }) => useFavorites('event-1', r, emptyOncourse, []), {
+      initialProps: { r: at(3) },
+    });
+    notifSpy.mockClear();
+    rerender({ r: at(11) });
+    rerender({ r: at(10) });
+    expect(notifSpy).not.toHaveBeenCalled();
+  });
+});
+
+describe('useFavorites — notification cooldown on the injected Clock', () => {
+  beforeEach(() => {
+    localStorage.clear();
+  });
+
+  // The cooldown reads time through the nearest ClockProvider (TEST-ARCHITECTURE §5),
+  // so the test moves time with the TestClock instead of patching Date.now.
+  function withClock(clock: TestClock) {
+    return ({ children }: { children: ReactNode }) => createElement(ClockProvider, { clock }, children);
+  }
+
+  const startCalls = () =>
+    notifSpy.mock.calls.filter(
+      (call: [string, NotificationOptions | undefined]) => call[1]?.tag?.includes('start')
+    );
+
+  it('notifies at clock time zero (no implicit last-sent time)', () => {
+    setupFavorites([{ bib: 5, classId: 'K1M-ZS' }]);
+    const clock = createTestClock({ now: 0 });
+    const { rerender } = renderHook(
+      ({ oc }) => useFavorites('event-1', races, oc, []),
+      { initialProps: { oc: [] as PublicOnCourseEntry[] }, wrapper: withClock(clock) }
+    );
+
+    rerender({ oc: [makeOncourse({ bib: 5, completed: false })] });
+
+    expect(startCalls()).toHaveLength(1);
+  });
+
+  it('suppresses a repeat inside 30 s and sends it again once the clock passes 30 s', () => {
+    setupFavorites([{ bib: 5, classId: 'K1M-ZS' }]);
+    const clock = createTestClock({ now: 1_000_000 });
+    const { rerender } = renderHook(
+      ({ oc }) => useFavorites('event-1', races, oc, []),
+      { initialProps: { oc: [] as PublicOnCourseEntry[] }, wrapper: withClock(clock) }
+    );
+
+    rerender({ oc: [makeOncourse({ bib: 5, completed: false })] });
+    expect(startCalls()).toHaveLength(1);
+
+    // Leaves and returns 29.999 s later: same tag inside the cooldown
+    rerender({ oc: [] as PublicOnCourseEntry[] });
+    act(() => clock.advance(29_999));
+    rerender({ oc: [makeOncourse({ bib: 5, completed: false })] });
+    expect(startCalls()).toHaveLength(1);
+
+    // Leaves and returns once the cooldown has passed on the clock
+    rerender({ oc: [] as PublicOnCourseEntry[] });
+    act(() => clock.advance(1));
+    rerender({ oc: [makeOncourse({ bib: 5, completed: false })] });
+    expect(startCalls()).toHaveLength(2);
   });
 });

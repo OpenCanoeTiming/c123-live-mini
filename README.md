@@ -54,7 +54,7 @@ c123-live-mini/
 │   └── ARCHITECTURE.md      # System design
 ├── package.json             # Root workspace config
 ├── tsconfig.base.json       # Shared TypeScript config
-└── vitest.workspace.ts      # Test configuration
+└── vitest.config.ts         # Test configuration (workspace projects)
 ```
 
 ## Prerequisites

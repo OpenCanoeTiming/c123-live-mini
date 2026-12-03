@@ -1,94 +1,9 @@
-/**
- * Layout styles for EventDetailPage
- * Uses DS CSS variables for colors and spacing tokens
- */
+/* Event page content column: spacing only. Width and gutter come from PageLayout
+   (maxWidth lg, padded), the same column as the EventHeader and the nav band. */
 
 .pageWrapper {
-  padding: 0 0.5rem;
-  max-width: 960px;
-  margin: 0 auto;
   display: flex;
   flex-direction: column;
-  gap: 0.5rem;
-}
-
-@media (min-width: 641px) {
-  .pageWrapper {
-    padding: 0 1rem;
-  }
-}
-
-/* NAV ROW 1: Days (left) + Data View toggle (right) */
-.navigationRow {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 0.5rem;
-  min-height: 2rem;
-  flex-wrap: wrap;
-}
-
-/* Prevent day tabs from stretching full width */
-.dayTabs {
-  flex-shrink: 0;
-}
-
-/* Hide tab panel area — day tabs are purely navigational, no content panels needed */
-.dayTabs :global(.csk-tabs__panel) {
-  display: none;
-}
-
-/* ClassTabs — desktop: grows to fill space between days and data view */
-.classTabs {
-  flex: 1;
-  min-width: 0;
-}
-
-/* Too many categories: ClassTabs breaks to its own full-width row */
-.classTabsStandalone {
-  order: 10;
-  width: 100%;
-  flex: none;
-}
-
-/* Mobile + tablet/medium: always standalone.
- * Below ~1024px the middle flex column is too narrow for pills to sit comfortably
- * next to the day tabs and data-view tabs; force class tabs onto their own row. */
-@media (max-width: 1023px) {
-  .classTabs {
-    order: 10;
-    width: 100%;
-    flex: none;
-  }
-}
-
-/* Toolbar row above startlist: search input + favorites toggle */
-.startlistToolbar {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  flex-wrap: wrap;
-}
-
-/* Standalone search for startlist view */
-.startlistSearch {
-  flex: 1;
-  min-width: 8rem;
-  max-width: 20rem;
-}
-
-/* Prevent iOS Safari viewport zoom on focus of the DS SearchInput.
- * The design system's `size="sm"` / `size="md"` produce an input with
- * font-size below 16px (0.75rem and 0.875rem via CSS vars), which triggers
- * Safari's auto-zoom on any touch device. Only touch/coarse-pointer devices
- * exhibit the bug, so the override is gated behind `pointer: coarse` and
- * leaves the mouse-driven desktop design untouched. Specificity matches the
- * DS compound selector `.csk-search-input--sm .csk-search-input__input`.
- * TODO: remove once the DS exposes a prop or token for iOS-safe input sizing
- * (see OpenCanoeTiming/c123-live-mini issue #160).
- */
-@media (pointer: coarse) {
-  .startlistSearch :global(.csk-search-input .csk-search-input__input) {
-    font-size: 16px;
-  }
+  gap: var(--csk-space-2);
+  padding-block: var(--csk-space-2);
 }

@@ -1,84 +1,58 @@
-/**
- * OnCoursePanel Component
- *
- * Collapsible panel showing athletes currently on the water.
- * Compact layout: single-row with inline times, gate penalties below.
- */
-
-import { Card, LiveIndicator, Badge } from '@czechcanoe/rvp-design-system';
-import type { PublicOnCourseEntry } from '@c123-live-mini/shared';
-import { GatePenalties } from './GatePenalties';
-import { formatTime, formatPenalty } from '../utils/formatTime';
-import styles from './OnCoursePanel.module.css';
+import {
+  OnCoursePanel as DsOnCoursePanel,
+  type OnCourseRiderData,
+} from '@czechcanoe/rvp-design-system';
+import type { OnCourseRiderView } from '../utils/onCourse';
 
 interface OnCoursePanelProps {
-  oncourse: PublicOnCourseEntry[];
+  riders: OnCourseRiderView[];
+  /** Race of the riders, e.g. "K1 muži · 2. jízda" (utils/onCourse). */
+  phaseLabel?: string;
   isOpen: boolean;
   onToggle: () => void;
+  /** `clock.now()` when the on-course list arrived: the running times tick from it. */
+  receivedAt: number | null;
+  /** No live data: the riders stay, the header says since when. */
+  stale?: boolean;
 }
 
-export function OnCoursePanel({ oncourse, isOpen, onToggle }: OnCoursePanelProps) {
-  // Only show competitors that have actually started (#139)
-  const started = oncourse.filter((e) => e.dtStart != null && e.dtStart !== '');
-
-  if (started.length === 0) {
-    return null;
+/**
+ * A rider of the view as the DS draws it: on the water the time and the total tick from
+ * the receipt; after the finish they stand until the result arrives. The total and the
+ * live rank are passed as delivered (G1 "time +pen = total", G2 "#N").
+ */
+function toRiderData(rider: OnCourseRiderView, receivedAt: number | null): OnCourseRiderData {
+  const base = {
+    riderKey: rider.key,
+    bib: rider.bib,
+    name: rider.name,
+    categoryTag: rider.tag,
+    secondary: rider.club,
+    gates: rider.gates,
+    rank: rider.rank,
+    total: rider.total ?? undefined,
+  };
+  if (rider.running) {
+    return {
+      ...base,
+      status: 'running',
+      time: rider.time !== null && receivedAt !== null ? { elapsedSeconds: rider.time, receivedAt } : undefined,
+      penalty: rider.penalty,
+    };
   }
+  return { ...base, status: 'finished-pending', finish: { time: rider.time, penalty: rider.penalty } };
+}
 
+/** Athletes on the water, event-wide, between the navigation and the results (DS OnCoursePanel). */
+export function OnCoursePanel({ riders, phaseLabel, isOpen, onToggle, receivedAt, stale = false }: OnCoursePanelProps) {
   return (
-    <Card variant="aesthetic">
-      <div className={styles.header}>
-        <span className={styles.label}>Na trati</span>
-        <LiveIndicator variant="live" size="sm" energyGlow />
-        <Badge variant="default" size="sm">{started.length}</Badge>
-        <span className={styles.spacer} />
-        <button
-          className={styles.toggleButton}
-          onClick={onToggle}
-          aria-label={isOpen ? 'Sbalit panel' : 'Rozbalit panel'}
-          aria-expanded={isOpen}
-        >
-          <span className={`${styles.chevron} ${isOpen ? styles.chevronOpen : ''}`}>›</span>
-        </button>
-      </div>
-
-      {isOpen && (
-        <div className={styles.panelContent}>
-          {started.map((entry) => (
-            <div key={`${entry.raceId}-${entry.bib}`} className={styles.entry}>
-              {/* Line 1: bib, name (club) ... time +pen = total #rank */}
-              <div className={styles.mainRow}>
-                <span className={styles.bibBadge}>{entry.bib}</span>
-                <span className={styles.athleteName}>{entry.name}</span>
-                {entry.club && (
-                  <span className={styles.athleteClub}>({entry.club})</span>
-                )}
-                <span className={styles.spacer} />
-                <span className={styles.inlineTime}>
-                  {entry.pen != null && entry.pen > 0 ? (
-                    <>
-                      {formatTime(entry.time)}
-                      <span className={styles.inlinePen}> +{formatPenalty(entry.pen)}</span>
-                      <span className={styles.inlineTotal}> = {formatTime(entry.total)}</span>
-                    </>
-                  ) : (
-                    <span className={styles.inlineTotal}>{entry.total !== null ? formatTime(entry.total) : '—'}</span>
-                  )}
-                </span>
-                {entry.rank !== null && (
-                  <Badge variant="primary" size="sm">#{entry.rank}</Badge>
-                )}
-              </div>
-              {/* Line 2: gate penalties */}
-              {entry.gates && entry.gates.length > 0 && (
-                <div className={styles.gateRow}>
-                  <GatePenalties gates={entry.gates} />
-                </div>
-              )}
-            </div>
-          ))}
-        </div>
-      )}
-    </Card>
+    <DsOnCoursePanel
+      riders={riders.map((r) => toRiderData(r, receivedAt))}
+      phaseLabel={phaseLabel}
+      collapsed={!isOpen}
+      onCollapsedChange={onToggle}
+      stale={stale}
+      receivedAt={receivedAt}
+    />
   );
 }

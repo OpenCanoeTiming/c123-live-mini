@@ -58,6 +58,12 @@ export interface EventLiveState {
   categories: PublicAggregatedCategory[];
   resultsByRace: Record<string, PublicResult[]>;
   oncourse: PublicOnCourseEntry[];
+  /**
+   * `clock.now()` when `oncourse` was last replaced (RunningTime `receivedAt`). It is set in
+   * the same update as the list, so a running time never pairs a new value with the
+   * previous receipt.
+   */
+  oncourseReceivedAt: number | null;
   detailedCache: Record<string, RunDetailData>; // Key: `${raceId}-${bib}`
 }
 
@@ -71,6 +77,7 @@ const initialState: EventLiveState = {
   categories: [],
   resultsByRace: {},
   oncourse: [],
+  oncourseReceivedAt: null,
   detailedCache: {},
 };
 
@@ -80,10 +87,10 @@ const initialState: EventLiveState = {
 export type EventLiveStateAction =
   | { type: 'SET_INITIAL'; payload: { event: PublicEventDetail; classes: PublicClass[]; races: PublicRace[]; categories: PublicAggregatedCategory[] } }
   | { type: 'WS_FULL'; payload: WsFullPayload }
-  | { type: 'WS_DIFF'; payload: WsDiffPayload }
+  | { type: 'WS_DIFF'; payload: WsDiffPayload; receivedAt?: number }
   | { type: 'WS_REFRESH' }
   | { type: 'SET_RESULTS'; payload: { raceId: string; results: PublicResult[] } }
-  | { type: 'SET_ONCOURSE'; payload: PublicOnCourseEntry[] }
+  | { type: 'SET_ONCOURSE'; payload: PublicOnCourseEntry[]; receivedAt?: number }
   | { type: 'CACHE_DETAILED'; payload: { raceId: string; bib: number; detail: RunDetailData } }
   | { type: 'CACHE_DETAILED_BULK'; payload: { raceId: string; entries: Array<{ bib: number; detail: RunDetailData }> } };
 
@@ -165,6 +172,7 @@ function eventLiveStateReducer(state: EventLiveState, action: EventLiveStateActi
       // Replace oncourse entries with the full snapshot from server
       if (oncourse) {
         newState.oncourse = oncourse;
+        newState.oncourseReceivedAt = action.receivedAt ?? state.oncourseReceivedAt;
       }
 
       // Update event status
@@ -208,6 +216,7 @@ function eventLiveStateReducer(state: EventLiveState, action: EventLiveStateActi
       return {
         ...state,
         oncourse: action.payload,
+        oncourseReceivedAt: action.receivedAt ?? state.oncourseReceivedAt,
       };
     }
 

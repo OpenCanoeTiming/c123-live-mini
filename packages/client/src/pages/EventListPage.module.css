@@ -1,0 +1,14 @@
+/* Event list page layout: vertical rhythm only, tokens only. */
+
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--csk-space-8);
+  padding-block: var(--csk-space-6) var(--csk-space-8);
+}
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--csk-space-4);
+}

@@ -11,8 +11,8 @@
  * separately on BR results; this suite verifies the client renders each
  * run cell independently.
  */
-import { describe, it, expect, afterEach } from 'vitest';
-import { render, screen, cleanup } from '@testing-library/react';
+import { describe, it, expect } from 'vitest';
+import { render, screen, within } from '@testing-library/react';
 import { ResultList } from './ResultList';
 import type { ResultEntry, ResultsResponse } from '../services/api';
 
@@ -52,8 +52,6 @@ function wrap(entries: ResultEntry[]): ResultsResponse {
 }
 
 describe('ResultList — BR per-run status (#162)', () => {
-  afterEach(() => cleanup());
-
   it('renders DNF badge in Run 1 cell when BR1 was DNF but BR2 was clean', () => {
     render(
       <ResultList
@@ -159,11 +157,11 @@ describe('ResultList — BR per-run status (#162)', () => {
   });
 });
 
-describe('ResultList — BR mobile stacked cell (#159)', () => {
-  afterEach(() => cleanup());
+describe('ResultList — BR stacked runs (#159)', () => {
+  // jsdom has no container queries: the mobile stack and the desktop run cells are both in the DOM.
 
-  it('does not render "1." / "2." labels in the mobile stacked cell', () => {
-    const { container } = render(
+  it('does not render "1." / "2." labels next to the stacked runs', () => {
+    render(
       <ResultList
         isBestRun
         data={wrap([
@@ -183,14 +181,12 @@ describe('ResultList — BR mobile stacked cell (#159)', () => {
       />
     );
 
-    // The old `.brRunLabel` spans no longer exist in the mobile stacked cell.
-    const mobileCell = container.querySelector('[class*="brRunsStacked"]');
-    expect(mobileCell).not.toBeNull();
-    expect(mobileCell!.querySelector('[class*="brRunLabel"]')).toBeNull();
+    const athleteRow = screen.getByRole('rowheader', { name: /Novak J\./ }).closest('tr')!;
+    expect(within(athleteRow).queryByText(/^[12]\.$/)).not.toBeInTheDocument();
   });
 
   it('renders a dash placeholder for the missing run slot', () => {
-    const { container } = render(
+    render(
       <ResultList
         isBestRun
         data={wrap([
@@ -210,17 +206,15 @@ describe('ResultList — BR mobile stacked cell (#159)', () => {
       />
     );
 
-    const mobileCell = container.querySelector('[class*="brRunsStacked"]');
-    expect(mobileCell).not.toBeNull();
-    // Missing run 2 slot renders as em-dash placeholder.
-    expect(mobileCell!.textContent).toContain('—');
+    const athleteRow = screen.getByRole('rowheader', { name: /Novak J\./ }).closest('tr')!;
+    // Missing run 2 slot renders as not known (em dash).
+    expect(within(athleteRow).getAllByText('—').length).toBeGreaterThan(0);
+    expect(within(athleteRow).getAllByText('neznámo').length).toBeGreaterThan(0);
   });
 });
 
-describe('ResultList — BR desktop penalty in run columns (#159)', () => {
-  afterEach(() => cleanup());
-
-  it('renders penalty in parens next to the run1 time', () => {
+describe('ResultList — BR penalty after the run time (#159)', () => {
+  it('renders the penalty next to the run 1 time: "(2)" in the stack, a chip on desktop', () => {
     const { container } = render(
       <ResultList
         isBestRun
@@ -244,9 +238,10 @@ describe('ResultList — BR desktop penalty in run columns (#159)', () => {
 
     expect(container.textContent).toContain('85.00');
     expect(container.textContent).toContain('(2)');
+    expect(screen.getByRole('img', { name: 'Penalizace: 2 s' })).toBeInTheDocument();
   });
 
-  it('does not render penalty parens when pen is 0', () => {
+  it('does not render a penalty when pen is 0', () => {
     const { container } = render(
       <ResultList
         isBestRun
@@ -268,5 +263,6 @@ describe('ResultList — BR desktop penalty in run columns (#159)', () => {
       />
     );
     expect(container.textContent).not.toContain('(0)');
+    expect(screen.queryByRole('img', { name: /Penalizace/ })).not.toBeInTheDocument();
   });
 });

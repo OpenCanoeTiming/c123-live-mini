@@ -1,0 +1,68 @@
+/* Navigation band of the event page: page layout only, DS components are never restyled.
+   One grey band (as the DS Event/Detail filters), content in the same column as the
+   EventHeader and the page container (--csk-page-max-width and gutter of PageLayout). */
+
+.nav {
+  container-type: inline-size;
+}
+
+.band {
+  background: var(--csk-color-surface-2);
+  border-bottom: 1px solid var(--csk-color-border);
+}
+
+.inner {
+  display: flex;
+  flex-direction: column;
+  gap: var(--csk-space-2);
+  box-sizing: border-box;
+  width: 100%;
+  max-width: var(--csk-page-max-width);
+  margin-inline: auto;
+  padding: var(--csk-space-2) var(--csk-layout-gutter);
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--csk-space-2) var(--csk-space-3);
+}
+
+.days,
+.rounds {
+  min-width: 0;
+}
+
+.classes {
+  min-width: 0;
+}
+
+/* Between the day switch and the view switch on a wide desktop */
+.classesInline {
+  flex: 1 1 0;
+}
+
+/* The view switch is the BottomBar's job on phones; the BottomBar hides itself at the
+   same container width (768 px), so exactly one of the two is visible. */
+.view {
+  display: none;
+  margin-inline-start: auto;
+}
+
+@container (min-width: 768px) {
+  .view {
+    display: block;
+  }
+}
+
+/* Phones: no empty row or band when there is nothing but the (hidden) view switch */
+@container (max-width: 767.98px) {
+  .row:not(:has(.days, .classes)) {
+    display: none;
+  }
+
+  .band:not(:has(.days, .classes, .rounds)) {
+    display: none;
+  }
+}

@@ -1,0 +1,68 @@
+/* Event card layout: the app's own elements inside the DS Card body, tokens only. */
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--csk-space-3);
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--csk-space-4);
+}
+
+.main {
+  display: flex;
+  flex-direction: column;
+  gap: var(--csk-space-1);
+  flex: 1;
+  min-width: 0;
+}
+
+.title {
+  font-size: var(--csk-text-lg);
+  font-weight: var(--csk-font-weight-bold);
+  line-height: var(--csk-line-height-snug);
+  overflow-wrap: anywhere;
+}
+
+.titleEmphasised {
+  composes: title;
+  font-size: var(--csk-text-xl);
+}
+
+.subtitle {
+  font-size: var(--csk-text-sm);
+  color: var(--csk-color-text-2);
+}
+
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--csk-space-1) var(--csk-space-4);
+  font-size: var(--csk-text-sm);
+  color: var(--csk-color-text-3);
+}
+
+.metaItem {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--csk-space-1);
+}
+
+/* Logo and meta icons keep their size when the text column is narrow (layout only). */
+.fixed {
+  flex-shrink: 0;
+}
+
+.side {
+  display: flex;
+  align-items: center;
+  gap: var(--csk-space-2);
+  flex-shrink: 0;
+}
+
+.chevron {
+  color: var(--csk-color-text-3);
+}
