@@ -7,13 +7,11 @@ import {
   Table,
   type ColumnDef,
 } from '@czechcanoe/rvp-design-system';
-import type { StartlistDisplayRow } from '../services/api';
-import { startColumn, toStartlistRows, type StartColumn, type StartlistTableRow } from '../utils/startlist';
+import type { StartColumnView, StartlistRowView, StartlistView } from '../view/types';
 import styles from './StartlistTable.module.css';
 
 interface StartlistTableProps {
-  entries: StartlistDisplayRow[];
-  isFavorite?: (bib: number, classId: string) => boolean;
+  view: StartlistView;
   onToggleFavorite?: (bib: number, classId: string) => void;
   raceClassId?: string | null;
 }
@@ -25,7 +23,7 @@ const EMPTY = (
   <EmptyState size="sm" title="Startovní listina je prázdná" description="Zatím nebyli přiřazeni žádní závodníci." />
 );
 
-function StartCell({ starts, column }: { starts: string[]; column: StartColumn }) {
+function StartCell({ starts, column }: { starts: string[]; column: StartColumnView }) {
   if (column === 'single') return <span className={styles.time}>{starts[0]}</span>;
   return (
     <span className={styles.runs}>
@@ -47,15 +45,11 @@ function StartCell({ starts, column }: { starts: string[]; column: StartColumn }
  * columns are fixed, so the start list composes the DS Table from BibBadge, StarButton
  * and AthleteName, and the Start column appears only when some entry has a start time.
  */
-export function StartlistTable({ entries, isFavorite, onToggleFavorite, raceClassId = null }: StartlistTableProps) {
-  const rows = useMemo(
-    () => toStartlistRows(entries, { classId: raceClassId, isFavorite }),
-    [entries, raceClassId, isFavorite]
-  );
-  const start = useMemo(() => startColumn(entries), [entries]);
+export function StartlistTable({ view, onToggleFavorite, raceClassId = null }: StartlistTableProps) {
+  const { rows, start } = view;
 
   const columns = useMemo(() => {
-    const cols: ColumnDef<StartlistTableRow>[] = [
+    const cols: ColumnDef<StartlistRowView>[] = [
       { key: 'order', header: 'Poř.', align: 'right', width: SHRINK, cell: (row) => row.order },
       {
         key: 'bib',

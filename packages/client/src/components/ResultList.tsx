@@ -12,9 +12,7 @@ import {
   type ResultRowId,
   type StatusBadgeState,
 } from '@czechcanoe/rvp-design-system';
-import type { ResultsResponse, CategoryInfo, ResultEntry } from '../services/api';
-import type { RunDetailData } from '../hooks/useEventLiveState';
-import { toResultRows, toRunDetail } from '../utils/mapToResultsTable';
+import type { CategoryOptionView, ResultRowView, ResultsView } from '../view/types';
 import { CategoryFilter } from './CategoryFilter';
 
 /** "Detailní" off: rows expand one by one; on: every row is expanded. */
@@ -30,12 +28,11 @@ const NO_ROWS_IN_CATEGORY = (
 );
 
 interface ResultListProps {
-  data: ResultsResponse;
-  isBestRun?: boolean;
+  /** Rows (with their details) and columns of the shown results. */
+  view: ResultsView;
   selectedCatId?: string | null;
   expandedRows?: Set<string>;
   onToggleExpand?: (key: string) => void;
-  detailedCache?: Record<string, RunDetailData>;
   detailedLoading?: Set<string>;
   viewMode?: ViewMode;
   onViewModeChange?: (mode: ViewMode) => void;
@@ -46,10 +43,9 @@ interface ResultListProps {
    *  stay in the DOM input while the parent state has moved on. See #149. */
   searchResetKey?: string;
   // Category
-  categories?: CategoryInfo[];
+  categories?: CategoryOptionView[];
   onCategoryChange?: (catId: string | null) => void;
   // Favorites
-  isFavorite?: (bib: number, classId: string) => boolean;
   onToggleFavorite?: (bib: number, classId: string) => void;
   raceClassId?: string | null;
   showOnlyFavorites?: boolean;
@@ -65,21 +61,17 @@ interface ResultListProps {
 }
 
 const EMPTY_SET = new Set<string>();
-const EMPTY_CACHE: Record<string, RunDetailData> = {};
 
 /**
  * Results of a race: DS ResultsPanel (toolbar · status line) around a
  * ResultsTable whose expanded rows show a RunDetail. Presentational: rows and
- * details come from the mapping seam (utils/mapToResultsTable), all state from
- * the page.
+ * details come as view types (view/types.ts), all state from the page.
  */
 export function ResultList({
-  data,
-  isBestRun = false,
+  view,
   selectedCatId = null,
   expandedRows = EMPTY_SET,
   onToggleExpand,
-  detailedCache = EMPTY_CACHE,
   detailedLoading = EMPTY_SET,
   viewMode = 'simple',
   onViewModeChange,
@@ -87,7 +79,6 @@ export function ResultList({
   searchResetKey,
   categories = [],
   onCategoryChange,
-  isFavorite,
   onToggleFavorite,
   raceClassId = null,
   showOnlyFavorites = false,
@@ -97,25 +88,12 @@ export function ResultList({
   progress,
   receivedAt,
 }: ResultListProps) {
-  const { results, race } = data;
-
-  const mapped = useMemo(
-    () =>
-      toResultRows(results, {
-        raceId: race.raceId,
-        isBestRun,
-        selectedCatId,
-        classId: raceClassId,
-        isFavorite,
-      }),
-    [results, race.raceId, isBestRun, selectedCatId, raceClassId, isFavorite]
-  );
-  const rows = useMemo(() => mapped.map((m) => m.row), [mapped]);
-  const sourceById = useMemo(() => {
-    const map = new Map<ResultRowId, ResultEntry>();
-    for (const m of mapped) map.set(m.row.id, m.source);
+  const rows = useMemo(() => view.rows.map((m) => m.row), [view.rows]);
+  const viewById = useMemo(() => {
+    const map = new Map<ResultRowId, ResultRowView>();
+    for (const m of view.rows) map.set(m.row.id, m);
     return map;
-  }, [mapped]);
+  }, [view.rows]);
 
   const expandedId = useMemo(
     () => (viewMode === 'detailed' ? rows.map((r) => r.id) : [...expandedRows]),
@@ -124,26 +102,20 @@ export function ResultList({
 
   const handleFavoriteChange = useCallback(
     (row: ResultRow) => {
-      const bib = sourceById.get(row.id)?.bib;
+      const bib = viewById.get(row.id)?.bib;
       // A row without a bib has no star (canFavorite: false); the guard keeps the type narrow.
       if (bib != null && raceClassId) onToggleFavorite?.(bib, raceClassId);
     },
-    [sourceById, raceClassId, onToggleFavorite]
+    [viewById, raceClassId, onToggleFavorite]
   );
 
   const renderDetail = useCallback(
     (row: ResultRow) => {
-      const source = sourceById.get(row.id);
-      if (!source) return null;
-      const key = String(row.id);
-      return (
-        <RunDetail
-          {...toRunDetail(source, detailedCache[key] ?? null, isBestRun)}
-          loading={detailedLoading.has(key)}
-        />
-      );
+      const rowView = viewById.get(row.id);
+      if (!rowView) return null;
+      return <RunDetail {...rowView.detail} loading={detailedLoading.has(String(row.id))} />;
     },
-    [sourceById, detailedCache, detailedLoading, isBestRun]
+    [viewById, detailedLoading]
   );
 
   const showCategories = Boolean(onCategoryChange) && categories.length > 0;
@@ -219,7 +191,7 @@ export function ResultList({
     >
       <ResultsTable
         rows={rows}
-        columns={isBestRun ? 'pair' : 'single'}
+        columns={view.columns}
         caption="Výsledky"
         expandedId={expandedId}
         onToggle={onToggleExpand ? (id) => onToggleExpand(String(id)) : undefined}

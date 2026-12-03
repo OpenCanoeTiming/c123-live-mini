@@ -1,11 +1,11 @@
 import { EmptyState, FavoritesToggle, ResultsPanel, SearchInput } from '@czechcanoe/rvp-design-system';
-import type { StartlistDisplayRow } from '../services/api';
+import type { StartlistView } from '../view/types';
 import { shownCount } from '../utils/startlist';
 import { StartlistTable } from './StartlistTable';
 
 interface StartlistPanelProps {
-  /** Entries left after search and favourites-only. */
-  entries: StartlistDisplayRow[];
+  /** Rows left after search and favourites-only. */
+  view: StartlistView;
   /** Entries of the whole start list. */
   total: number;
   /** A search or favourites-only is on: the footer counts the shown entries. */
@@ -14,7 +14,6 @@ interface StartlistPanelProps {
   onSearchChange: (q: string) => void;
   /** Remounts the search so its value resets with the page state (#149). */
   searchResetKey?: string;
-  isFavorite?: (bib: number, classId: string) => boolean;
   onToggleFavorite?: (bib: number, classId: string) => void;
   raceClassId?: string | null;
   showOnlyFavorites?: boolean;
@@ -28,12 +27,11 @@ interface StartlistPanelProps {
  * that matches nobody keeps the toolbar, so it can be cleared in place.
  */
 export function StartlistPanel({
-  entries,
+  view,
   total,
   filtered,
   onSearchChange,
   searchResetKey,
-  isFavorite,
   onToggleFavorite,
   raceClassId = null,
   showOnlyFavorites = false,
@@ -66,12 +64,11 @@ export function StartlistPanel({
           />
         ) : undefined
       }
-      footer={filtered ? shownCount(entries.length, total) : undefined}
+      footer={filtered ? shownCount(view.rows.length, total) : undefined}
     >
-      {entries.length > 0 ? (
+      {view.rows.length > 0 ? (
         <StartlistTable
-          entries={entries}
-          isFavorite={isFavorite}
+          view={view}
           onToggleFavorite={onToggleFavorite}
           raceClassId={raceClassId}
         />

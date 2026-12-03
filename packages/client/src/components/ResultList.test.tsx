@@ -5,8 +5,11 @@ import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ClockProvider, createTestClock } from '@czechcanoe/rvp-design-system';
+import type { ComponentProps } from 'react';
 import { ResultList } from './ResultList';
 import type { CategoryInfo, ResultEntry, ResultsResponse } from '../services/api';
+import type { RunDetailData } from '../hooks/useEventLiveState';
+import { toCategoryOptions, toResultsView } from '../legacy/toView';
 
 // Assertions use roles and visible text only, never DS-internal class names.
 
@@ -48,11 +51,31 @@ const categories: CategoryInfo[] = [
   { catId: 'U23', name: 'U23', firstYear: null, lastYear: null, classIds: [] },
 ] as unknown as CategoryInfo[];
 
+type LegacyResultListProps = Omit<ComponentProps<typeof ResultList>, 'view' | 'categories'> & {
+  data: ResultsResponse;
+  isBestRun?: boolean;
+  detailedCache?: Record<string, RunDetailData>;
+  isFavorite?: (bib: number, classId: string) => boolean;
+  categories?: CategoryInfo[];
+};
+
+/** Input shape only: the legacy fixture reaches ResultList as view types through legacy/toView, as on the page. */
+function LegacyResultList({ data, isBestRun = false, detailedCache, isFavorite, categories, ...props }: LegacyResultListProps) {
+  const view = toResultsView(data, {
+    isBestRun,
+    selectedCatId: props.selectedCatId ?? null,
+    classId: props.raceClassId ?? null,
+    isFavorite,
+    detailedCache,
+  });
+  return <ResultList {...props} view={view} categories={categories && toCategoryOptions(categories)} />;
+}
+
 describe('ResultList search reset behavior (#149)', () => {
   it('changing searchResetKey remounts the SearchInput so its internal value resets', () => {
     const onSearchChange = vi.fn();
     const { rerender } = render(
-      <ResultList data={buildData()} onSearchChange={onSearchChange} searchResetKey="K1M|" />
+      <LegacyResultList data={buildData()} onSearchChange={onSearchChange} searchResetKey="K1M|" />
     );
 
     // The DS SearchInput debounces onChange; the bug was the DOM value lingering after the state moved on.
@@ -60,7 +83,7 @@ describe('ResultList search reset behavior (#149)', () => {
     fireEvent.change(input, { target: { value: 'alp' } });
     expect(input.value).toBe('alp');
 
-    rerender(<ResultList data={buildData()} onSearchChange={onSearchChange} searchResetKey="C1W|" />);
+    rerender(<LegacyResultList data={buildData()} onSearchChange={onSearchChange} searchResetKey="C1W|" />);
 
     const inputAfter = screen.getByPlaceholderText('Hledat závodníka...') as HTMLInputElement;
     expect(inputAfter.value).toBe('');
@@ -69,21 +92,21 @@ describe('ResultList search reset behavior (#149)', () => {
   it('stable searchResetKey preserves user-typed text across rerenders', () => {
     const onSearchChange = vi.fn();
     const { rerender } = render(
-      <ResultList data={buildData()} onSearchChange={onSearchChange} searchResetKey="K1M|" />
+      <LegacyResultList data={buildData()} onSearchChange={onSearchChange} searchResetKey="K1M|" />
     );
 
     const input = screen.getByPlaceholderText('Hledat závodníka...') as HTMLInputElement;
     fireEvent.change(input, { target: { value: 'bet' } });
     expect(input.value).toBe('bet');
 
-    rerender(<ResultList data={buildData()} onSearchChange={onSearchChange} searchResetKey="K1M|" />);
+    rerender(<LegacyResultList data={buildData()} onSearchChange={onSearchChange} searchResetKey="K1M|" />);
 
     const inputAfter = screen.getByPlaceholderText('Hledat závodníka...') as HTMLInputElement;
     expect(inputAfter.value).toBe('bet');
   });
 
   it('names the search field for screen readers', () => {
-    render(<ResultList data={buildData()} onSearchChange={vi.fn()} />);
+    render(<LegacyResultList data={buildData()} onSearchChange={vi.fn()} />);
     expect(screen.getByRole('searchbox', { name: 'Hledat závodníka' })).toBeInTheDocument();
   });
 });
@@ -91,7 +114,7 @@ describe('ResultList search reset behavior (#149)', () => {
 describe('ResultList — table', () => {
   it('shows names, clubs, times, penalties, results and gaps', () => {
     render(
-      <ResultList
+      <LegacyResultList
         data={buildData([
           result({ name: 'Alpha A.', club: 'USK Praha', bib: 1, rnk: 1, time: 8520, pen: 200, total: 8720 }),
           result({ name: 'Beta B.', bib: 2, rnk: 2, time: 9000, pen: 0, total: 9000, totalBehind: '+2.80' }),
@@ -108,7 +131,7 @@ describe('ResultList — table', () => {
 
   it('shows a status as its mark and lists it last', () => {
     render(
-      <ResultList
+      <LegacyResultList
         data={buildData([
           result({ name: 'Out O.', bib: 3, rnk: null, status: 'DNF' }),
           result({ name: 'Alpha A.', bib: 1, rnk: 1, time: 8520, pen: 0, total: 8520 }),
@@ -123,14 +146,14 @@ describe('ResultList — table', () => {
 
   it('expands a row through its toggle with the detail cache key', async () => {
     const onToggleExpand = vi.fn();
-    render(<ResultList data={buildData()} onToggleExpand={onToggleExpand} />);
+    render(<LegacyResultList data={buildData()} onToggleExpand={onToggleExpand} />);
     await userEvent.click(screen.getByRole('button', { name: 'Detail: Beta B.' }));
     expect(onToggleExpand).toHaveBeenCalledWith('R1-2');
   });
 
   it('renders the run detail of an expanded row: loading, then the breakdown, then no data', () => {
     const { rerender } = render(
-      <ResultList
+      <LegacyResultList
         data={buildData()}
         onToggleExpand={vi.fn()}
         expandedRows={new Set(['R1-1'])}
@@ -140,7 +163,7 @@ describe('ResultList — table', () => {
     expect(screen.getByRole('status')).toHaveTextContent('Načítám detail');
 
     rerender(
-      <ResultList
+      <LegacyResultList
         data={buildData()}
         onToggleExpand={vi.fn()}
         expandedRows={new Set(['R1-1'])}
@@ -156,7 +179,7 @@ describe('ResultList — table', () => {
     expect(screen.getByRole('img', { name: 'Branka 4: 2 s, proti proudu' })).toBeInTheDocument();
 
     rerender(
-      <ResultList data={buildData()} onToggleExpand={vi.fn()} expandedRows={new Set(['R1-1'])} detailedCache={{}} />
+      <LegacyResultList data={buildData()} onToggleExpand={vi.fn()} expandedRows={new Set(['R1-1'])} detailedCache={{}} />
     );
     expect(screen.getByText('Detail není k dispozici')).toBeInTheDocument();
   });
@@ -170,7 +193,7 @@ describe('ResultList — table', () => {
       result({ name: 'Beta B.', bib: 2, rnk: 2, catId: 'DM', catRnk: null, time: 9000, pen: 0, total: 9000 }),
     ]);
     render(
-      <ResultList
+      <LegacyResultList
         data={data}
         onToggleExpand={vi.fn()}
         expandedRows={new Set(['R1-1', 'R1-2'])}
@@ -185,7 +208,7 @@ describe('ResultList — table', () => {
   });
 
   it('expands every row in the detailed view', () => {
-    render(<ResultList data={buildData()} onToggleExpand={vi.fn()} viewMode="detailed" />);
+    render(<LegacyResultList data={buildData()} onToggleExpand={vi.fn()} viewMode="detailed" />);
     expect(screen.getByRole('button', { name: 'Detail: Alpha A.' })).toHaveAttribute('aria-expanded', 'true');
     expect(screen.getByRole('button', { name: 'Detail: Beta B.' })).toHaveAttribute('aria-expanded', 'true');
   });
@@ -194,14 +217,14 @@ describe('ResultList — table', () => {
 describe('ResultList — toolbar', () => {
   it('switches the detailed view with "Detailní"', async () => {
     const onViewModeChange = vi.fn();
-    render(<ResultList data={buildData()} viewMode="simple" onViewModeChange={onViewModeChange} />);
+    render(<LegacyResultList data={buildData()} viewMode="simple" onViewModeChange={onViewModeChange} />);
     await userEvent.click(screen.getByRole('switch', { name: 'Detailní' }));
     expect(onViewModeChange).toHaveBeenCalledWith('detailed');
   });
 
   it('offers the category filter in the toolbar', async () => {
     const onCategoryChange = vi.fn();
-    render(<ResultList data={buildData()} categories={categories} onCategoryChange={onCategoryChange} />);
+    render(<LegacyResultList data={buildData()} categories={categories} onCategoryChange={onCategoryChange} />);
     const toolbar = screen.getByRole('group', { name: 'Nástroje tabulky' });
     await userEvent.click(within(toolbar).getByRole('button', { name: /Kategorie/ }));
     await userEvent.click(screen.getByRole('menuitem', { name: /U23/ }));
@@ -210,7 +233,7 @@ describe('ResultList — toolbar', () => {
 
   it('hides the favourites toggle while there are no favourites and the filter is off', () => {
     render(
-      <ResultList data={buildData()} favoritesCount={0} showOnlyFavorites={false} onShowOnlyFavoritesChange={vi.fn()} />
+      <LegacyResultList data={buildData()} favoritesCount={0} showOnlyFavorites={false} onShowOnlyFavoritesChange={vi.fn()} />
     );
     expect(screen.queryByRole('button', { name: /Jen oblíbení/ })).not.toBeInTheDocument();
   });
@@ -218,7 +241,7 @@ describe('ResultList — toolbar', () => {
   it('shows the favourites toggle with the count and switches the filter', async () => {
     const onShowOnlyFavoritesChange = vi.fn();
     render(
-      <ResultList
+      <LegacyResultList
         data={buildData()}
         favoritesCount={3}
         showOnlyFavorites={false}
@@ -234,7 +257,7 @@ describe('ResultList — toolbar', () => {
   it('stars an athlete by bib and race class', async () => {
     const onToggleFavorite = vi.fn();
     render(
-      <ResultList
+      <LegacyResultList
         data={buildData()}
         raceClassId="K1M"
         isFavorite={(bib) => bib === 1}
@@ -249,7 +272,7 @@ describe('ResultList — toolbar', () => {
   it('does not expand the row when the star is clicked', async () => {
     const onToggleExpand = vi.fn();
     render(
-      <ResultList
+      <LegacyResultList
         data={buildData()}
         raceClassId="K1M"
         isFavorite={() => false}
@@ -263,14 +286,14 @@ describe('ResultList — toolbar', () => {
   });
 
   it('has no stars without a race class', () => {
-    render(<ResultList data={buildData()} raceClassId={null} isFavorite={() => false} onToggleFavorite={vi.fn()} />);
+    render(<LegacyResultList data={buildData()} raceClassId={null} isFavorite={() => false} onToggleFavorite={vi.fn()} />);
     expect(screen.queryByRole('button', { name: /Oblíbený/ })).not.toBeInTheDocument();
   });
 });
 
 describe('ResultList — empty states', () => {
   it('keeps the toolbar and says so when the search or favourites leave no rows', () => {
-    render(<ResultList data={buildData([])} onSearchChange={vi.fn()} />);
+    render(<LegacyResultList data={buildData([])} onSearchChange={vi.fn()} />);
     expect(screen.getByText('Žádné výsledky')).toBeInTheDocument();
     expect(screen.getByText('Zkuste upravit hledání nebo filtry.')).toBeInTheDocument();
     expect(screen.getByRole('searchbox')).toBeInTheDocument();
@@ -278,7 +301,7 @@ describe('ResultList — empty states', () => {
 
   it('keeps the toolbar with the category filter when the category has no rows', () => {
     render(
-      <ResultList
+      <LegacyResultList
         data={buildData([])}
         selectedCatId="U23"
         categories={categories}
@@ -293,7 +316,7 @@ describe('ResultList — empty states', () => {
   });
 
   it('without rows and without a toolbar shows that results come later', () => {
-    render(<ResultList data={buildData([])} />);
+    render(<LegacyResultList data={buildData([])} />);
     expect(screen.getByText('Zatím žádné výsledky')).toBeInTheDocument();
     expect(screen.getByText('Výsledky se zobrazí po zahájení závodu.')).toBeInTheDocument();
   });
@@ -304,7 +327,7 @@ describe('ResultList — status line (MIGRATION note d)', () => {
     const clock = createTestClock({ now: 100_000 });
     render(
       <ClockProvider clock={clock}>
-        <ResultList data={buildData()} state="provisional" progress="po 2. jízdě · 8 z 24 v cíli" receivedAt={95_000} />
+        <LegacyResultList data={buildData()} state="provisional" progress="po 2. jízdě · 8 z 24 v cíli" receivedAt={95_000} />
       </ClockProvider>
     );
     expect(screen.getByText('Předběžné')).toBeInTheDocument();
@@ -313,7 +336,7 @@ describe('ResultList — status line (MIGRATION note d)', () => {
   });
 
   it('has no data age when the page does not follow the event live', () => {
-    render(<ResultList data={buildData()} progress="1 z 2 v cíli" />);
+    render(<LegacyResultList data={buildData()} progress="1 z 2 v cíli" />);
     expect(screen.getByText(/1 z 2 v cíli/)).toBeInTheDocument();
     expect(screen.queryByText(/aktualizováno/)).not.toBeInTheDocument();
   });
