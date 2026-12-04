@@ -581,8 +581,9 @@ async function main() {
   // Step 3: the first tab, every day, class and round; the calendar tab.
   const firstProblems = []
   const rounds = await walk(first.page, 'tab 1', data, (d) => firstProblems.push(d))
+  let dropped = null
   if (o.selfTest) {
-    const dropped = await first.page.evaluate(() => window.__dropped)
+    dropped = await first.page.evaluate(() => window.__dropped)
     log(`self-test: dropped on its way to the first tab: ${dropped ?? 'nothing (no such frame arrived)'}`)
   }
   await intact(first, 'tab 1')
@@ -606,15 +607,20 @@ async function main() {
     }
   }
   await browser.close()
-  return o.selfTest ? finishSelfTest(firstProblems) : finish()
+  return o.selfTest ? finishSelfTest(firstProblems, dropped) : finish()
 }
 
-function finishSelfTest(firstProblems) {
+function finishSelfTest(firstProblems, dropped) {
   const shown = firstProblems.slice(0, MAX_PRINTED)
   log(`self-test: the first tab differs from the on-site tables in ${firstProblems.length} places`)
   for (const d of shown) log(`  ${d}`)
   if (firstProblems.length > MAX_PRINTED) log(`  ... ${firstProblems.length - MAX_PRINTED} more`)
   const freshOk = !problems.some((p) => p.startsWith('step 4'))
+  // Only a frame that was really dropped can explain a difference of the first tab (review of #326, note 3).
+  if (dropped === null) {
+    log('FAIL: no stream frame was dropped, so the self-test proves nothing')
+    process.exit(1)
+  }
   if (firstProblems.length > 0 && freshOk) {
     log('PASS: the dropped frame was reported as a difference, and the fresh tab agrees with the on-site tables')
     process.exit(0)
