@@ -139,6 +139,20 @@ describe('the category filter', () => {
     ]);
   });
 
+  it('offers a category the class does not list once its Standing arrives, labelled by its id, after the listed ones', () => {
+    const state = finalState().store.getState();
+    const [classId, cls] = [...state.classes].find(([, c]) => c.ageCategories.state === 'known')!;
+    const listed = cls.ageCategories.state === 'known' ? cls.ageCategories.value : [];
+    // The class lists only SEN; the entries carry U23 too, whose Standing is published.
+    const unlisted = { ...cls, ageCategories: { ...cls.ageCategories, value: listed.filter((c) => c.ageCategoryId === 'SEN') } };
+    const sel = selectResults({ ...state, classes: new Map([...state.classes, [classId, unlisted]]) }, 'f-31', { ...NONE, catId: 'U23' });
+    expect(sel.categories).toEqual([
+      { id: 'SEN', label: 'Senioři' },
+      { id: 'U23', label: 'U23' },
+    ]);
+    expect(sel.catId).toBe('U23');
+  });
+
   it("shows the category's Standing as delivered: its own ranks, its unplaced entries after the placed", () => {
     const sel = selectResults(finalState().store.getState(), 'f-31', { ...NONE, catId: 'U23' });
     expect(sel.catId).toBe('U23');

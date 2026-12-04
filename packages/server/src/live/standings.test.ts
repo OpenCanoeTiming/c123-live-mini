@@ -67,19 +67,43 @@ const BR2 = 'K1M_BR2_6'
 const second = (siblingPhaseId: string | null): PairRole => ({ role: 'second', siblingPhaseId, combination: 'best' })
 
 describe('standings: scopes and keys (§5 step 1)', () => {
-  it('publishes a duration phase standing for the class and one per age category the class has', () => {
+  it('publishes a duration phase standing for the class and one per age category its entries carry', () => {
     const s = assembleStandings(
-      { phase: phase(BR1), ageCategories: ['DM', 'DS'], attempts: [row(BR1, { bib: '1', placement: { rank: 1, order: 1 }, outcome: known(duration(80)), category: 'DM' })] },
+      { phase: phase(BR1), attempts: [row(BR1, { bib: '1', placement: { rank: 1, order: 1 }, outcome: known(duration(80)), category: 'DM' })] },
       NOW,
     )
-    expect(s.map((x) => x.standingKey).sort()).toEqual([`phase:${BR1}/DM`, `phase:${BR1}/DS`, `phase:${BR1}/all`])
+    expect(s.map((x) => x.standingKey).sort()).toEqual([`phase:${BR1}/DM`, `phase:${BR1}/all`])
     expect(byKey(s, `phase:${BR1}/all`)).toMatchObject({ classId: 'K1M', scope: { kind: 'phase', phaseId: BR1 }, ageCategoryId: null })
     expect(byKey(s, `phase:${BR1}/DM`)?.ageCategoryId).toBe('DM')
   })
 
+  it('takes the categories from the entries, placed or unplaced, and puts an entry of no known category in none', () => {
+    const s = assembleStandings(
+      {
+        phase: phase(BR2, { pair: second(BR1) }),
+        attempts: [
+          row(BR2, { bib: '1', placement: { rank: 1, order: 1 }, pairTotal: 80, outcome: known(duration(80)), category: 'PZ' }),
+          row(BR2, { bib: '2', status: 'dns', category: 'DS' }),
+          row(BR2, { bib: '3', placement: { rank: 2, order: 2 }, pairTotal: 81, outcome: known(duration(81)), category: null }),
+        ],
+      },
+      NOW,
+    )
+    expect(s.map((x) => x.standingKey).sort()).toEqual([
+      `pair:${BR2}/DS`,
+      `pair:${BR2}/PZ`,
+      `pair:${BR2}/all`,
+      `phase:${BR2}/DS`,
+      `phase:${BR2}/PZ`,
+      `phase:${BR2}/all`,
+    ])
+    expect(byKey(s, `pair:${BR2}/PZ`)?.entries.map((e) => [e.bib, e.rank])).toEqual([['1', 1]])
+    expect(byKey(s, `phase:${BR2}/DS`)?.entries.map((e) => [e.bib, e.rank])).toEqual([['2', null]])
+  })
+
   it('publishes no pair standing while the second Phase’s siblingPhaseId is null', () => {
     const s = assembleStandings(
-      { phase: phase(BR2, { pair: second(null) }), ageCategories: [], attempts: [row(BR2, { bib: '1', placement: { rank: 1, order: 1 }, pairTotal: 80 })] },
+      { phase: phase(BR2, { pair: second(null) }), attempts: [row(BR2, { bib: '1', placement: { rank: 1, order: 1 }, pairTotal: 80 })] },
       NOW,
     )
     expect(s.map((x) => x.scope.kind)).toEqual(['phase'])
@@ -87,7 +111,7 @@ describe('standings: scopes and keys (§5 step 1)', () => {
 
   it('publishes the pair standing, keyed by the second Phase and naming both, once siblingPhaseId is known', () => {
     const s = assembleStandings(
-      { phase: phase(BR2, { pair: second(BR1) }), ageCategories: [], attempts: [row(BR2, { bib: '1', placement: { rank: 1, order: 1 }, pairTotal: 80 })] },
+      { phase: phase(BR2, { pair: second(BR1) }), attempts: [row(BR2, { bib: '1', placement: { rank: 1, order: 1 }, pairTotal: 80 })] },
       NOW,
     )
     expect(byKey(s, `pair:${BR2}/all`)?.scope).toEqual({ kind: 'pair', firstPhaseId: BR1, secondPhaseId: BR2 })
@@ -98,7 +122,6 @@ describe('standings: scopes and keys (§5 step 1)', () => {
     const s = assembleStandings(
       {
         phase: phase(X4, { scoringKind: 'ordinal', heats: true, stage: 'quarter-final' }),
-        ageCategories: ['DM'],
         attempts: [
           row(X4, { bib: '4', heat: 2, placement: { rank: 1, order: 1 }, category: 'DM' }),
           row(X4, { bib: '3', heat: 1, placement: { rank: 2, order: 2 }, category: 'DM' }),
@@ -119,7 +142,6 @@ describe('standings: scopes and keys (§5 step 1)', () => {
     const s = assembleStandings(
       {
         phase: phase(XER, { classId: 'MX1', kind: 'classification', scoringKind: 'ordinal', stage: 'classification' }),
-        ageCategories: [],
         attempts: [],
         classification: {
           rows: [
@@ -141,7 +163,7 @@ describe('standings: scopes and keys (§5 step 1)', () => {
 
   it('serves no anomalies on any standing', () => {
     const s = assembleStandings(
-      { phase: phase(BR2, { pair: second(BR1) }), ageCategories: ['DM'], attempts: [row(BR2, { bib: '1', placement: { rank: 1, order: 1 }, pairTotal: 80, category: 'DM' })] },
+      { phase: phase(BR2, { pair: second(BR1) }), attempts: [row(BR2, { bib: '1', placement: { rank: 1, order: 1 }, pairTotal: 80, category: 'DM' })] },
       NOW,
     )
     expect(s.length).toBeGreaterThan(0)
@@ -154,7 +176,6 @@ describe('standings: whole-class entries (§5 steps 2, 3)', () => {
     const s = assembleStandings(
       {
         phase: phase(BR1),
-        ageCategories: [],
         attempts: [
           row(BR1, { bib: '1', placement: { rank: 2, order: 2 }, outcome: known(duration(79)) }),
           row(BR1, { bib: '2', placement: { rank: 1, order: 1 }, outcome: known(duration(81)) }),
@@ -172,7 +193,6 @@ describe('standings: whole-class entries (§5 steps 2, 3)', () => {
     const s = assembleStandings(
       {
         phase: phase(BR1),
-        ageCategories: [],
         attempts: [
           row(BR1, { bib: '10', status: 'dnf', outcome: known({ kind: 'no-result', status: 'dnf' }) }),
           row(BR1, { bib: '9', status: 'dnf' }),
@@ -201,7 +221,6 @@ describe('standings: whole-class entries (§5 steps 2, 3)', () => {
     const s = assembleStandings(
       {
         phase: phase(BR1),
-        ageCategories: [],
         attempts: [
           row(BR1, { bib: '1', placement: { rank: 1, order: 1 }, outcome: known(duration(80)) }),
           row(BR1, { bib: '2', placement: { rank: 2, order: 2 }, outcome: { state: 'unavailable', reason: 'not-applicable' } }),
@@ -216,7 +235,6 @@ describe('standings: whole-class entries (§5 steps 2, 3)', () => {
     const s = assembleStandings(
       {
         phase: phase(BR2, { pair: second(BR1) }),
-        ageCategories: [],
         attempts: [row(BR2, { bib: '1', placement: { rank: 1, order: 1 }, pairTotal: 80, outcome: known({ kind: 'running', elapsedSeconds: 12, penaltySeconds: 0 }) })],
       },
       NOW,
@@ -235,7 +253,7 @@ describe('standings: age categories (§5 step 4)', () => {
     row(BR1, { bib: '64', status: 'dnf', category: 'ZM' }),
     row(BR1, { bib: '63', status: 'dns', category: 'DS' }),
   ]
-  const s = assembleStandings({ phase: phase(BR1), ageCategories: ['ZM', 'DS'], attempts }, NOW)
+  const s = assembleStandings({ phase: phase(BR1), attempts }, NOW)
 
   it('numbers entries tied on class rank consecutively, by position in class order', () => {
     expect(byKey(s, `phase:${BR1}/ZM`)?.entries.slice(0, 3).map((e) => [e.bib, e.rank, e.order])).toEqual([
@@ -266,7 +284,7 @@ describe('standings: flags and behindSeconds (§5 steps 5, 6)', () => {
     const b = row(BR2, { bib: '2', placement: { rank: 2, order: 2 }, pairTotal: 81, underReview: true })
     b.attempt.pairTotal = known(81, true)
     const c = row(BR2, { bib: '3', placement: { rank: 3, order: 3 }, pairTotal: 82, outcome: known(duration(41), true) })
-    const s = assembleStandings({ phase: phase(BR2, { pair: second(BR1) }), ageCategories: [], attempts: [a, b, c] }, NOW)
+    const s = assembleStandings({ phase: phase(BR2, { pair: second(BR1) }), attempts: [a, b, c] }, NOW)
     expect(byKey(s, `pair:${BR2}/all`)?.entries.map((e) => [e.provisional, e.underReview])).toEqual([
       [false, false],
       [true, true],
@@ -278,7 +296,6 @@ describe('standings: flags and behindSeconds (§5 steps 5, 6)', () => {
     const s = assembleStandings(
       {
         phase: phase(BR2, { pair: second(BR1) }),
-        ageCategories: [],
         attempts: [
           row(BR2, { bib: '1', placement: { rank: 1, order: 1 }, pairTotal: 80, outcome: known(duration(95)) }),
           row(BR2, { bib: '2', placement: { rank: 2, order: 2 }, pairTotal: 81.25, outcome: known(duration(81.25)) }),
@@ -295,7 +312,6 @@ describe('standings: flags and behindSeconds (§5 steps 5, 6)', () => {
     const s = assembleStandings(
       {
         phase: phase(BR1),
-        ageCategories: [],
         attempts: [
           row(BR1, { bib: '1', placement: { rank: 1, order: 1 }, outcome: known(duration(95)) }),
           row(BR1, { bib: '2', placement: { rank: 2, order: 2 }, outcome: known(duration(100.7)) }),
@@ -310,12 +326,12 @@ describe('standings: flags and behindSeconds (§5 steps 5, 6)', () => {
 describe('publishable: a standing is pushed only when its serialised form changes (§5 step 1)', () => {
   const placed = (outcome: Observed<Outcome>) =>
     assembleStandings(
-      { phase: phase(BR1), ageCategories: [], attempts: [row(BR1, { bib: '1', placement: { rank: 1, order: 1 }, outcome })] },
+      { phase: phase(BR1), attempts: [row(BR1, { bib: '1', placement: { rank: 1, order: 1 }, outcome })] },
       LATER,
     )[0]
 
   it('publishes a standing first at its first entry', () => {
-    const empty = assembleStandings({ phase: phase(BR1), ageCategories: [], attempts: [] }, NOW)
+    const empty = assembleStandings({ phase: phase(BR1), attempts: [] }, NOW)
     expect(empty.every((s) => publishable(undefined, s) === undefined)).toBe(true)
     expect(publishable(undefined, placed(known(duration(80))))).toBeDefined()
   })

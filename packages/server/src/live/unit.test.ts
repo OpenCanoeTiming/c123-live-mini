@@ -152,6 +152,33 @@ describe('ingest unit', () => {
     expect(standingKeys(messages)).toEqual([`phase:${BR1}/DM`, `phase:${BR1}/all`])
   })
 
+  it('publishes the age-category standings of the categories the entries carry, not of those the class lists', async () => {
+    await h.push({ kind: 'class', classId: 'K1M', body: { code: 'K1M', name: 'Muži', discipline: 'slalom', ageCategories: [{ ageCategoryId: 'PZK', name: 'PZK' }] } })
+    await h.push({
+      kind: 'entry',
+      entryId: 'e9',
+      body: { classId: 'K1M', displayName: 'NOVAK Jan', isTeam: false, club: null, nation: null, ageCategoryId: 'PZ', eventBib: null, members: [] },
+    })
+    const messages = await h.push({ kind: 'attempt', phaseId: BR1, bib: '9', body: finished('9', 1, 90) })
+    expect(standingKeys(messages)).toEqual([`phase:${BR1}/PZ`, `phase:${BR1}/all`])
+    expect((await h.store.listStandings(h.eventId)).map((s) => s.standingKey).sort()).toEqual([`phase:${BR1}/PZ`, `phase:${BR1}/all`])
+  })
+
+  it('keeps an age-category standing published, emptied, once its last entry is removed', async () => {
+    await h.push({
+      kind: 'entry',
+      entryId: 'e9',
+      body: { classId: 'K1M', displayName: 'NOVAK Jan', isTeam: false, club: null, nation: null, ageCategoryId: 'PZ', eventBib: null, members: [] },
+    })
+    await h.push({ kind: 'attempt', phaseId: BR1, bib: '9', body: finished('9', 1, 90) })
+    const messages = await h.push({ kind: 'attempt-delete', phaseId: BR1, bib: '9' })
+    expect(standingKeys(messages)).toEqual([`phase:${BR1}/PZ`, `phase:${BR1}/all`])
+    expect((await h.store.listStandings(h.eventId)).map((s) => [s.standingKey, s.entries]).sort()).toEqual([
+      [`phase:${BR1}/PZ`, []],
+      [`phase:${BR1}/all`, []],
+    ])
+  })
+
   it('removes an Attempt and its standing entries on an Attempt delete, the emptied standing staying published', async () => {
     await h.push({ kind: 'attempt', phaseId: BR1, bib: '9', body: finished('9', 1, 90) })
     const messages = await h.push({ kind: 'attempt-delete', phaseId: BR1, bib: '9' })

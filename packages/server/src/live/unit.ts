@@ -190,8 +190,6 @@ async function refresh(tx: LiveStoreWriter, eventId: string, phaseIds: string[],
     // A standing is published no earlier than its Phase (§5 step 1).
     const phase = await tx.getPhase(eventId, phaseId)
     if (phase === undefined) continue
-    const cls = await tx.getClass(eventId, phase.classId)
-    const categories = cls?.ageCategories.state === 'known' ? cls.ageCategories.value.map((c) => c.ageCategoryId) : []
     const entries = new Map((await tx.listEntries(eventId, phase.classId)).map((e) => [e.entryId, e]))
     const attempts = (await tx.listAttempts(eventId, phaseId)).map((attempt): StandingAttempt => {
       const entryId = attempt.entry.state === 'known' ? attempt.entry.value.entryId : undefined
@@ -200,7 +198,7 @@ async function refresh(tx: LiveStoreWriter, eventId: string, phaseIds: string[],
     })
     const classification = phase.kind === 'classification' ? await tx.getClassification(eventId, phaseId) : undefined
     const assembled = new Map(
-      assembleStandings({ phase, ageCategories: categories, attempts, classification }, ingestTime).map((s) => [s.standingKey, s]),
+      assembleStandings({ phase, attempts, classification }, ingestTime).map((s) => [s.standingKey, s]),
     )
     const published = new Map((await phaseStandings(tx, eventId, phaseId)).map((s) => [s.standingKey, s]))
     const keys = [...new Set([...published.keys(), ...assembled.keys()])].sort()

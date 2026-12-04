@@ -27,8 +27,6 @@ export interface StandingAttempt {
 
 export interface StandingFacts {
   phase: LivePhase
-  /** The age categories the class has (Class.ageCategories). */
-  ageCategories: readonly string[]
   attempts: readonly StandingAttempt[]
   /** A classification Phase's stored rows (§8.3). */
   classification?: ClassificationPut
@@ -211,7 +209,9 @@ export function assembleStandings(facts: StandingFacts, ingestTime: Timestamp): 
   const withCategories = (scope: StandingScope, rows: Row[]) => {
     out.push(standing(phase, scope, null, withBehind(rows, duration), ingestTime))
     if (!duration) return
-    for (const category of facts.ageCategories) {
+    // The categories the standing's entries carry, never Class.ageCategories (§5 step 1).
+    const categories = new Set(rows.flatMap((r) => (r.source.ageCategoryId === null ? [] : [r.source.ageCategoryId])))
+    for (const category of categories) {
       out.push(standing(phase, scope, category, withBehind(categoryRows(rows, category), duration), ingestTime))
     }
   }
