@@ -63,7 +63,7 @@ curl -sS -X POST -H "Content-Type: application/json" \
 
 ## Hosted check of the new line on staging
 
-How the rebuild's line gets onto `staging`, how an event is created there and how the tier-4 checks run against the hosted service (#303). It never touches `production`, a Railway setting, variable, volume or domain, and deploys nothing by command.
+How the rebuild's line gets onto `staging`, how an event is created there and how the tier-4 checks run against the hosted service (#303). It never touches `production`, a Railway setting, variable, volume or domain, and changes no Railway state by command: the only deploy is the one the host starts by itself after the push of step 1.
 
 **1. Bring `staging` to `main`.** `staging` is not an ancestor of `main`, so merge `main` into it with `main`'s tree, without force:
 
@@ -80,10 +80,10 @@ Only a `main` commit whose CI run is green (no CI runs on `staging`, see "Enviro
 
 ```bash
 railway ssh --service c123-live-mini --environment staging -- \
-  "cd /app && npm run -s live:provision -w @c123-live-mini/server -- --organiser 'TEST <issue>' --name 'TEST <what it checks>'" > provision.txt
+  "cd /app && npm run -s live:provision -w @c123-live-mini/server -- --organiser 'TEST <issue>' --name 'TEST <what it checks>'" > <tmp>/provision.txt
 ```
 
-Name a test event so that it reads as a test. Keep the key out of GitHub (issue comments, PRs, logs you paste): it is the event's write credential. The service may be asleep (serverless sleep); `curl $URL/health` wakes it.
+Name a test event so that it reads as a test. Keep the key out of GitHub (issue comments, PRs, logs you paste, files in the repository): it is the event's write credential, so the output goes to a temporary directory outside the checkout. `live:provision` runs `tsx`, a dev dependency; it works because the built image keeps dev dependencies. If the build ever prunes them, run the compiled CLI instead: `node packages/server/dist/live/provision-cli.js --organiser … --name …`. The service may be asleep (serverless sleep); `curl $URL/health` wakes it.
 
 **3. Feed it and check it.** The recipes of CLAUDE.md ("Check against a recording", "Check on a recording with the client open") with the staging address in place of the local service; nothing else changes. One event serves both checks: start `check:race` on the empty event, then the replay, then `check:live` with the replay's on-site and player ports:
 
@@ -94,7 +94,7 @@ npm run check:race -- --live $URL --event <eventId> --state-dir <tmp>/state     
 npm run check:live -- --onsite http://127.0.0.1:<onsite port> --live $URL --event <eventId> --player http://127.0.0.1:<control port>
 ```
 
-**4. The stream through the host.** A heartbeat frame comes every 15 s and carries `serverTime`; through the host's proxy each one must arrive within about 2 s of it, also through long idle stretches (a proxy that buffers or cuts idle connections shows here):
+**4. The stream through the host.** A heartbeat frame comes every 15 s and carries `serverTime`; through the host's proxy each one must arrive within about 2 s of it, also through long idle stretches (a proxy that buffers or cuts idle connections shows here; `date +%3N` is GNU, on macOS use `gdate`):
 
 ```bash
 curl -sN -H 'Accept: text/event-stream' "$URL/public/events/<eventId>/stream" \
