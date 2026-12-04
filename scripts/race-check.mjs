@@ -14,6 +14,7 @@
 //     appears in --state-dir). Neither tab is reloaded or navigated by address: the page tokens are checked before every later read.
 //  2. While the replay runs: every --sample seconds (default 4) reads the on-course panel. Every rider shown must be in the on-site
 //     /api/oncourse set of a moment within --tolerance seconds (default 15) of the sample, and some running time must have moved.
+//     Samples taken before the bridge first reports pendingResources 0 (its initial push burst, #295) are not judged for membership.
 //  3. When the player has ended, the bridge has nothing pending and asOfSeq of the live service has not moved for --settle seconds
 //     (default 30): walks every day, class and round in the first tab by clicks, and compares each result table with the on-site
 //     standings and each start list with the on-site attempts. The calendar tab must show the event under "live".
@@ -439,6 +440,7 @@ async function main() {
   const status0 = await need(player, '/status')
   if (status0.speed !== SPEED) usage(`the player runs at speed ${status0.speed}; this script runs at ${SPEED} (dev-env --speed ${SPEED})`)
   log(`replay running: on-site ${onsite}, player ${player}`)
+  const replayStart = Date.now()
 
   // Step 2: the on-course panel against the on-site set, while the replay runs.
   const sampleProblems = []
@@ -460,12 +462,22 @@ async function main() {
     }
     return names.get(entryId) ?? '—'
   }
+  // The bridge's first push burst (about 1180 resources, one request at a time; a full re-push measured 19.7 s in #295, ruled no
+  // finding by package 3) delays everything behind it, the on-course set included, by more than the tolerance at this speed.
+  // Membership is therefore judged only for samples taken after the bridge first reports pendingResources 0 (after it has
+  // reported some); the earlier samples are counted and skipped. The tolerance is not widened and no rider is special-cased.
+  let sawPending = false
+  let drainedAt = null
+  let skipped = 0
   let stopPolling = false
   const keysOf = (r) => Promise.all(r.attempts.map(async (a) => `${a.bib}|${await nameOf(a)}`))
   const poller = (async () => {
     while (!stopPolling) {
       const t = Date.now()
-      const [a, b] = await Promise.all([get(onsite, '/api/oncourse'), get(o.live, `${eventPath}/oncourse`)])
+      const [a, b, src] = await Promise.all([get(onsite, '/api/oncourse'), get(o.live, `${eventPath}/oncourse`), get(onsite, '/api/sources')])
+      const pending = src.body?.live?.pendingResources
+      if (pending > 0) sawPending = true
+      if (drainedAt === null && sawPending && pending === 0) drainedAt = Date.now()
       if (a.body) polls.push({ t, keys: new Set(await keysOf(a.body)), liveKeys: new Set(b.body ? await keysOf(b.body) : []) })
       if (polls.length > 1000) polls.shift()
       await sleep(300)
@@ -482,6 +494,10 @@ async function main() {
   // service's own set had it in the window (which side of the bridge the difference is on).
   const queue = []
   const judge = ({ n, t0, t1, riders }) => {
+    if (drainedAt === null || t0 < drainedAt) {
+      skipped++
+      return
+    }
     const win = polls.filter((p) => p.t >= t0 - o.tolerance * 1000 && p.t <= t1 + o.tolerance * 1000)
     const allowed = new Set(win.flatMap((p) => [...p.keys]))
     const inLive = new Set(win.flatMap((p) => [...p.liveKeys]))
@@ -513,6 +529,8 @@ async function main() {
     }
     await sleep(o.tolerance * 1000 + 1000)
     while (queue.length > 0) judge(queue.shift())
+    log(drainedAt === null ? 'step 2: the bridge never reported pendingResources 0 after a burst: no sample judged' : `step 2: the bridge first drained ${Math.round((drainedAt - replayStart) / 1000)} s after the start of the replay; ${skipped} of ${samples} samples taken before it were not judged for membership`)
+    if (drainedAt === null) fail('step 2', 'no drain of the bridge was seen, so no sample could be judged')
     for (const p of sampleProblems) fail('step 2', p)
     if (samples === 0 || moved === 0) fail('step 2', `no running time moved between two samples (${samples} samples)`)
     log(`${sampleProblems.length === 0 && moved > 0 ? 'ok  ' : 'DIFF'} step 2: ${samples} samples, ${moved} running times moved, ${sampleProblems.length} riders outside the on-site set`)
