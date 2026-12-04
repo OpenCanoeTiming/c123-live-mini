@@ -13,9 +13,9 @@ For deep architecture see [ARCHITECTURE.md](ARCHITECTURE.md). For historical deb
 | **staging** | `staging` | https://c123-live-mini-staging.up.railway.app | `staging` | ✅ live |
 | **production** | `production` | https://c123-live-mini.up.railway.app | `production` | ✅ live |
 
-**Auto-deploy flow:** push to `staging` → GitHub Actions CI runs `npm ci && npm run build && npm test` → on green, Railway auto-deploys staging. `main` is the clean PR-merged trunk and does **not** trigger any deploy. Production deploys from the `production` branch only. Standard promotion path: feature branch → PR → `main` → fast-forward to `production` (release PR or direct ff). Use `staging` freely for WIP / experimental deploys; nothing on `staging` is considered authoritative — it can be force-pushed or reset at any time.
+**Auto-deploy flow:** a push to `staging` deploys staging at once: GitHub Actions CI (`.github/workflows/ci.yml`) runs on pushes and pull requests to `main` and `production` only, so no check runs on `staging` and nothing waits for one (seen on 2026-12-04, #303). Run CI where it runs: bring to `staging` only a commit whose CI run on `main` is green. `main` is the clean PR-merged trunk and does **not** trigger any deploy. Production deploys from the `production` branch only. Standard promotion path: feature branch → PR → `main` → fast-forward to `production` (release PR or direct ff). Nothing on `staging` is considered authoritative; during the rebuild it is never force-pushed (bring it to `main` by a merge, see "Hosted check of the new line on staging").
 
-Railway has **Wait for CI = ON** on both environments, so a failed CI check blocks the deploy.
+Railway has **Wait for CI = ON** (`checkSuites`) on both environments. On `production` CI runs, so a failed CI check blocks the deploy; on `staging` there is no check to wait for.
 
 **Serverless sleep:** enabled. After ~10 min of no traffic, the container sleeps. First request after sleep has cold-start latency ~5–10 s (Nixpacks wake + Node boot + SQLite open). During a live race this is a non-issue because traffic is continuous.
 
@@ -58,6 +58,52 @@ curl -sS -X POST -H "Content-Type: application/json" \
   -w "\nHTTP %{http_code}\n" "$URL/api/v1/admin/events"
 # expect: 401 Unauthorized (no X-Master-Key header)
 ```
+
+---
+
+## Hosted check of the new line on staging
+
+How the rebuild's line gets onto `staging`, how an event is created there and how the tier-4 checks run against the hosted service (#303). It never touches `production`, a Railway setting, variable, volume or domain, and deploys nothing by command.
+
+**1. Bring `staging` to `main`.** `staging` is not an ancestor of `main`, so merge `main` into it with `main`'s tree, without force:
+
+```bash
+git fetch origin
+C=$(git commit-tree 'origin/main^{tree}' -p origin/staging -p origin/main -m "chore: bring staging to main")
+git diff --stat $C origin/main   # prints nothing: the merge has main's tree
+git push origin $C:refs/heads/staging
+```
+
+Only a `main` commit whose CI run is green (no CI runs on `staging`, see "Environments"). Railway deploys the push by itself. Watch it read-only: the build log has no `401`/`403` at `npm ci` (the project variable `NODE_AUTH_TOKEN` reads `@opencanoetiming` and `@czechcanoe`), the deploy log lists the migrations it applied and `Server listening`, and `/health` answers 200. The legacy rows stay readable at `/api/v1/events/{id}` until the legacy code is deleted.
+
+**2. Provision one event** in the service's shell (Railway CLI logged in, `railway link` to project `skvs-live-mini`, environment `staging`). It runs the same command as locally on the service's own database (`DATABASE_PATH=/data/live-mini.db` is set there) and prints `eventId`, `organiserId` and the key:
+
+```bash
+railway ssh --service c123-live-mini --environment staging -- \
+  "cd /app && npm run -s live:provision -w @c123-live-mini/server -- --organiser 'TEST <issue>' --name 'TEST <what it checks>'" > provision.txt
+```
+
+Name a test event so that it reads as a test. Keep the key out of GitHub (issue comments, PRs, logs you paste): it is the event's write credential. The service may be asleep (serverless sleep); `curl $URL/health` wakes it.
+
+**3. Feed it and check it.** The recipes of CLAUDE.md ("Check against a recording", "Check on a recording with the client open") with the staging address in place of the local service; nothing else changes. One event serves both checks: start `check:race` on the empty event, then the replay, then `check:live` with the replay's on-site and player ports:
+
+```bash
+URL=https://c123-live-mini-staging.up.railway.app
+npm run check:race -- --live $URL --event <eventId> --state-dir <tmp>/state                                  # own terminal
+(cd ../c123-server && node scripts/dev-env.mjs --recording 2026-04-18-jarni-so-odp --speed 15 --state-dir <tmp>/state --live-url $URL --live-key <key>)
+npm run check:live -- --onsite http://127.0.0.1:<onsite port> --live $URL --event <eventId> --player http://127.0.0.1:<control port>
+```
+
+**4. The stream through the host.** A heartbeat frame comes every 15 s and carries `serverTime`; through the host's proxy each one must arrive within about 2 s of it, also through long idle stretches (a proxy that buffers or cuts idle connections shows here):
+
+```bash
+curl -sN -H 'Accept: text/event-stream' "$URL/public/events/<eventId>/stream" \
+  | while IFS= read -r l; do [ -n "$l" ] && printf '%s %s\n' "$(date -u +%H:%M:%S.%3N)" "$l"; done
+```
+
+The JSON read (`$URL/public/events/<eventId>`) answers once and closes: it is no stream, and a measurement taken against it must fail.
+
+The host closes every HTTP request after 15 minutes, also one that keeps transferring data (Railway, Public Networking "Specs & Limits"), so a stream ends about 15 minutes after it was opened. An open page notices the end at once, opens the stream again and reads the event again (CONTRACTS 8.4); measured on 2026-12-04 the on-course panel was marked stale for about 2 s and the page was back after 3 s, without a reload (#303). A measurement of idle stretches therefore opens its own stream at the start of the stretch and keeps it shorter than 15 minutes. The route sends the stream whatever the `Accept` header says.
 
 ---
 
@@ -240,7 +286,7 @@ curl -sS -X POST https://backboard.railway.com/graphql/v2 \
   -d '{"query":"mutation { serviceInstanceDeployV2(serviceId: \"aadf519a-48b5-4da9-9259-21b9178a2619\", environmentId: \"b1c8ea80-c260-4819-bc9e-54de1a27fd62\") }"}'
 ```
 
-Or the lazy way: push an empty commit to the branch the environment watches (`staging` for staging, see "Environments"); Railway deploys it once CI is green. A push to `main` deploys nothing.
+Or the lazy way: push an empty commit to the branch the environment watches (`staging` for staging, see "Environments"); Railway deploys it (on `production` once CI is green; on `staging` at once, no CI runs there). A push to `main` deploys nothing.
 
 ### Inspecting / updating env vars
 
