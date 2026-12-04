@@ -15,7 +15,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:ui": "vitest --ui",
-    "check:live": "node scripts/live-check.mjs"
+    "check:live": "node scripts/live-check.mjs",
+    "check:race": "node scripts/race-check.mjs"
   },
   "//devDependencies": [
     "Rationale: @types/react and @types/react-dom are declared HERE, at the workspace",
@@ -32,6 +33,7 @@
     "Keep the major in sync with packages/client (React 19)."
   ],
   "devDependencies": {
+    "@playwright/test": "1.63.0",
     "@types/react": "^19.2.17",
     "@types/react-dom": "^19.2.3",
     "@vitest/ui": "^4.1.10",
