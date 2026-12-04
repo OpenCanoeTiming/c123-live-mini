@@ -116,6 +116,34 @@ The recipe passes `--player`: the wait then also requires the player to report t
 
 Exit 0: no difference; 1: differences printed; 2: usage or an unreachable address. A difference is never waived in the script; it compares by the contract's rules: nullable bare Phase fields (CONTRACTS 8.3: on-site non-`known` equals live `unavailable`/`not-applicable`), courses whose gates are known (2.12), no `asOf` of a Standing. The quiet signal is the live service's `asOfSeq` (the on-site one never rests: its heartbeat takes a sequence number every 10 s of its clock).
 
+### Check on a recording with the client open (`npm run check:race`)
+
+Tier 4, local, not in CI. The whole new line: the dev environment replays `2026-04-18-jarni-so-odp` at speed 15 (about 12 min), its bridge pushes to a local live service, and a headless Chromium (Playwright) has the built client open from before the replay starts and never reloads it. The live service serves the client build on its own origin, so the check starts no process. At the end it compares what the client shows with the on-site server: the on-course panel while the replay runs, then every day, class and round of the open tab (result tables against `/api/classes/{classId}/standings`, start lists against `/api/phases/{phaseId}/attempts`) and a fresh second tab. Start `check:race` first: it opens the tabs on the still empty event and waits for `state.json` in `--state-dir`; then start the replay with the same `--state-dir`. Use a fresh database and event per run. Install the browser build once: `npx playwright install chromium` (or use `PLAYWRIGHT_BROWSERS_PATH`).
+
+POSIX shell (from the repository root; `<tmp>` is a fresh directory):
+
+```bash
+NODE_AUTH_TOKEN=$(gh auth token) npm ci
+npm run build
+DATABASE_PATH=<tmp>/live.db npm run live:provision -w @c123-live-mini/server -- --organiser "Check" --name "Replay"
+DATABASE_PATH=<tmp>/live.db PORT=3921 NODE_ENV=production MASTER_PASSWORDS=check node packages/server/dist/index.js     # own terminal
+npm run check:race -- --live http://127.0.0.1:3921 --event <eventId> --state-dir <tmp>/state                              # own terminal
+(cd ../c123-server && node scripts/dev-env.mjs --recording 2026-04-18-jarni-so-odp --speed 15 --state-dir <tmp>/state --live-url http://127.0.0.1:3921 --live-key <key>)
+```
+
+PowerShell:
+
+```powershell
+$env:NODE_AUTH_TOKEN = (gh auth token); npm ci
+npm run build
+$env:DATABASE_PATH = "<tmp>\live.db"; npm run live:provision -w @c123-live-mini/server -- --organiser "Check" --name "Replay"
+$env:PORT = "3921"; $env:NODE_ENV = "production"; $env:MASTER_PASSWORDS = "check"; node packages/server/dist/index.js     # own window
+npm run check:race -- --live http://127.0.0.1:3921 --event <eventId> --state-dir <tmp>\state                                # own window
+node ..\c123-server\scripts\dev-env.mjs --recording 2026-04-18-jarni-so-odp --speed 15 --state-dir <tmp>\state --live-url http://127.0.0.1:3921 --live-key <key>
+```
+
+Flags: `--late` opens the first tab after the replay (must pass too); `--self-test` drops one stream frame on its way to the first tab, which must then differ from the on-site tables while the fresh tab agrees; `--headed` shows the browser. Exit 0: no difference; 1: differences printed; 2: usage or an unreachable address. A difference is never waived in the script. The calendar tab is checked right after the end of the replay: an event is `live` only while its last push is younger than 5 min (CONTRACTS 8.4).
+
 ### Railway access
 
 Railway CLI + MCP server (`@railway/mcp-server`) are wired up via `.mcp.json` (project-scoped, committed). Auth is shared with the local Railway CLI — run `railway login --browserless` once per machine to enable both.
