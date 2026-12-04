@@ -107,7 +107,7 @@ PowerShell:
 $env:NODE_AUTH_TOKEN = (gh auth token); npm ci
 npm run build -w @c123-live-mini/shared -w @c123-live-mini/server
 $env:DATABASE_PATH = "<tmp>\live.db"; npm run live:provision -w @c123-live-mini/server -- --organiser "Check" --name "Replay"
-$env:PORT = "3911"; node packages/server/dist/index.js     # in its own window
+$env:DATABASE_PATH = "<tmp>\live.db"; $env:PORT = "3911"; node packages/server/dist/index.js     # in its own window
 node ..\c123-server\scripts\dev-env.mjs --recording <id> --speed 30 --state-dir <dir> --live-url http://127.0.0.1:3911 --live-key <key>
 npm run check:live -- --onsite http://127.0.0.1:<onsite port> --live http://127.0.0.1:3911 --event <eventId> --player http://127.0.0.1:<control port>
 ```
@@ -137,7 +137,7 @@ PowerShell:
 $env:NODE_AUTH_TOKEN = (gh auth token); npm ci
 npm run build
 $env:DATABASE_PATH = "<tmp>\live.db"; npm run live:provision -w @c123-live-mini/server -- --organiser "Check" --name "Replay"
-$env:PORT = "3921"; $env:NODE_ENV = "production"; $env:MASTER_PASSWORDS = "check"; node packages/server/dist/index.js     # own window
+$env:DATABASE_PATH = "<tmp>\live.db"; $env:PORT = "3921"; $env:NODE_ENV = "production"; $env:MASTER_PASSWORDS = "check"; node packages/server/dist/index.js     # own window
 npm run check:race -- --live http://127.0.0.1:3921 --event <eventId> --state-dir <tmp>\state                                # own window
 node ..\c123-server\scripts\dev-env.mjs --recording 2026-04-18-jarni-so-odp --speed 15 --state-dir <tmp>\state --live-url http://127.0.0.1:3921 --live-key <key>
 ```
