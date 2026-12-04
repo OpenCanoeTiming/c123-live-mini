@@ -1,201 +1,108 @@
 # c123-live-mini
 
-Minimalistic live results solution for canoe slalom timing, part of the C123 ecosystem.
+Public live results for canoe slalom races timed with Canoe123: a small cloud service and a mobile-first web page for spectators at the venue and for anyone following the race remotely. It shows start lists, the athletes on course and results by class and age category, in a simple view for the public and a detailed one (gate penalties) for insiders. The organiser's on-site server pushes the data to it; the service stores it and serves the page.
 
-## Overview
+> **Status: work in progress.** The production site runs the previous, race-proven line (tag [`legacy-2026`](https://github.com/OpenCanoeTiming/c123-live-mini/tree/legacy-2026) = v0.13.0, branch `legacy/2026`) and gets its data from the legacy c123-server releases. `main` has a new client look on the CSK design system, but has not yet moved to the rebuilt server: that migration is the next step of the rebuild, aimed at the spring 2027 season. Progress: [milestones](https://github.com/OpenCanoeTiming/c123-live-mini/milestones). Design: [c123-server `docs/arch`](https://github.com/OpenCanoeTiming/c123-server/tree/main/docs/arch); target contract: [c123-server `docs/arch/CONTRACTS.md`](https://github.com/OpenCanoeTiming/c123-server/blob/main/docs/arch/CONTRACTS.md) section 8.
 
-Public-facing web application for displaying live race results from Canoe123 timing software. Designed as a lightweight, cloud-deployable service for spectators at venues and remote viewers.
+## How it fits with the other projects
 
-```mermaid
-flowchart LR
-    C123[Canoe123.exe] -->|TCP/XML| SERVER[c123-server]
-    SERVER -->|HTTP| MINI[c123-live-mini-server]
-    MINI -->|WS/REST| PAGE[c123-live-mini-page]
+[OpenCanoeTiming](https://github.com/OpenCanoeTiming) is a set of open-source tools that work alongside Canoe123, the timing software used at canoe slalom races in Czechia.
+
+```text
+Canoe123 (timing software on the timing PC)
+   │  live TCP feed + XML results file
+   ▼
+c123-server              venue laptop: the single source of truth for the clients
+   ├──► c123-scoreboard      big screens and LED walls at the venue
+   ├──► c123-penalty-check   tablets for checking and correcting gate penalties
+   └──► c123-live-mini       public live results on the internet
+
+timing-design-system     shared styles for the server's admin page, penalty-check and the XML tools
+c123-xml-tools           standalone browser tools for Canoe123 XML files
 ```
 
-## Tech Stack
+## How it works
 
-| Layer | Technology |
-|-------|------------|
-| Monorepo | npm workspaces |
-| Backend | Node.js, TypeScript, Fastify |
-| Database | SQLite + Kysely |
-| Frontend | React + Vite |
-| Design System | [rvp-design-system](https://github.com/czechcanoe/rvp-design-system/) |
-| Deployment | Railway (Nixpacks, single-origin) |
+- **live-mini server** (`packages/server`): Fastify, SQLite (Kysely). Takes the event data pushed by the on-site server (`/api/v1/ingest/...`, authorised by a per-event API key), keeps it, and serves the public REST API and a WebSocket under `/api/v1/events/...`. Events are created with a master password (`/api/v1/admin/...`); it has no admin page of its own.
+- **live-mini client** (`packages/client`): React and Vite, styled with the CSK public design system [rvp-design-system](https://github.com/CzechCanoe/rvp-design-system) in its standalone ("satellite") variant.
+- **shared** (`packages/shared`): types used by both.
 
-## Project Structure
-
-```
-c123-live-mini/
-├── packages/
-│   ├── server/              # Fastify API + WebSocket
-│   │   ├── src/
-│   │   │   ├── index.ts     # Server entry point
-│   │   │   └── index.test.ts
-│   │   ├── package.json
-│   │   └── tsconfig.json
-│   ├── client/              # React SPA
-│   │   ├── src/
-│   │   │   ├── main.tsx     # Client entry point
-│   │   │   ├── App.tsx
-│   │   │   └── App.test.tsx
-│   │   ├── index.html
-│   │   ├── package.json
-│   │   ├── tsconfig.json
-│   │   └── vite.config.ts
-│   └── shared/              # Shared types and utilities
-│       ├── src/
-│       │   ├── index.ts     # Type exports
-│       │   └── index.test.ts
-│       ├── package.json
-│       └── tsconfig.json
-├── docs/
-│   └── ARCHITECTURE.md      # System design
-├── package.json             # Root workspace config
-├── tsconfig.base.json       # Shared TypeScript config
-└── vitest.config.ts         # Test configuration (workspace projects)
-```
-
-## Prerequisites
-
-- Node.js 20.x or higher
-- npm 10.x or higher
-- **GitHub Packages access:** the client depends on `@czechcanoe/rvp-design-system` published to GitHub Packages. Before running `npm install`, set `NODE_AUTH_TOKEN` in your environment — see [`.npmrc.example`](.npmrc.example) for step-by-step instructions.
+In production one Node.js process serves the API, the WebSocket and the page from the same origin. Details: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## Development
 
+Needs Node.js 20.19 or a newer 20.x (`.nvmrc`). The client depends on `@czechcanoe/rvp-design-system` from GitHub Packages: set `NODE_AUTH_TOKEN` (a token with `read:packages`) before `npm install`; see [`.npmrc.example`](.npmrc.example).
+
 ```bash
-# Install dependencies
 npm install
-
-# Run development servers (server + client concurrently)
-npm run dev
-# Server: http://localhost:3000
-# Client: http://localhost:5173
-
-# Work with specific package
-npm run dev -w @c123-live-mini/server
-npm run dev -w @c123-live-mini/client
-
-# Build for production
+npm run dev        # shared (watch), server on http://localhost:3000, client on http://localhost:5173
 npm run build
-
-# Run tests
 npm test
 ```
 
-## Environment Variables
+One package alone: `npm run dev -w @c123-live-mini/server` or `npm run dev -w @c123-live-mini/client`. Sample data: `npm run seed`.
+
+### The new line locally
+
+The page reads the public API (`/public/...`) and its Server-Sent Events stream from the same origin; it lists only events of the new store (events of the legacy tables are not shown). To see an event:
+
+1. Provision it on the local database; this prints its `eventId` and its key:
+   ```bash
+   npm run live:provision -w @c123-live-mini/server -- --organiser "TJ Example" --name "Example slalom"
+   ```
+2. Start everything with `npm run dev` (the client proxies `/public` and `/ingest` to the server).
+3. Point a bridge (c123-server) at `http://localhost:3000` with that event's key; it pushes to `/ingest/v2`. The event appears on http://localhost:5173 once something is pushed.
+
+Without a bridge, `?source=fixture&fixture=<name>` runs the page on a bundled fixture (`packages/client/src/fixture/fixtures`), e.g. http://localhost:5173/?source=fixture&fixture=slalom-two-day-two-classes.
+
+## Environment variables
 
 | Variable | Default | Scope | Description |
 |----------|---------|-------|-------------|
-| `NODE_ENV` | *(empty)* | runtime | Set to `production` to enable single-origin SPA serving and admin safety checks. |
-| `PORT` | `3000` | runtime | Server port. Railway injects this automatically. |
-| `DATABASE_PATH` | `./data/live-mini.db` | runtime | SQLite database path. **For Railway, set this to a path on the mounted volume, e.g. `/data/live-mini.db`** — otherwise data is lost on redeploy. |
-| `MASTER_PASSWORDS` | *(empty)* | runtime | Comma-separated admin passwords. **Required in production** — the server refuses to start in `NODE_ENV=production` without it. |
-| `CLIENT_DIST_PATH` | *(auto)* | runtime | Override for the client SPA dist directory. Defaults to `packages/client/dist` relative to the server package. |
+| `NODE_ENV` | *(empty)* | runtime | `production` turns on single-origin serving of the page and the admin safety checks. |
+| `PORT` | `3000` | runtime | Server port. Railway sets it. |
+| `DATABASE_PATH` | `./data/live-mini.db` | runtime | SQLite database path. On Railway, point it at the mounted volume (`/data/live-mini.db`), otherwise data is lost on redeploy. |
+| `MASTER_PASSWORDS` | *(empty)* | runtime | Comma-separated admin passwords. Required in production: the server refuses to start without it. |
+| `CLIENT_DIST_PATH` | *(auto)* | runtime | Where the built page is; defaults to `packages/client/dist`. |
 | `LOG_LEVEL` | `info` | runtime | Fastify logger level. |
-| `NODE_AUTH_TOKEN` | *(empty)* | build | GitHub Packages token with `read:packages`. Required at install/build time (locally, CI, Railway build). Not used at runtime. |
+| `NODE_AUTH_TOKEN` | *(empty)* | build | GitHub Packages token with `read:packages`, needed at install and build time (locally, CI, Railway build). |
 
 ## Deployment
 
-c123-live-mini deploys to [Railway](https://railway.app/) as a single Nixpacks-built Node.js service. The Fastify server serves API, WebSocket, and the client SPA from the same origin — see [Architecture → Production Deployment Model](docs/ARCHITECTURE.md#production-deployment-model).
+The service runs on [Railway](https://railway.app/) as one Nixpacks-built Node.js service (`railway.toml`, `nixpacks.toml`). Two environments watch two branches: `staging` (work in progress, may be reset) and `production` (released by fast-forward). `main` deploys nothing. Each environment has its own volume at `/data` and its own `MASTER_PASSWORDS`. Operations, smoke tests and troubleshooting: [docs/RUNBOOK.md](docs/RUNBOOK.md).
 
-### Local production smoke test
-
-Before pushing anything to Railway, verify the production path works locally:
+**Local production check** before pushing:
 
 ```bash
 npm run build
-NODE_ENV=production MASTER_PASSWORDS=test PORT=3000 \
-  node packages/server/dist/index.js
+NODE_ENV=production MASTER_PASSWORDS=test PORT=3000 node packages/server/dist/index.js
+curl http://localhost:3000/health          # {"status":"ok"}
+curl http://localhost:3000/api/v1/events   # {"events":[]}
 ```
 
-Then in another terminal:
+**First event.** With `MASTER_PASSWORDS` set, create an event with the master key; the response contains the `apiKey` the on-site server uses to push data:
 
 ```bash
-curl http://localhost:3000/health                  # {"status":"ok"}
-curl -I http://localhost:3000/                      # 200, text/html
-curl http://localhost:3000/api/v1/events            # {"events":[]}
-curl -I http://localhost:3000/api/v1/nonexistent    # 404, application/json
+curl -X POST https://<your-service>/api/v1/admin/events \
+  -H "Content-Type: application/json" \
+  -H "X-Master-Key: <password>" \
+  -d '{"eventId":"bootstrap","mainTitle":"Bootstrap"}'
 ```
 
-### Railway auto-deploy flow
-
-The project uses **two Railway environments within one Railway project**, each watching a different GitHub branch:
-
-| Environment | Watched branch | Purpose |
-|-------------|----------------|---------|
-| `staging` | `staging` | Auto-deploys on every push to `staging`. WIP / experimental — can be force-pushed or reset. |
-| `production` | `production` | Auto-deploys on every push to `production`. Release via fast-forward from `main`. |
-
-`main` is the clean PR-merged trunk and does **not** trigger any deploy.
-
-Both environments use their own Railway Volume mounted at `/data` and their own set of environment variables (different `MASTER_PASSWORDS`, same `NODE_AUTH_TOKEN`). See issue [#117](https://github.com/OpenCanoeTiming/c123-live-mini/issues/117) for the step-by-step Railway setup checklist.
-
-### Admin setup
-
-The server refuses to start in `NODE_ENV=production` with an empty `MASTER_PASSWORDS` — set it **before** the first deploy:
-
-1. Generate a strong password locally (e.g. `openssl rand -base64 24`).
-2. In Railway, add `MASTER_PASSWORDS=<password>` to the environment variables.
-3. Deploy. Create the first event with the master key:
-   ```bash
-   curl -X POST https://<your-service>/api/v1/admin/events \
-     -H "Content-Type: application/json" \
-     -H "X-Master-Key: <password>" \
-     -d '{"eventId":"bootstrap","mainTitle":"Bootstrap"}'
-   ```
-   The response contains an `apiKey` used for XML data ingestion from `c123-server`.
-4. Verify unauthenticated access is rejected: the same call without `X-Master-Key` must return `401 Unauthorized`.
-
-### Cost strategy
-
-Railway pricing (pay-as-you-go, 2026):
-
-| Plan | Monthly fee | Included credit | Volume limit |
-|------|-------------|-----------------|--------------|
-| **Free** | $0 | $1 usage credit | 0.5 GB per service |
-| **Hobby** | $5 | $5 usage credit | 5 GB per service |
-
-This project is designed to run on **Free plan with Serverless sleep** between races. Expected usage pattern:
-
-- Idle between races (both services sleeping): ~$0.10–0.15/month
-- Race weekend (12-hour race day, ~200 concurrent spectators): ~$0.80
-- 6 races per year: ~$7/year total — well within Free credit
-
-**Upgrade to Hobby manually 1–2 days before each race** as a safety margin against mid-race shutdowns if the Free credit is close to exhaustion, then downgrade back to Free after the race. Estimated total cost: **~$10–25/year** depending on number of races and actual sleep reliability.
-
-If Serverless sleep proves unreliable for WebSocket-heavy traffic, switch to permanent Hobby ($5/month flat, ~$60/year) for predictability.
-
-### Pause / resume between races
-
-Two options:
-
-1. **Keep Serverless mode on Free plan** — services sleep automatically after 10 minutes without outbound traffic. Nothing to do manually. Cold start on first request after sleep is ~5–10 seconds.
-2. **Manually stop services** in Railway UI between races. Volume persists, no compute billed. Manual redeploy required before the next race.
-
-### Troubleshooting
-
-- **First Railway build takes 5–10 minutes** — `npm ci` from a cold cache is slow, subsequent builds are much faster thanks to Nixpacks layer caching.
-- **`npm ci` fails with 401** — `NODE_AUTH_TOKEN` is missing or has no `read:packages` scope / no SSO authorization for `CzechCanoe` org.
-- **WebSocket drops after Serverless sleep** — expected for the first connection after a cold start. Clients should reconnect automatically (see `useEventWebSocket` hook).
-- **Server refuses to start with `[FATAL] NODE_ENV=production requires MASTER_PASSWORDS`** — the admin safety policy is doing its job. Set `MASTER_PASSWORDS=<strong password>` in Railway and redeploy.
+The same call without `X-Master-Key` must return `401`.
 
 ## Documentation
 
-- [Architecture](docs/ARCHITECTURE.md) - System design, data flows, authentication
-- [Data Model](docs/data-model.md) - Database schema, tables, XML mappings
-- [CLAUDE.md](CLAUDE.md) - AI assistant context
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) - design, data flow, authentication
+- [docs/data-model.md](docs/data-model.md) - database schema
+- [docs/api/client-api.md](docs/api/client-api.md) - the public API the page uses
+- [docs/RUNBOOK.md](docs/RUNBOOK.md) - operating the service on Railway
+- [packages/server/README.md](packages/server/README.md) - the server package
 
-## Related Projects
+## Where this is going
 
-| Project | Description |
-|---------|-------------|
-| [c123-server](https://github.com/OpenCanoeTiming/c123-server) | Local timing server + Admin UI |
-| [c123-protocol-docs](https://github.com/OpenCanoeTiming/c123-protocol-docs) | C123 protocol documentation |
-| [rvp-design-system](https://github.com/czechcanoe/rvp-design-system) | CSK public apps design system |
+In the rebuild, the on-site server delivers ready results and the live service only stores and relays them instead of merging Canoe123 data itself: the live-ingest contract of c123-server (`docs/arch/CONTRACTS.md` section 8). The page stays a light, public view for spectators. Kayak Cross is a later goal and not part of the current rebuild.
 
 ## License
 
-MIT
+MIT, as declared in `package.json`.

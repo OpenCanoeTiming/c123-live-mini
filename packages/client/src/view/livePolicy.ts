@@ -1,0 +1,48 @@
+/**
+ * The display-lifetime policy of the new path (CO L126, L307; #277): every
+ * timing value of the client's own lives here, so tests assert against it and
+ * a later choice is a change of one number.
+ *
+ * - Liveness of the public stream (CONTRACTS §8.4; CO L66): a heartbeat at
+ *   least every 15 s; after two missed intervals the connection is stale, the
+ *   display stays and is marked stale, and the handshake is repeated with the
+ *   backoff below.
+ * - The tick: every display-lifetime rule is re-evaluated at least once per
+ *   `TICK_MS` on the injected Clock, so it takes effect no later than one
+ *   period after its deadline (CO L121). The calendar and navigation of #293
+ *   hold no rule that lapses on time alone; the header's data age is the DS
+ *   `DataAge`, which ticks on the same Clock.
+ */
+
+export const HEARTBEAT_INTERVAL_MS = 15_000;
+export const MISSED_HEARTBEATS = 2;
+export const STALE_AFTER_MS = HEARTBEAT_INTERVAL_MS * MISSED_HEARTBEATS;
+
+/** The wait before each repeated handshake; the last value repeats. */
+export const RECONNECT_BACKOFF_MS = [1_000, 2_000, 4_000, 8_000, 15_000, 30_000] as const;
+
+/**
+ * The calendar `status` (CO L311; #291) is re-read on the Clock with this
+ * period, every page of `GET /public/events`, while the calendar or an event
+ * page is mounted: the list's groups and the header's badge follow the server,
+ * whose status windows are 5 min (ruling for #297, review of PR #323).
+ */
+export const CALENDAR_REFRESH_MS = 60_000;
+
+/** The tick period of the display-lifetime rules. */
+export const TICK_MS = 1_000;
+
+/**
+ * The running time (CO L64, L65; #277 choice 6): it ticks on the Clock from
+ * the client's own receipt of the last `running` value and stops this long
+ * after it, frozen at that value and shown as stale with its age from receipt.
+ */
+export const RUNNING_STALE_AFTER_MS = 3_000;
+
+/**
+ * A finisher on the on-course list (CO L317): shown for exactly as long as
+ * the pushed set lists it. The client adds no linger of its own.
+ */
+
+/** The highlight of a favourite on course or newly finished: once per tag in this time (as today). */
+export const FAVOURITE_COOLDOWN_MS = 30_000;

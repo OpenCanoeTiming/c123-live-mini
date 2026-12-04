@@ -1,0 +1,20 @@
+/**
+ * Fixture mode (#293): the new path runs only behind
+ * `?source=fixture&fixture=<name>`, the name of a bundled fixture file, until
+ * the switch of #297.
+ */
+const FIXTURES = import.meta.glob<unknown>('../fixture/fixtures/*.json', { import: 'default' });
+
+/** The fixture the address asks for; `null` = the legacy path. */
+export function fixtureName(search: string): string | null {
+  const params = new URLSearchParams(search);
+  if (params.get('source') !== 'fixture') return null;
+  const name = params.get('fixture');
+  return name ? name : null;
+}
+
+/** The bundled fixture of that name, read on demand; `null` = none such. */
+export async function loadFixture(name: string): Promise<unknown | null> {
+  const load = FIXTURES[`../fixture/fixtures/${name}.json`];
+  return load ? load() : null;
+}

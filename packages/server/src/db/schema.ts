@@ -130,4 +130,108 @@ export interface Database {
   results: ResultsTable;
   courses: CoursesTable;
   ingest_records: IngestRecordsTable;
+  live_events: LiveEventsTable;
+  live_keys: LiveKeysTable;
+  live_classes: LiveClassesTable;
+  live_courses: LiveCoursesTable;
+  live_phases: LivePhasesTable;
+  live_entries: LiveEntriesTable;
+  live_attempts: LiveAttemptsTable;
+  live_oncourse: LiveOnCourseTable;
+  live_classification_rows: LiveClassificationRowsTable;
+  live_standings: LiveStandingsTable;
+  live_seq: LiveSeqTable;
+}
+
+// Live tier (CONTRACTS §8). JSON columns hold serialised contract values.
+
+type DefaultedText = ColumnType<string, string | undefined, string>;
+
+export interface LiveEventsTable {
+  event_id: string;
+  organiser_id: string;
+  organiser_name: string;
+  name: string;
+  /** JSON Observed<EventDetails>, not-yet by default */
+  details: DefaultedText;
+  birth_date_publication: ColumnType<'none' | 'year' | 'full', 'none' | 'year' | 'full' | undefined>;
+  created_at: DefaultedText;
+  /** ISO time of the last accepted push, null before the first */
+  last_push_at: ColumnType<string | null, string | null | undefined, string | null>;
+}
+
+export interface LiveKeysTable {
+  /** sha256 of the key, hex; the key itself is never stored */
+  key_hash: string;
+  event_id: string;
+  revoked_at: string | null;
+  created_at: DefaultedText;
+}
+
+export interface LiveClassesTable {
+  event_id: string;
+  class_id: string;
+  data: string;
+}
+
+export interface LiveCoursesTable {
+  event_id: string;
+  course_id: string;
+  data: string;
+  /** JSON Observed values, not-yet by default */
+  layout: DefaultedText;
+  slots: DefaultedText;
+  captions: DefaultedText;
+}
+
+export interface LivePhasesTable {
+  event_id: string;
+  phase_id: string;
+  class_id: string;
+  data: string;
+}
+
+export interface LiveEntriesTable {
+  event_id: string;
+  entry_id: string;
+  class_id: string;
+  data: string;
+}
+
+export interface LiveAttemptsTable {
+  event_id: string;
+  phase_id: string;
+  bib: string;
+  data: string;
+  /** JSON: per field, the bridge envelope an organiser correction is held against */
+  bridge_held: DefaultedText;
+}
+
+export interface LiveOnCourseTable {
+  event_id: string;
+  /** JSON string[] in course order */
+  attempt_ids: string;
+  featured_by_upstream: string | null;
+  as_of: string;
+}
+
+export interface LiveClassificationRowsTable {
+  event_id: string;
+  phase_id: string;
+  /** JSON ClassificationRow[] */
+  rows: string;
+  as_of: string;
+}
+
+export interface LiveStandingsTable {
+  event_id: string;
+  standing_key: string;
+  class_id: string;
+  /** JSON PublicStanding, the last published form */
+  data: string;
+}
+
+export interface LiveSeqTable {
+  id: number;
+  value: number;
 }

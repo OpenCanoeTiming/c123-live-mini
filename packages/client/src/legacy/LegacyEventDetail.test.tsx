@@ -38,7 +38,7 @@ vi.mock('../services/api', async (importOriginal) => {
 });
 
 import * as api from '../services/api';
-import { EventDetailPage } from './EventDetailPage';
+import { LegacyEventDetail } from './LegacyEventDetail';
 
 const NOW = Date.UTC(2026, 3, 18, 10, 0, 0);
 
@@ -102,7 +102,7 @@ async function renderPage(raceId?: string) {
   render(
     <ClockProvider clock={clock}>
       <Router hook={useHashLocation}>
-        <EventDetailPage eventId="e1" raceId={raceId} />
+        <LegacyEventDetail eventId="e1" raceId={raceId} />
       </Router>
     </ClockProvider>
   );
@@ -314,7 +314,7 @@ describe('EventDetailPage shell', () => {
     render(
       <ClockProvider clock={clock}>
         <Router hook={useHashLocation}>
-          <EventDetailPage eventId="e1" />
+          <LegacyEventDetail eventId="e1" />
         </Router>
       </ClockProvider>
     );

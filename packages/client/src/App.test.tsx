@@ -1,87 +1,122 @@
 /**
  * @vitest-environment jsdom
+ *
+ * The site on the new API (#297; CO L24, L59, L66, L309): `App` mounted as
+ * the browser runs it, with a fake `fetch` serving the public reads of
+ * CONTRACTS §8.4 and a fake `EventSource` for the stream. Any request under
+ * `/api/v1` and any `WebSocket` fails the test. The event is the synthetic
+ * two-day fixture (RULINGS R-27).
  */
-import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest';
-import { render, screen, cleanup, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { SHARED_VERSION } from '@c123-live-mini/shared';
+import { ClockProvider, createTestClock } from '@czechcanoe/rvp-design-system';
+import type { PublicEventSummary } from '@opencanoetiming/c123-contract';
 import App from './App';
-import type { EventListItem } from './services/api';
+import { parseFixture } from './fixture/fixture';
+import twoDay from './fixture/fixtures/slalom-two-day-two-classes.json';
+import { TICK_MS } from './view/livePolicy';
 
 // Assertions use roles and visible text only, never DS-internal class names.
 
-const runningEvent: EventListItem = {
-  eventId: 'demo-2026',
-  mainTitle: 'Demo Event',
-  subTitle: 'Český pohár',
-  location: 'Prague',
-  startDate: '2026-02-05',
-  endDate: '2026-02-06',
-  discipline: null,
-  status: 'running',
-  imageUrl: null,
-};
+const fixture = parseFixture(twoDay);
+const EVENT_ID = fixture.eventId; // evt_twoday
+const EVENT_NAME = 'Synthetic two-day slalom';
 
-const upcomingEvent: EventListItem = {
-  eventId: 'demo-upcoming',
-  mainTitle: 'Upcoming Event',
-  subTitle: null,
-  location: 'Brno',
-  startDate: '2026-05-01',
-  endDate: '2026-05-03',
-  discipline: null,
-  status: 'startlist',
-  imageUrl: null,
-};
+function summary(status: PublicEventSummary['status'], over: Partial<PublicEventSummary> = {}): PublicEventSummary {
+  return {
+    eventId: EVENT_ID,
+    organiserName: 'TJ Synthetic',
+    name: EVENT_NAME,
+    dateRange: { start: '2026-09-19', end: '2026-09-20' },
+    status,
+    ...over,
+  };
+}
 
-const finishedEvent: EventListItem = {
-  eventId: 'demo-finished',
-  mainTitle: 'Finished Event',
-  subTitle: null,
-  location: null,
-  startDate: '2026-01-10',
-  endDate: null,
-  discipline: null,
-  status: 'official',
-  imageUrl: null,
-};
+class FakeEventSource {
+  onopen: ((ev: Event) => void) | null = null;
+  onmessage: ((ev: MessageEvent) => void) | null = null;
+  onerror: ((ev: Event) => void) | null = null;
+  closed = false;
+  constructor(readonly url: string) {
+    streams.push(this);
+  }
+  open() {
+    this.onopen?.(new Event('open'));
+  }
+  close() {
+    this.closed = true;
+  }
+  heartbeat(serverTime: number) {
+    const data = JSON.stringify({ type: 'heartbeat', asOfSeq: 0, serverTime: new Date(serverTime).toISOString() });
+    this.onmessage?.(new MessageEvent('message', { data }));
+  }
+}
 
-type FetchReply = { events: EventListItem[] } | 'network-error' | { status: number };
+let calendar: PublicEventSummary[] | 'network-error' | { status: number };
+let requests: string[];
+let violations: string[];
+let streams: FakeEventSource[];
 
-let replies: FetchReply[];
-
-function mockEvents(...next: FetchReply[]) {
-  replies = next;
+function respond(status: number, body: unknown) {
+  return Promise.resolve({ ok: status >= 200 && status < 300, status, json: () => Promise.resolve(body) } as Response);
 }
 
 beforeEach(() => {
+  window.history.replaceState({}, '', '/');
   window.location.hash = '#/';
-  mockEvents({ events: [runningEvent, upcomingEvent] });
+  calendar = [summary('live')];
+  requests = [];
+  violations = [];
+  streams = [];
 
-  global.fetch = vi.fn((url: string | URL | Request) => {
-    const urlString = typeof url === 'string' ? url : url.toString();
-    if (!(urlString.includes('/events') && !urlString.includes('/events/'))) {
-      return Promise.reject(new Error('Unknown URL'));
-    }
-    const reply = replies.length > 1 ? replies.shift()! : replies[0];
-    if (reply === 'network-error') return Promise.reject(new TypeError('Failed to fetch'));
-    if ('status' in reply) {
-      return Promise.resolve({
-        ok: false,
-        status: reply.status,
-        statusText: 'Error',
-        json: () => Promise.resolve({}),
-      } as Response);
-    }
-    return Promise.resolve({ ok: true, json: () => Promise.resolve(reply) } as Response);
-  });
+  vi.stubGlobal(
+    'fetch',
+    vi.fn((input: string | URL | Request) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+      requests.push(url);
+      if (url.includes('/api/v1')) {
+        violations.push(`fetch ${url}`);
+        return Promise.reject(new TypeError('legacy API'));
+      }
+      const path = url.replace(/^https?:\/\/[^/]+/, '');
+      if (path === '/public/events' || path.startsWith('/public/events?')) {
+        if (calendar === 'network-error') return Promise.reject(new TypeError('Failed to fetch'));
+        if ('status' in calendar) return respond(calendar.status, {});
+        return respond(200, { events: calendar, nextCursor: null });
+      }
+      const body = fixture.hydrationStep.responses[path];
+      return body === undefined ? respond(404, { error: { code: 'event-not-found', message: '' } }) : respond(200, body);
+    }),
+  );
+  vi.stubGlobal('EventSource', FakeEventSource);
+  vi.stubGlobal(
+    'WebSocket',
+    class {
+      constructor(url: string) {
+        violations.push(`WebSocket ${url}`);
+      }
+    },
+  );
 });
 
 afterEach(() => {
   cleanup();
-  vi.restoreAllMocks();
-  window.location.hash = '';
+  vi.unstubAllGlobals();
+  expect(violations).toEqual([]);
 });
+
+const calendarReads = () => requests.filter((u) => u.replace(/^https?:\/\/[^/]+/, '').startsWith('/public/events?') || u.endsWith('/public/events')).length;
+
+/** Opens the event page's stream and waits for the hydrated page. */
+async function openStream() {
+  await waitFor(() => expect(streams).toHaveLength(1));
+  expect(streams[0]!.url).toBe(`/public/events/${EVENT_ID}/stream`);
+  act(() => streams[0]!.open());
+  return screen.findByRole('heading', { level: 1, name: EVENT_NAME });
+}
 
 describe('App shell', () => {
   it('shows the app name once, in the satellite header', () => {
@@ -91,112 +126,133 @@ describe('App shell', () => {
 
   it('links the satellite header back to the parent site', () => {
     render(<App />);
-    expect(screen.getByRole('link', { name: 'Zpět na kanoe.cz' })).toHaveAttribute(
-      'href',
-      'https://kanoe.cz'
-    );
+    expect(screen.getByRole('link', { name: 'Zpět na kanoe.cz' })).toHaveAttribute('href', 'https://kanoe.cz');
   });
 
   it('shows the shared package version in the footer', () => {
     render(<App />);
-    expect(
-      screen.getByRole('contentinfo')
-    ).toHaveTextContent(`Powered by c123-live-mini (shared v${SHARED_VERSION})`);
+    expect(screen.getByRole('contentinfo')).toHaveTextContent(`Powered by c123-live-mini (shared v${SHARED_VERSION})`);
+  });
+
+  it('uses the branding subtitle as the page heading', () => {
+    render(<App />);
+    expect(screen.getByRole('heading', { level: 1, name: 'Živé výsledky kanoistického slalomu' })).toBeInTheDocument();
   });
 });
 
-describe('Event list page', () => {
-  it('uses the branding subtitle as the page heading', () => {
+describe('the calendar from GET /public/events', () => {
+  it('renders every event as a link to its page', async () => {
     render(<App />);
-    expect(
-      screen.getByRole('heading', { level: 1, name: 'Živé výsledky kanoistického slalomu' })
-    ).toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: new RegExp(EVENT_NAME) })).toHaveAttribute('href', `#/events/${EVENT_ID}`);
+    expect(requests.every((u) => u.startsWith('/public/'))).toBe(true);
   });
 
-  it('announces loading while the list is fetched', () => {
+  it('groups events by the delivered status', async () => {
+    calendar = [summary('live'), summary('past', { eventId: 'evt_past', name: 'Old slalom' })];
     render(<App />);
-    expect(screen.getByRole('status', { name: 'Načítám závody' })).toBeInTheDocument();
-  });
-
-  it('renders every event card as a real link to its detail route', async () => {
-    render(<App />);
-    const link = await screen.findByRole('link', { name: /Demo Event/ });
-    expect(link).toHaveAttribute('href', '#/events/demo-2026');
-    expect(screen.getByRole('link', { name: /Upcoming Event/ })).toHaveAttribute(
-      'href',
-      '#/events/demo-upcoming'
-    );
-  });
-
-  it('shows title, subtitle, place and date on the card', async () => {
-    render(<App />);
-    const link = await screen.findByRole('link', { name: /Demo Event/ });
-    const card = within(link);
-    expect(card.getByText('Český pohár')).toBeInTheDocument();
-    expect(card.getByText('Prague')).toBeInTheDocument();
-    expect(card.getByText('5. února – 6. února 2026')).toBeInTheDocument();
-  });
-
-  it('labels each card with its Czech event state', async () => {
-    mockEvents({ events: [runningEvent, upcomingEvent, finishedEvent] });
-    render(<App />);
-    expect(within(await screen.findByRole('link', { name: /Demo Event/ })).getByText('probíhá')).toBeInTheDocument();
-    expect(within(screen.getByRole('link', { name: /Upcoming Event/ })).getByText('startovní listina')).toBeInTheDocument();
-    expect(within(screen.getByRole('link', { name: /Finished Event/ })).getByText('dokončeno')).toBeInTheDocument();
-  });
-
-  it('counts running events in the page title as LIVE • N', async () => {
-    render(<App />);
-    expect(await screen.findByText('LIVE • 1')).toBeInTheDocument();
-  });
-
-  it('shows no live count when nothing is running', async () => {
-    mockEvents({ events: [upcomingEvent] });
-    render(<App />);
-    await screen.findByRole('link', { name: /Upcoming Event/ });
-    expect(screen.queryByText(/LIVE •/)).not.toBeInTheDocument();
-  });
-
-  it('groups events under section headings with a Czech count line', async () => {
-    mockEvents({ events: [runningEvent, upcomingEvent, finishedEvent] });
-    render(<App />);
-    const headings = await screen.findAllByRole('heading', { level: 2 });
-    expect(headings.map((h) => h.textContent)).toEqual([
-      expect.stringContaining('Probíhá živě'),
-      'Nadcházející',
-      'Skončené',
-    ]);
-    expect(screen.getByText('1 závod běží právě teď')).toBeInTheDocument();
-    expect(screen.getByText('1 závod v nejbližší době')).toBeInTheDocument();
-    expect(screen.getByText('1 závod už máme za sebou')).toBeInTheDocument();
-  });
-
-  it('omits section headings when only one group has events', async () => {
-    mockEvents({ events: [upcomingEvent, { ...upcomingEvent, eventId: 'second', mainTitle: 'Second' }] });
-    render(<App />);
-    await screen.findByRole('link', { name: /Second/ });
-    expect(screen.queryByRole('heading', { level: 2 })).not.toBeInTheDocument();
-  });
-
-  it('shows an empty state when no event is published', async () => {
-    mockEvents({ events: [] });
-    render(<App />);
-    expect(await screen.findByText('Žádné závody nejsou k dispozici')).toBeInTheDocument();
-    expect(screen.getByText('Momentálně nejsou vypsány žádné závody.')).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Probíhá živě' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Skončené' })).toBeInTheDocument();
   });
 
   it('shows the server status on an HTTP error', async () => {
-    mockEvents({ status: 503 });
+    calendar = { status: 500 };
     render(<App />);
-    expect(await screen.findByText('Chyba serveru (503)')).toBeInTheDocument();
+    expect(await screen.findByText(/Chyba serveru \(500\)/)).toBeInTheDocument();
+  });
+});
+
+describe('the event page on the public reads and the stream', () => {
+  it('hydrates from the reads once the stream is open, same origin, with no legacy request', async () => {
+    window.location.hash = `#/events/${EVENT_ID}`;
+    render(<App />);
+    expect(await openStream()).toBeInTheDocument();
+    expect(requests).toContain(`/public/events/${EVENT_ID}`);
+    expect(requests.every((u) => u.startsWith('/public/'))).toBe(true);
   });
 
-  it('retries after a network error', async () => {
-    mockEvents('network-error', { events: [runningEvent] });
+  it("takes the header's badge from the calendar entry when the page is opened directly", async () => {
+    calendar = [summary('past')];
+    window.location.hash = `#/events/${EVENT_ID}`;
     render(<App />);
-    // Title and description both read 'Chyba připojení' for a network error
-    expect((await screen.findAllByText('Chyba připojení')).length).toBeGreaterThan(0);
-    await userEvent.click(screen.getByRole('button', { name: 'Zkusit znovu' }));
-    expect(await screen.findByRole('link', { name: /Demo Event/ })).toBeInTheDocument();
+    await openStream();
+    const banner = screen.getByRole('heading', { level: 1, name: EVENT_NAME }).closest('header') ?? document.body;
+    await waitFor(() => expect(within(banner as HTMLElement).getByText('Dokončeno')).toBeInTheDocument());
+    expect(within(banner as HTMLElement).queryByText('Live')).not.toBeInTheDocument();
+    expect(calendarReads()).toBe(1);
+  });
+
+  it('takes the badge from the list the spectator came from, without reading the calendar again', async () => {
+    calendar = [summary('upcoming')];
+    render(<App />);
+    await userEvent.click(await screen.findByRole('link', { name: new RegExp(EVENT_NAME) }));
+    await openStream();
+    expect(await screen.findByText('Startovní listina')).toBeInTheDocument();
+    expect(screen.queryByText('Live')).not.toBeInTheDocument();
+    expect(calendarReads()).toBe(1);
+  });
+
+  it('keeps the stream and the store across a round change', async () => {
+    window.location.hash = `#/events/${EVENT_ID}`;
+    render(<App />);
+    await openStream();
+    const eventReads = requests.filter((u) => u === `/public/events/${EVENT_ID}`).length;
+    await userEvent.click(within(screen.getByRole('tablist', { name: 'Třída' })).getByRole('tab', { name: 'C1 ženy' }));
+    await waitFor(() => expect(window.location.hash).toMatch(new RegExp(`^#/events/${EVENT_ID}/race/`)));
+    expect(within(screen.getByRole('tablist', { name: 'Třída' })).getByRole('tab', { name: 'C1 ženy' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    expect(screen.getByRole('heading', { level: 1, name: EVENT_NAME })).toBeInTheDocument();
+    expect(streams).toHaveLength(1);
+    expect(streams[0]!.closed).toBe(false);
+    expect(requests.filter((u) => u === `/public/events/${EVENT_ID}`)).toHaveLength(eventReads);
+  });
+});
+
+/** The period of the calendar re-read, as ruled for #297 (review of PR #323). */
+const CALENDAR_PERIOD_MS = 60_000;
+const PAST = summary('past', { eventId: 'evt_past', name: 'Old slalom' });
+
+describe('the calendar status, re-read on the Clock while mounted', () => {
+  it('moves an upcoming event of an open calendar under "live" one period after the server does', async () => {
+    const clock = createTestClock({ now: Date.parse('2026-09-19T08:00:00.000Z') });
+    calendar = [summary('upcoming'), PAST];
+    render(
+      <ClockProvider clock={clock}>
+        <App />
+      </ClockProvider>,
+    );
+    // With a second, past event the groups carry headings.
+    expect(await screen.findByRole('heading', { name: 'Nadcházející' })).toBeInTheDocument();
+    expect(screen.queryByText('LIVE • 1')).not.toBeInTheDocument();
+    calendar = [summary('live'), PAST];
+    act(() => clock.advance(CALENDAR_PERIOD_MS + TICK_MS));
+    expect(await screen.findByRole('heading', { name: 'Probíhá živě' })).toBeInTheDocument();
+    expect(screen.getByText('LIVE • 1')).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Nadcházející' })).not.toBeInTheDocument();
+  });
+
+  it("turns an open event page's badge to live one period after the server does", async () => {
+    const clock = createTestClock({ now: Date.parse('2026-09-19T08:00:00.000Z') });
+    calendar = [summary('upcoming')];
+    window.location.hash = `#/events/${EVENT_ID}`;
+    render(
+      <ClockProvider clock={clock}>
+        <App />
+      </ClockProvider>,
+    );
+    await openStream();
+    expect(await screen.findByText('Startovní listina')).toBeInTheDocument();
+    calendar = [summary('live')];
+    // The stream stays live meanwhile: a heartbeat every 10 s.
+    for (let t = 0; t < CALENDAR_PERIOD_MS + TICK_MS; t += 10_000) {
+      act(() => {
+        clock.advance(10_000);
+        streams[0]!.heartbeat(clock.now());
+      });
+    }
+    expect(await screen.findByText('Live')).toBeInTheDocument();
+    expect(screen.queryByText('Startovní listina')).not.toBeInTheDocument();
+    expect(streams).toHaveLength(1);
   });
 });

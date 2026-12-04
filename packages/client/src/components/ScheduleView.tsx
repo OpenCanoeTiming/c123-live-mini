@@ -1,15 +1,9 @@
-import { useMemo } from 'react';
-import { ProgramList, type ProgramDay } from '@czechcanoe/rvp-design-system';
-import type { RaceInfo } from '../services/api';
-import { toProgramDays, type ProgramOptions } from '../utils/program';
+import { ProgramList } from '@czechcanoe/rvp-design-system';
+import type { ScheduleDayView } from '../view/types';
 
 interface ScheduleViewProps {
-  races: RaceInfo[];
-  classNameMap: Record<string, string>;
-  eventId: string;
-  currentRaceId?: string | null;
-  /** Finished / total of the selected race, from its loaded results. */
-  progress?: ProgramOptions['progress'];
+  /** Days of the programme, the race the page shows marked current. */
+  days: ScheduleDayView[];
   /** A plain click on a race opens it in place (class, race, results view). */
   onRaceClick?: (raceId: string) => void;
 }
@@ -19,25 +13,7 @@ interface ScheduleViewProps {
  * class and round · state), every row a real link to the race; the race the page
  * shows is the current item ("Aktuální", `aria-current="page"`).
  */
-export function ScheduleView({ races, classNameMap, eventId, currentRaceId, progress, onRaceClick }: ScheduleViewProps) {
-  const days = useMemo<ProgramDay[]>(
-    () =>
-      toProgramDays(races, { eventId, classNameMap, currentRaceId, progress }).map((day) => ({
-        label: day.label ?? undefined,
-        items: day.rows.map((row) => ({
-          id: row.raceId,
-          time: row.time,
-          title: row.title,
-          subtitle: [row.subtitle, row.progress].filter(Boolean).join(' · ') || undefined,
-          state: row.state?.state,
-          stateLabel: row.state?.label,
-          href: row.href,
-          current: row.current,
-        })),
-      })),
-    [races, eventId, classNameMap, currentRaceId, progress]
-  );
-
+export function ScheduleView({ days, onRaceClick }: ScheduleViewProps) {
   return (
     <ProgramList
       days={days}

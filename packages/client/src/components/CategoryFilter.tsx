@@ -1,8 +1,8 @@
 import { Dropdown, DropdownButton, Icon, type DropdownItem } from '@czechcanoe/rvp-design-system';
-import type { CategoryInfo } from '../services/api';
+import type { CategoryOptionView } from '../view/types';
 
 interface CategoryFilterProps {
-  categories: CategoryInfo[];
+  categories: CategoryOptionView[];
   selectedCatId: string | null;
   onCategoryChange: (catId: string | null) => void;
 }
@@ -18,7 +18,7 @@ const CHECK = <Icon name="check" size="sm" />;
 export function CategoryFilter({ categories, selectedCatId, onCategoryChange }: CategoryFilterProps) {
   if (categories.length === 0) return null;
 
-  const selected = selectedCatId ? categories.find((c) => c.catId === selectedCatId) : undefined;
+  const selected = selectedCatId ? categories.find((c) => c.id === selectedCatId) : undefined;
 
   const items: DropdownItem[] = [
     {
@@ -28,16 +28,16 @@ export function CategoryFilter({ categories, selectedCatId, onCategoryChange }: 
       onClick: () => onCategoryChange(null),
     },
     ...categories.map((cat) => ({
-      id: cat.catId,
-      label: cat.name,
-      icon: cat.catId === selectedCatId ? CHECK : undefined,
-      onClick: () => onCategoryChange(cat.catId),
+      id: cat.id,
+      label: cat.label,
+      icon: cat.id === selectedCatId ? CHECK : undefined,
+      onClick: () => onCategoryChange(cat.id),
     })),
   ];
 
   return (
     <Dropdown
-      trigger={<DropdownButton variant="pill">{selected?.name ?? 'Kategorie'}</DropdownButton>}
+      trigger={<DropdownButton variant="pill">{selected?.label ?? 'Kategorie'}</DropdownButton>}
       items={items}
       position="bottom-end"
       aria-label="Filtr kategorie"

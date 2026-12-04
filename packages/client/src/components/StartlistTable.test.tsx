@@ -4,8 +4,10 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import { render, screen, cleanup, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import type { ComponentProps } from 'react';
 import { StartlistTable } from './StartlistTable';
 import type { StartlistDisplayRow } from '../services/api';
+import { toStartlistView } from '../legacy/toView';
 
 // Assertions use roles and visible text only, never DS-internal class names.
 
@@ -24,6 +26,18 @@ function row(overrides: Partial<StartlistDisplayRow> & { name: string }): Startl
   };
 }
 
+/** Input shape only: the legacy entries reach StartlistTable as a view type through legacy/toView, as on the page. */
+function LegacyStartlistTable({
+  entries,
+  isFavorite,
+  ...props
+}: Omit<ComponentProps<typeof StartlistTable>, 'view'> & {
+  entries: StartlistDisplayRow[];
+  isFavorite?: (bib: number, classId: string) => boolean;
+}) {
+  return <StartlistTable {...props} view={toStartlistView(entries, { classId: props.raceClassId ?? null, isFavorite })} />;
+}
+
 function headers() {
   return screen.getAllByRole('columnheader').map((th) => th.textContent);
 }
@@ -33,7 +47,7 @@ describe('StartlistTable', () => {
 
   it('shows order, bib, name with club and category tag', () => {
     render(
-      <StartlistTable
+      <LegacyStartlistTable
         entries={[row({ name: 'Novak J.', club: 'USK Praha', catId: 'U23', startOrder: 3, bib: 12 })]}
       />
     );
@@ -48,7 +62,7 @@ describe('StartlistTable', () => {
 
   it('renders single "Start" column for non-BR rows', () => {
     render(
-      <StartlistTable
+      <LegacyStartlistTable
         entries={[row({ name: 'Novak J.', startTime: '2026-04-11T09:00:00', startOrder: 1, bib: 1 })]}
       />
     );
@@ -58,13 +72,13 @@ describe('StartlistTable', () => {
   });
 
   it('leaves the Start column out when no entry has a start time', () => {
-    render(<StartlistTable entries={[row({ name: 'Novak J.', startOrder: 1, bib: 1 })]} />);
+    render(<LegacyStartlistTable entries={[row({ name: 'Novak J.', startOrder: 1, bib: 1 })]} />);
     expect(headers()).not.toContain('Start');
   });
 
   it('shows a dash for a missing time and the raw text when it cannot be parsed', () => {
     render(
-      <StartlistTable
+      <LegacyStartlistTable
         entries={[
           row({ name: 'A', startTime: '2026-04-11T09:00:00', bib: 1 }),
           row({ name: 'B', startTime: null, bib: 2 }),
@@ -78,7 +92,7 @@ describe('StartlistTable', () => {
 
   it('renders stacked start times with "1." / "2." labels for BR rows', () => {
     render(
-      <StartlistTable
+      <LegacyStartlistTable
         entries={[
           row({
             name: 'Novak J.',
@@ -100,7 +114,7 @@ describe('StartlistTable', () => {
 
   it('renders dash for missing run start time (BR1-only entry)', () => {
     render(
-      <StartlistTable
+      <LegacyStartlistTable
         entries={[
           row({
             name: 'Withdraw W.',
@@ -120,7 +134,7 @@ describe('StartlistTable', () => {
   it('toggles a favourite with the star of a row that has a bib', async () => {
     const onToggleFavorite = vi.fn();
     render(
-      <StartlistTable
+      <LegacyStartlistTable
         entries={[row({ name: 'Novak J.', bib: 7 }), row({ name: 'Bez Čísla' })]}
         isFavorite={(bib) => bib === 7}
         onToggleFavorite={onToggleFavorite}
@@ -136,7 +150,7 @@ describe('StartlistTable', () => {
 
   it('has no stars in a race without a class', () => {
     render(
-      <StartlistTable
+      <LegacyStartlistTable
         entries={[row({ name: 'Novak J.', bib: 7 })]}
         isFavorite={() => false}
         onToggleFavorite={vi.fn()}
@@ -147,7 +161,7 @@ describe('StartlistTable', () => {
   });
 
   it('says the start list is empty when it has no entries', () => {
-    render(<StartlistTable entries={[]} />);
+    render(<LegacyStartlistTable entries={[]} />);
     expect(screen.getByText('Startovní listina je prázdná')).toBeInTheDocument();
   });
 });

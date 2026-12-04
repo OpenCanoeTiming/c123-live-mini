@@ -5,14 +5,14 @@ import { describe, it, expect, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { CategoryFilter } from './CategoryFilter';
-import type { CategoryInfo } from '../services/api';
+import type { CategoryOptionView } from '../view/types';
 
 // Assertions use roles and visible text only, never DS-internal class names.
 
-const categories: CategoryInfo[] = [
-  { catId: 'U23', name: 'U23', firstYear: null, lastYear: null, classIds: [] },
-  { catId: 'JUN', name: 'Junior', firstYear: null, lastYear: null, classIds: [] },
-] as unknown as CategoryInfo[];
+const categories: CategoryOptionView[] = [
+  { id: 'U23', label: 'U23' },
+  { id: 'JUN', label: 'Junior' },
+];
 
 describe('CategoryFilter', () => {
   it('is labelled "Kategorie" without a selection', () => {

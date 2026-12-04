@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { SHARED_VERSION } from '@c123-live-mini/shared';
+import { SHARED_VERSION } from '../config/version';
 import { Header, PageLayout, type PageLayoutMaxWidth } from '@czechcanoe/rvp-design-system';
 import { branding } from '../config/branding';
 import styles from './AppShell.module.css';
