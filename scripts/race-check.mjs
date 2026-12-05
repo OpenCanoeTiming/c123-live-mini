@@ -389,6 +389,12 @@ async function main() {
   const browser = await chromium.launch({ headless: !o.headed })
   const context = await browser.newContext({ viewport: { width: 1400, height: 1000 }, timezoneId: 'Europe/Prague', locale: 'cs-CZ' })
   const shots = []
+  // A Content-Security-Policy violation in any page fails the run (security headers, #122): the browser's own event, forwarded to the
+  // console by an init script, and any console error that names the policy.
+  const cspViolations = []
+  await context.addInitScript(() => {
+    document.addEventListener('securitypolicyviolation', (e) => console.error(`CSPV ${e.violatedDirective} ${e.blockedURI}`))
+  })
   const eventUrl = `${o.live}/#/events/${encodeURIComponent(o.event)}`
   const open = async (url, drop) => {
     const page = await context.newPage()
@@ -399,6 +405,9 @@ async function main() {
     })
     const token = await page.evaluate(() => window.__raceCheckToken)
     page.on('crash', () => crashes.push(url))
+    page.on('console', (m) => {
+      if (m.type() === 'error' && /^CSPV |content security policy/i.test(m.text())) cspViolations.push(m.text())
+    })
     let loads = 0
     page.on('load', () => loads++)
     return { page, token, loads: () => loads }
@@ -598,6 +607,8 @@ async function main() {
   log(`${freshProblems.length === 0 ? 'ok  ' : 'DIFF'} step 4: ${freshRounds} rounds walked in the fresh tab, ${freshProblems.length} differences`)
   for (const d of freshProblems) fail('step 4', d)
 
+  log(`${cspViolations.length === 0 ? 'ok  ' : 'DIFF'} csp: ${cspViolations.length} Content-Security-Policy violations in the console`)
+  for (const v of cspViolations.slice(0, MAX_PRINTED)) fail('csp', v)
   for (const c of crashes) fail('tabs', `a tab crashed: ${c}`)
   if (problems.length > 0 || o.selfTest) {
     const base = path.join(os.tmpdir(), `race-check-${Date.now()}`)
