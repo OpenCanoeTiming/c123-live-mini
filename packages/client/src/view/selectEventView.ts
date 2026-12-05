@@ -110,16 +110,18 @@ type TableArea = Pick<
  * the store, the on-course panel and the favourites. The run details come
  * with the race (#277 choice 16), so nothing is ever loading. When the
  * connection is stale the riders stay and the panel says since when (CO L66).
+ * No rider is listed while the event's calendar `status` is not `live`
+ * (RULINGS R-31; CONTRACTS §8.4).
  */
 function tableArea(
   state: EventState | null,
   open: string | null,
   table: TableInput,
   receivedAt: number | null,
-  input?: Pick<EventViewInput, 'live' | 'favourites' | 'connection'>,
+  input?: Pick<EventViewInput, 'live' | 'favourites' | 'connection' | 'calendarStatus'>,
 ): { area: TableArea; catId: string | null } {
   const onCourse =
-    state && input?.live
+    state && input?.live && input.calendarStatus === 'live'
       ? selectOnCourse({ state, receipts: input.live.receipts, now: input.live.now, isFavorite: input.favourites?.isFavorite })
       : null;
   const selected = state && open !== null ? selectResults(state, open, table) : null;

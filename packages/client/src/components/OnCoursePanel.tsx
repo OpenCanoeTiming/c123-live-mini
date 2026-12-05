@@ -36,10 +36,20 @@ function toRiderData(rider: OnCourseRiderView, receivedAt: number | null): OnCou
   // The rider's own receipt of its running value when the view carries one.
   const received = rider.receivedAt !== undefined ? rider.receivedAt : receivedAt;
   if (rider.running) {
+    // A value from a read is frozen and stale from the first frame (RULINGS R-31).
+    const fromRead = rider.receivedAt === null && rider.shown !== undefined;
+    const time =
+      rider.time === null
+        ? undefined
+        : fromRead && receivedAt !== null
+          ? { elapsedSeconds: rider.time, receivedAt, staleAfterSeconds: 0 }
+          : received !== null
+            ? { elapsedSeconds: rider.time, receivedAt: received }
+            : undefined;
     return {
       ...base,
       status: 'running',
-      time: rider.time !== null && received !== null ? { elapsedSeconds: rider.time, receivedAt: received } : undefined,
+      time,
       penalty: rider.penalty,
     };
   }

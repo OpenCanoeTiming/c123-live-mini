@@ -51,6 +51,11 @@ export type EventState = {
   hydratedSeq: number;
   /** The highest `seq` incorporated: hydration, then every message applied. */
   appliedSeq: number;
+  /**
+   * The `outcome` objects of the Attempts of the last hydration's read bodies: on live a value
+   * from a read is not a receipt (RULINGS R-31; CONTRACTS §2.6). A message gives a new object.
+   */
+  readOutcomes: WeakSet<object>;
 };
 
 export interface EventStore {
@@ -82,6 +87,7 @@ const EMPTY: EventState = {
   onCourse: { attemptIds: [], featuredByUpstream: null, asOf: null },
   hydratedSeq: 0,
   appliedSeq: 0,
+  readOutcomes: new WeakSet(),
 };
 
 function byKey<T>(items: Iterable<T>, key: (item: T) => string, into = new Map<string, T>()): Map<string, T> {
@@ -176,6 +182,8 @@ export function createEventStore(): EventStore {
       const attempts = new Map<string, Attempt>();
       for (const b of bodies.attempts) byKey(b.attempts, (a) => a.attemptId, attempts);
       if (bodies.onCourse) byKey(bodies.onCourse.attempts, (a) => a.attemptId, attempts);
+      const readOutcomes = new WeakSet<object>();
+      for (const a of attempts.values()) readOutcomes.add(a.outcome);
       let next: EventState = {
         eventId,
         event: bodies.event.event,
@@ -194,6 +202,7 @@ export function createEventStore(): EventStore {
           : EMPTY.onCourse,
         hydratedSeq,
         appliedSeq: hydratedSeq,
+        readOutcomes,
       };
       const ordered = buffered
         .filter((m): m is Exclude<PublicStreamMessage, { type: 'heartbeat' }> => m.type !== 'heartbeat')
