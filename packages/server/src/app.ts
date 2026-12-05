@@ -12,6 +12,8 @@ import { registerCategoriesRoutes } from './routes/categories.js';
 import { registerConfigRoutes } from './routes/config.js';
 import { registerWebSocketRoutes } from './routes/websocket.js';
 import { registerProductionSpa } from './registerProductionSpa.js';
+import helmet from '@fastify/helmet';
+import { securityHeaderOptions } from './securityHeaders.js';
 import { registerLive } from './live/plugin.js';
 import { AppError } from './utils/errors.js';
 import { WebSocketManager } from './services/WebSocketManager.js';
@@ -32,6 +34,9 @@ export function createApp(options: AppOptions): FastifyInstance {
   const { db, logger = true, masterPasswords = [] } = options;
 
   const app = Fastify({ logger });
+
+  // Security headers first: the hook must run for every route registered after it.
+  app.register(helmet, securityHeaderOptions());
 
   // Create WebSocket manager
   const wsManager = new WebSocketManager();

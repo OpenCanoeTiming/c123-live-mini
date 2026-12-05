@@ -251,6 +251,17 @@ Cache headers:
 - `index.html` → `no-store, max-age=0` (SPA shell should always be fresh)
 - Hashed assets (`index-X3H2G8hJ.js` etc.) → `public, max-age=31536000, immutable`
 
+### Security headers
+
+`@fastify/helmet` is registered first in `createApp` (`securityHeaders.ts`), so every route carries the headers:
+
+- `Content-Security-Policy`: `default-src`, `script-src`, `style-src`, `font-src`, `img-src` and `connect-src` are `'self'`. `connect-src 'self'` covers the public reads and the event stream (same origin); there is no WebSocket source. `object-src 'none'`, `base-uri` and `form-action` `'self'`, `frame-ancestors 'none'`.
+- No inline style or script is allowed. The built client was checked: `index.html` has one external module script and no `style` attribute; the design system sets styles through the CSSOM (`element.style`), which `style-src` does not restrict.
+- `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, and helmet's other defaults.
+- `Strict-Transport-Security` (`max-age=15552000; includeSubDomains`) only when `NODE_ENV=production`.
+
+The public stream hijacks its reply and writes its head itself, so hooks do not reach it: it copies the headers set on the reply before the hijack into its own `writeHead`. `tests/live/security-headers.test.ts` fails when the page, a hashed asset, a public read or the stream lacks a header.
+
 ### Admin API safety in production
 
 When `NODE_ENV=production`, the server **refuses to start** if `MASTER_PASSWORDS` is empty. This prevents accidentally deploying a public URL with an open admin endpoint — the master key must be configured before the first deploy. In development (`NODE_ENV` unset), an empty password list keeps the admin API open for local convenience.
