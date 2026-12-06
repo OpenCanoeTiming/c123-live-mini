@@ -398,6 +398,10 @@ async function main() {
   const eventUrl = `${o.live}/#/events/${encodeURIComponent(o.event)}`
   const open = async (url, drop) => {
     const page = await context.newPage()
+    // Before goto, so that a violation during the page load counts too.
+    page.on('console', (m) => {
+      if (m.type() === 'error' && /^CSPV |content security policy/i.test(m.text())) cspViolations.push(m.text())
+    })
     if (drop) await page.addInitScript(dropOne, o.selfTest ? o.drop : null)
     await page.goto(url)
     await page.evaluate(() => {
@@ -405,9 +409,6 @@ async function main() {
     })
     const token = await page.evaluate(() => window.__raceCheckToken)
     page.on('crash', () => crashes.push(url))
-    page.on('console', (m) => {
-      if (m.type() === 'error' && /^CSPV |content security policy/i.test(m.text())) cspViolations.push(m.text())
-    })
     let loads = 0
     page.on('load', () => loads++)
     return { page, token, loads: () => loads }
