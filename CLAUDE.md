@@ -247,7 +247,7 @@ This project uses **Release Please** (commit-based) for automatic versioning of 
    - A single git tag `vX.Y.Z` (no per-package tag because `include-component-in-tag: false`)
    - A GitHub Release with generated CHANGELOG
 5. A merge to `main` deploys nothing: Railway `staging` deploys the `staging` branch, `production` the `production` branch (see `docs/RUNBOOK.md`). Promoting `main` → `production` is a separate manual fast-forward.
-6. `SHARED_VERSION` (shown in the client footer) reads dynamically from `packages/shared/package.json`, so it stays in sync automatically.
+6. The client footer shows `__APP_VERSION__`, which `packages/client/vite.config.ts` reads from `packages/client/package.json` at build time, so it stays in sync automatically.
 
 ### Commit types and bump rules
 
