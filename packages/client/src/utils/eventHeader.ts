@@ -1,12 +1,10 @@
 /**
  * Event header mapping (the M5 seam): event data and connection state → the
  * props of the DS EventHeader, StatusBadge and DataAge. The component that draws
- * them stays presentational; M5 rewrites this file against CONTRACTS §8.
+ * them stays presentational.
  */
 import type { DataAgeConnection, StatusBadgeState } from '@czechcanoe/rvp-design-system';
-import type { EventDetail } from '../services/api';
-import type { ConnectionState } from '../hooks/useEventWebSocket';
-import { formatEventDate } from './eventList';
+import type { ConnectionStateView, EventStatusView } from '../view/types';
 
 export interface EventStatusBadge {
   state: StatusBadgeState;
@@ -18,7 +16,7 @@ export interface EventStatusBadge {
  * Header badge of the event status. `stale` (no live connection) turns a running
  * event into "Zastaveno"; the other states keep their badge.
  */
-export function eventStatusBadge(status: EventDetail['status'], stale: boolean): EventStatusBadge | null {
+export function eventStatusBadge(status: EventStatusView, stale: boolean): EventStatusBadge | null {
   if (stale && status === 'running') return { state: 'stale' };
   switch (status) {
     case 'running':
@@ -51,7 +49,7 @@ export interface LiveConnection {
  * show the normal badge without a dot until the socket has opened once
  * (`hasConnected`). A drop after that is `reconnecting`, a close is `offline`.
  */
-export function liveConnection(state: ConnectionState, hasConnected: boolean): LiveConnection {
+export function liveConnection(state: ConnectionStateView, hasConnected: boolean): LiveConnection {
   switch (state) {
     case 'connected':
       return { connection: 'ok', stale: false };
@@ -65,29 +63,3 @@ export function liveConnection(state: ConnectionState, hasConnected: boolean): L
   }
 }
 
-/**
- * Subtitle line: subtitle · place · discipline · dates, empty parts dropped.
- * The facility is left out on purpose (it repeats the place, #100).
- */
-export function eventSubtitle(event: EventDetail): string | undefined {
-  const parts = [
-    event.subTitle,
-    event.location,
-    event.discipline,
-    formatEventDate(event.startDate, event.endDate),
-  ].filter(Boolean);
-  return parts.length > 0 ? parts.join(' · ') : undefined;
-}
-
-/**
- * Initials for the logo fallback: the first letters of the first two words,
- * or the first two characters of a one-word title. Passed to Avatar explicitly,
- * because the DS derivation takes the first and the last word.
- */
-export function eventInitials(title: string): string {
-  const words = title.trim().split(/\s+/);
-  if (words.length >= 2) {
-    return (words[0][0] + words[1][0]).toUpperCase();
-  }
-  return title.trim().slice(0, 2).toUpperCase();
-}

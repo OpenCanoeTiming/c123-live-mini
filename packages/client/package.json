@@ -13,7 +13,6 @@
     "lint": "eslint src"
   },
   "dependencies": {
-    "@c123-live-mini/shared": "*",
     "@czechcanoe/rvp-design-system": "^2.1.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",

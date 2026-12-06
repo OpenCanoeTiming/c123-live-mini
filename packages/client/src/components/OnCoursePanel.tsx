@@ -6,7 +6,7 @@ import type { OnCourseRiderView } from '../view/types';
 
 interface OnCoursePanelProps {
   riders: OnCourseRiderView[];
-  /** Race of the riders, e.g. "K1 muži · 2. jízda" (utils/onCourse). */
+  /** Race of the riders, e.g. "K1 muži · 2. jízda". */
   phaseLabel?: string;
   isOpen: boolean;
   onToggle: () => void;

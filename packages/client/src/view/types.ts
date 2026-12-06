@@ -1,8 +1,8 @@
 /**
  * View types: what the components draw. Rows, columns, labels and flags, already
  * formatted or formattable without knowing the wire. The components take only
- * these (and DS props); the mapping from the data source lives elsewhere
- * (today legacy/toView.ts). CO L38: the components own only presentation.
+ * these (and DS props); the mapping from the event state lives in src/view.
+ * CO L38: the components own only presentation.
  */
 import type {
   BadgeVariant,
