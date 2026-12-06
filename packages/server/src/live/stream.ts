@@ -1,3 +1,4 @@
+import type { OutgoingHttpHeaders } from 'node:http'
 import type { FastifyInstance } from 'fastify'
 import type { Entry, PublicHeartbeat, PublicStreamMessage } from '@opencanoetiming/c123-contract'
 import type { StampedMessage } from './bus.js'
@@ -38,6 +39,8 @@ export function registerStream(app: FastifyInstance, ctx: LiveContext): void {
     if (!record) return sendError(reply, 'event-not-found', 'no such event')
     let asOfSeq = await ctx.store.currentSeq()
 
+    // The hijacked response bypasses the header hooks: take what they set (security headers) now.
+    const inherited = reply.getHeaders() as OutgoingHttpHeaders
     reply.hijack()
     const raw = reply.raw
     // A client gone during the reads above never fires `close` again: nothing to subscribe.
@@ -60,7 +63,7 @@ export function registerStream(app: FastifyInstance, ctx: LiveContext): void {
       unsubscribe()
       ctx.clock.clearTimeout(timer)
     })
-    raw.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache', connection: 'keep-alive' })
+    raw.writeHead(200, { ...inherited, 'content-type': 'text/event-stream', 'cache-control': 'no-cache', connection: 'keep-alive' })
     raw.flushHeaders()
   })
 }
