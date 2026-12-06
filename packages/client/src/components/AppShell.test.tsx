@@ -15,7 +15,7 @@ describe('AppShell', () => {
       </AppShell>
     );
     const footer = screen.getByRole('contentinfo');
-    expect(footer).toHaveTextContent(/^Powered by c123-live-mini \(shared v/);
+    expect(footer).toHaveTextContent(/^Powered by c123-live-mini v\d+\.\d+\.\d+/);
     const bar = screen.getByRole('navigation', { name: 'Zobrazení dat' });
     expect(footer.compareDocumentPosition(bar) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });

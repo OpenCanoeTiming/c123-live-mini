@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { SHARED_VERSION } from '../config/version';
+import { APP_VERSION } from '../config/version';
 import { Header, PageLayout, type PageLayoutMaxWidth } from '@czechcanoe/rvp-design-system';
 import { branding } from '../config/branding';
 import styles from './AppShell.module.css';
@@ -38,7 +38,7 @@ export function AppShell({
   padded = true,
   children,
 }: AppShellProps) {
-  const footer = <>Powered by c123-live-mini (shared v{SHARED_VERSION})</>;
+  const footer = <>Powered by c123-live-mini v{APP_VERSION}</>;
   const pageClass = [styles.page, stickyHeader && styles.withStickyHeader].filter(Boolean).join(' ');
   return (
     <div className={styles.shell}>

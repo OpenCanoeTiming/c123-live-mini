@@ -4,7 +4,6 @@
  * Boundary guard (CO L38): the components own only presentation. They take the
  * client's view types (view/types.ts) and never reach the wire: no import of the
  * API service, the shared wire package, or the live-state and socket hooks.
- * Test files may build their inputs from legacy fixtures through legacy/toView.
  */
 import { describe, it, expect } from 'vitest';
 import { readdirSync, readFileSync } from 'node:fs';

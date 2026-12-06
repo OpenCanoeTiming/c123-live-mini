@@ -1,5 +1,2 @@
-/**
- * Version shown in the footer: build metadata of the workspace, not a wire type.
- * Read here so that the components do not import the shared wire package (CO L38).
- */
-export { SHARED_VERSION } from '@c123-live-mini/shared';
+/** Version shown in the footer: the client's package version, set by the build. */
+export const APP_VERSION: string = __APP_VERSION__;

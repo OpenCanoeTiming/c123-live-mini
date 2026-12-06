@@ -1,6 +1,7 @@
 /// <reference types="vitest/config" />
 import { defineConfig } from 'vitest/config';
 import react from '@vitejs/plugin-react';
+import pkg from './package.json' with { type: 'json' };
 
 // Separate vitest config so that `vite build` (production) does not
 // transitively load the vitest package and its Vite 8 / Rolldown chain.
@@ -12,6 +13,8 @@ import react from '@vitejs/plugin-react';
 // touches Rolldown.
 export default defineConfig({
   plugins: [react()],
+  // The version shown in the footer comes from the build.
+  define: { __APP_VERSION__: JSON.stringify(pkg.version) },
   test: {
     name: 'client',
     environment: 'jsdom',
