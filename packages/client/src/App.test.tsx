@@ -10,10 +10,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { SHARED_VERSION } from '@c123-live-mini/shared';
 import { ClockProvider, createTestClock } from '@czechcanoe/rvp-design-system';
 import type { PublicEventSummary } from '@opencanoetiming/c123-contract';
 import App from './App';
+import pkg from '../package.json';
 import { parseFixture } from './fixture/fixture';
 import twoDay from './fixture/fixtures/slalom-two-day-two-classes.json';
 import { TICK_MS } from './view/livePolicy';
@@ -129,9 +129,9 @@ describe('App shell', () => {
     expect(screen.getByRole('link', { name: 'Zpět na kanoe.cz' })).toHaveAttribute('href', 'https://kanoe.cz');
   });
 
-  it('shows the shared package version in the footer', () => {
+  it('shows the version from the build in the footer', () => {
     render(<App />);
-    expect(screen.getByRole('contentinfo')).toHaveTextContent(`Powered by c123-live-mini (shared v${SHARED_VERSION})`);
+    expect(screen.getByRole('contentinfo')).toHaveTextContent(`Powered by c123-live-mini v${pkg.version}`);
   });
 
   it('uses the branding subtitle as the page heading', () => {
