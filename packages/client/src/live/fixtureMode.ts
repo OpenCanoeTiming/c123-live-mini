@@ -5,7 +5,7 @@
  */
 const FIXTURES = import.meta.glob<unknown>('../fixture/fixtures/*.json', { import: 'default' });
 
-/** The fixture the address asks for; `null` = the legacy path. */
+/** The fixture the address asks for; `null` = no fixture: the live service. */
 export function fixtureName(search: string): string | null {
   const params = new URLSearchParams(search);
   if (params.get('source') !== 'fixture') return null;
