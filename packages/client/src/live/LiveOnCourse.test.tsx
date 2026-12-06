@@ -3,8 +3,8 @@
  *
  * Tier 3: the on-course panel and the favourites of the real event shell,
  * from the store fed through the harness and the fixture transport on the
- * test Clock (TEST-ARCHITECTURE §3.3, §5; RULINGS R-27). CO L53, L308,
- * L313, L315, L317; #277 choices 6, 9.
+ * test Clock (TEST-ARCHITECTURE §3.3, §5; RULINGS R-27, R-31). CO L53, L308,
+ * L313, L315, L317; CONTRACTS §8.4; #277 choices 6, 9.
  */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { act, cleanup, render, screen, within } from '@testing-library/react';
@@ -15,12 +15,13 @@ import { ClockProvider } from '@czechcanoe/rvp-design-system';
 import { createHarness } from '../fixture/harness';
 import { createFixtureTransport } from '../fixture/fixtureTransport';
 import splitHold from '../fixture/fixtures/slalom-on-course-split-hold.json';
+import type { PublicEventSummary } from '@opencanoetiming/c123-contract';
 import { LiveEventDetail } from './LiveEventDetail';
 
 beforeEach(() => localStorage.clear());
 afterEach(cleanup);
 
-function mount(raw: unknown, path: string) {
+function mount(raw: unknown, path: string, calendarStatus: PublicEventSummary['status'] | null = 'live') {
   const h = createHarness(raw, { offsetMs: 3_600_000 });
   const transport = createFixtureTransport([raw], { clock: h.clock, store: h.store });
   const location = memoryLocation({ path });
@@ -29,7 +30,15 @@ function mount(raw: unknown, path: string) {
       <Router hook={location.hook}>
         <Switch>
           <Route path="/events/:eventId/race/:raceId">
-            {(p) => <LiveEventDetail eventId={p.eventId} raceId={p.raceId} store={h.store} transport={transport} />}
+            {(p) => (
+              <LiveEventDetail
+                eventId={p.eventId}
+                raceId={p.raceId}
+                store={h.store}
+                transport={transport}
+                calendarStatus={calendarStatus}
+              />
+            )}
           </Route>
         </Switch>
       </Router>
@@ -51,6 +60,26 @@ describe('the on-course panel', () => {
     expect(within(panel()).getByText('K1 muži · 1. jízda')).toBeInTheDocument();
     act(() => h.clock.advance(5_000)); // the set drops bib 1
     expect(riderNames()).toEqual(['BETA Bruno', 'GAMA Cyril']);
+  });
+
+  it('shows the hydrated running times frozen and stale from the first frame, and ticks a value from the stream', () => {
+    const h = mount(splitHold, '/events/evt_oncourse/race/K1M_BR1');
+    // BETA Bruno: 80 +2 = 82 (two timers), GAMA Cyril: 41, all from the read.
+    const timers = () => within(panel()).getAllByRole('timer');
+    expect(timers().map((t) => t.hasAttribute('data-stale'))).toEqual([true, true, true]);
+    expect(timers()[0]).toHaveTextContent(/^80\.0$/);
+    act(() => h.clock.advance(1_000)); // 81 for BETA Bruno in attempt.updated
+    expect(timers()[0]).toHaveTextContent(/^81\.0$/);
+    expect(timers()[0]).not.toHaveAttribute('data-stale');
+  });
+
+  it.each(['past', 'upcoming'] as const)('renders no on-course panel while the calendar status is %s, and renders it once it is live', (status) => {
+    mount(splitHold, '/events/evt_oncourse/race/K1M_BR1', status);
+    expect(screen.getByRole('table', { name: 'Výsledky' })).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Na trati' })).toBeNull();
+    cleanup();
+    mount(splitHold, '/events/evt_oncourse/race/K1M_BR1', 'live');
+    expect(riderNames()).toEqual(['BETA Bruno', 'GAMA Cyril', 'ALFA Adam']);
   });
 });
 
