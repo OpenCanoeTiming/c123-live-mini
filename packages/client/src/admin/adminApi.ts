@@ -1,0 +1,89 @@
+/**
+ * The master routes of live-mini (CONTRACTS 8.1, 8.3) over an injected `fetch`.
+ *
+ * The password is asked for at each call: while there is none, nothing leaves (`no-password`).
+ * Every call resolves to a result, never throws; of an error body only `error.code` is read.
+ */
+import type {
+  AdminEventCreate,
+  AdminEventCreateResponse,
+  AdminEventPatch,
+  AdminEventResponse,
+  AdminEventsResponse,
+  AdminKey,
+  ErrorCode,
+} from '@opencanoetiming/c123-contract';
+
+export type AdminFetch = (
+  url: string,
+  init: { method: string; headers: Record<string, string>; body?: string | Blob },
+) => Promise<{ ok: boolean; status: number; json(): Promise<unknown> }>;
+
+export type AdminResult<T> =
+  | { kind: 'ok'; body: T }
+  /** A `401`: the password is not one of the service's. */
+  | { kind: 'unauthorized' }
+  | { kind: 'not-found' }
+  | { kind: 'failed'; status: number; code: ErrorCode | null }
+  | { kind: 'network' }
+  /** No password was entered; nothing was sent. */
+  | { kind: 'no-password' };
+
+export interface AdminApi {
+  list(): Promise<AdminResult<AdminEventsResponse>>;
+  create(body: AdminEventCreate): Promise<AdminResult<AdminEventCreateResponse>>;
+  patch(eventId: string, body: AdminEventPatch): Promise<AdminResult<AdminEventResponse>>;
+  remove(eventId: string): Promise<AdminResult<null>>;
+  issueKey(eventId: string): Promise<AdminResult<AdminKey>>;
+  revokeKey(eventId: string, keyId: string): Promise<AdminResult<null>>;
+  setImage(eventId: string, image: Blob): Promise<AdminResult<{ imageUrl: string }>>;
+  removeImage(eventId: string): Promise<AdminResult<null>>;
+}
+
+function errorCode(body: unknown): ErrorCode | null {
+  const code = ((body as { error?: { code?: unknown } } | null)?.error ?? {}).code;
+  return typeof code === 'string' ? (code as ErrorCode) : null;
+}
+
+export function createAdminApi(options: { fetch: AdminFetch; password: () => string | null; baseUrl?: string }): AdminApi {
+  const { fetch, password, baseUrl = '' } = options;
+
+  async function call<T>(method: string, path: string, payload?: { json: unknown } | { image: Blob }): Promise<AdminResult<T>> {
+    const key = password();
+    if (!key) return { kind: 'no-password' };
+    const headers: Record<string, string> = { 'X-Master-Key': key, Accept: 'application/json' };
+    let body: string | Blob | undefined;
+    if (payload && 'json' in payload) {
+      headers['Content-Type'] = 'application/json';
+      body = JSON.stringify(payload.json);
+    } else if (payload) {
+      headers['Content-Type'] = payload.image.type;
+      body = payload.image;
+    }
+    let response;
+    let answer: unknown;
+    try {
+      response = await fetch(baseUrl + path, { method, headers, body });
+      answer = await response.json().catch(() => null);
+    } catch {
+      return { kind: 'network' };
+    }
+    if (response.ok) return { kind: 'ok', body: answer as T };
+    if (response.status === 401) return { kind: 'unauthorized' };
+    const code = errorCode(answer);
+    if (response.status === 404 && code === 'event-not-found') return { kind: 'not-found' };
+    return { kind: 'failed', status: response.status, code };
+  }
+
+  const event = (eventId: string): string => `/admin/v1/events/${encodeURIComponent(eventId)}`;
+  return {
+    list: () => call('GET', '/admin/v1/events'),
+    create: (json) => call('POST', '/admin/v1/events', { json }),
+    patch: (eventId, json) => call('PATCH', event(eventId), { json }),
+    remove: (eventId) => call('DELETE', event(eventId)),
+    issueKey: (eventId) => call('POST', `${event(eventId)}/keys`),
+    revokeKey: (eventId, keyId) => call('DELETE', `${event(eventId)}/keys/${encodeURIComponent(keyId)}`),
+    setImage: (eventId, image) => call('PUT', `${event(eventId)}/image`, { image }),
+    removeImage: (eventId) => call('DELETE', `${event(eventId)}/image`),
+  };
+}
