@@ -15,6 +15,32 @@ import { publicEntry, publicStanding } from './serialise.js'
 
 export const HEARTBEAT_MS = 15_000
 
+/** Per live tier, per event, the function that ends each open stream. */
+const openStreams = new WeakMap<LiveContext, Map<string, Set<() => void>>>()
+
+/** Ends every open stream of an event, as when it is deleted (CONTRACTS §8.1). */
+export function endStreams(ctx: LiveContext, eventId: string): void {
+  for (const end of [...(openStreams.get(ctx)?.get(eventId) ?? [])]) end()
+}
+
+function trackStream(ctx: LiveContext, eventId: string, end: () => void): () => void {
+  let events = openStreams.get(ctx)
+  if (!events) {
+    events = new Map()
+    openStreams.set(ctx, events)
+  }
+  let ends = events.get(eventId)
+  if (!ends) {
+    ends = new Set()
+    events.set(eventId, ends)
+  }
+  ends.add(end)
+  return () => {
+    ends.delete(end)
+    if (ends.size === 0) events.delete(eventId)
+  }
+}
+
 /** A bus message in its public shape: birth data per the event's setting, no `anomalies`. */
 function publicMessage(message: StampedMessage, setting: BirthDatePublication): PublicStreamMessage {
   switch (message.type) {
@@ -59,7 +85,9 @@ export function registerStream(app: FastifyInstance, ctx: LiveContext): void {
       write(publicMessage(message, record.birthDatePublication))
     })
     timer = ctx.clock.setTimeout(beat, HEARTBEAT_MS)
+    const untrack = trackStream(ctx, eventId, () => raw.end())
     raw.on('close', () => {
+      untrack()
       unsubscribe()
       ctx.clock.clearTimeout(timer)
     })

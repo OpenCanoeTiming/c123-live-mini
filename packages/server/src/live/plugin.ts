@@ -9,6 +9,7 @@ import { registerIngestAttempts } from './ingest-attempts.js'
 import { registerPublicReads } from './public-reads.js'
 import { registerCalendar } from './calendar.js'
 import { registerStream } from './stream.js'
+import { registerAdmin } from './admin.js'
 
 /** What every live registrar receives. */
 export interface LiveContext {
@@ -22,11 +23,13 @@ export interface LiveOptions {
   db: Kysely<Database>
   clock?: Clock
   bus?: LiveBus
+  /** The service's master secrets (CONTRACTS §8.1); none leaves every master route `401`. */
+  masterPasswords?: readonly string[]
 }
 
 /**
  * The live tier (CONTRACTS §8): one store, one bus and one clock shared by
- * the five registrars, each of which owns its own routes.
+ * the six registrars, each of which owns its own routes.
  */
 export function registerLive(app: FastifyInstance, options: LiveOptions): LiveContext {
   const ctx: LiveContext = {
@@ -40,5 +43,6 @@ export function registerLive(app: FastifyInstance, options: LiveOptions): LiveCo
   registerPublicReads(app, ctx)
   registerCalendar(app, ctx)
   registerStream(app, ctx)
+  registerAdmin(app, ctx, options.masterPasswords ?? [])
   return ctx
 }

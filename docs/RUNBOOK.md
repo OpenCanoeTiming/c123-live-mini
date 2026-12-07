@@ -85,6 +85,15 @@ railway ssh --service c123-live-mini --environment staging -- \
 
 Name a test event so that it reads as a test. Keep the key out of GitHub (issue comments, PRs, logs you paste, files in the repository): it is the event's write credential, so the output goes to a temporary directory outside the checkout. `live:provision` runs `tsx`, a dev dependency; it works because the built image keeps dev dependencies. If the build ever prunes them, run the compiled CLI instead: `node packages/server/dist/live/provision-cli.js --organiser … --name …`. The service may be asleep (serverless sleep); `curl $URL/health` wakes it.
 
+Or provision it over HTTP with the service's master credential (one of its `MASTER_PASSWORDS`, sent as `X-Master-Key`; CONTRACTS 8.1). The answer carries the event and its first key in clear, this once; it goes to the same temporary directory:
+
+```bash
+curl -s -X POST "$URL/admin/v1/events" -H "X-Master-Key: $MASTER" -H 'Content-Type: application/json' \
+  -d '{"organiserName":"TEST <issue>","name":"TEST <what it checks>"}' > <tmp>/provision.json
+```
+
+`event.eventId` and `key.apiKey` are the `eventId` and the key. `GET $URL/admin/v1/events` lists the events with their keys by `keyId`, never a key in clear; `DELETE $URL/admin/v1/events/<eventId>` removes a test event with everything stored under it. Keep the master credential out of GitHub like the key; a service with no `MASTER_PASSWORDS` answers `401` on every master route.
+
 **3. Feed it and check it.** The recipes of CLAUDE.md ("Check against a recording", "Check on a recording with the client open") with the staging address in place of the local service; nothing else changes. One event serves both checks: start `check:race` on the empty event, then the replay, then `check:live` with the replay's on-site and player ports:
 
 ```bash

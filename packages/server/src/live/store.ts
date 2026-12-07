@@ -6,10 +6,12 @@ import type {
   Course,
   Entry,
   Event,
+  EventDetails,
   EventStatus,
   LivePhase,
   OnCoursePutResponse,
   PublicStanding,
+  Observed,
   Timestamp,
 } from '@opencanoetiming/c123-contract'
 import type { Database, LiveEventsTable } from '../db/schema.js'
@@ -33,6 +35,27 @@ export interface LiveEventState {
   lastPushAt: Timestamp | null
 }
 
+/** One of an event's keys as the master routes list it, never the key itself (CONTRACTS §8.1). */
+export interface LiveKeyListing {
+  keyId: string
+  createdAt: Timestamp
+  revokedAt: Timestamp | null
+}
+
+/** When the event was created and its keys (CONTRACTS §8.1). */
+export interface LiveEventProvisioning {
+  createdAt: Timestamp
+  /** Oldest first. */
+  keys: LiveKeyListing[]
+}
+
+/** The event's own fields a request sets (CONTRACTS §8.1, §8.3); only those present change. */
+export interface LiveEventFields {
+  name?: string
+  details?: Observed<EventDetails>
+  birthDatePublication?: BirthDatePublication
+}
+
 /** An event as the calendar lists it (CONTRACTS §8.4). */
 export interface LiveEventListing extends LiveEventRecord, LiveEventState {}
 
@@ -49,6 +72,7 @@ export interface LiveStoreReader {
   getEventState(eventId: string): Promise<LiveEventState | undefined>
   /** Every provisioned event, across organisers. */
   listEvents(): Promise<LiveEventListing[]>
+  getEventProvisioning(eventId: string): Promise<LiveEventProvisioning | undefined>
   getClass(eventId: string, classId: string): Promise<Class | undefined>
   listClasses(eventId: string): Promise<Class[]>
   getCourse(eventId: string, courseId: string): Promise<Course | undefined>
@@ -89,6 +113,10 @@ export interface LiveStoreWriter extends LiveStoreReader {
    * last changed. Setting the state it already has changes nothing.
    */
   setEventStatus(eventId: string, status: EventStatus, at: Timestamp): Promise<void>
+  /** Sets the event's own fields present in `fields` (CONTRACTS §8.1). */
+  setEventFields(eventId: string, fields: LiveEventFields): Promise<void>
+  /** Renames an organiser for all its events (CONTRACTS §8.1). */
+  renameOrganiser(organiserId: string, organiserName: string): Promise<void>
   nextSeq(): Promise<number>
 }
 
@@ -155,7 +183,11 @@ function toEventRecord(row: Selectable<LiveEventsTable>): LiveEventRecord {
 }
 
 function toEventState(row: Selectable<LiveEventsTable>): LiveEventState {
-  return { status: row.status, statusChangedAt: row.status_changed_at ?? row.created_at, lastPushAt: row.last_push_at }
+  return {
+    status: row.status,
+    statusChangedAt: row.status_changed_at ?? row.created_at,
+    lastPushAt: row.last_push_at,
+  }
 }
 
 class Reader implements LiveStoreReader {
@@ -169,6 +201,19 @@ class Reader implements LiveStoreReader {
   async listEvents(): Promise<LiveEventListing[]> {
     const rows = await this.db.selectFrom('live_events').selectAll().orderBy('event_id').execute()
     return rows.map((row) => ({ ...toEventRecord(row), ...toEventState(row) }))
+  }
+
+  async getEventProvisioning(eventId: string): Promise<LiveEventProvisioning | undefined> {
+    const event = await this.db.selectFrom('live_events').select('created_at').where('event_id', '=', eventId).executeTakeFirst()
+    if (!event) return undefined
+    const rows = await this.db
+      .selectFrom('live_keys')
+      .select(['key_id', 'created_at', 'revoked_at'])
+      .where('event_id', '=', eventId)
+      .orderBy('created_at')
+      .orderBy('key_id')
+      .execute()
+    return { createdAt: event.created_at, keys: rows.map((row) => ({ keyId: row.key_id, createdAt: row.created_at, revokedAt: row.revoked_at })) }
   }
 
   async getEventState(eventId: string): Promise<LiveEventState | undefined> {
@@ -410,6 +455,20 @@ class Writer extends Reader implements LiveStoreWriter {
       .where('event_id', '=', eventId)
       .where('status', '!=', status)
       .execute()
+  }
+
+  async setEventFields(eventId: string, fields: LiveEventFields): Promise<void> {
+    const set = {
+      ...(fields.name !== undefined ? { name: fields.name } : {}),
+      ...(fields.details !== undefined ? { details: JSON.stringify(fields.details) } : {}),
+      ...(fields.birthDatePublication !== undefined ? { birth_date_publication: fields.birthDatePublication } : {}),
+    }
+    if (Object.keys(set).length === 0) return
+    await this.db.updateTable('live_events').set(set).where('event_id', '=', eventId).execute()
+  }
+
+  async renameOrganiser(organiserId: string, organiserName: string): Promise<void> {
+    await this.db.updateTable('live_events').set({ organiser_name: organiserName }).where('organiser_id', '=', organiserId).execute()
   }
 
   nextSeq(): Promise<number> {

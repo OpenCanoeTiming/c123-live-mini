@@ -168,6 +168,8 @@ export interface LiveEventsTable {
 export interface LiveKeysTable {
   /** sha256 of the key, hex; the key itself is never stored */
   key_hash: string;
+  /** CONTRACTS §8.1: the key's opaque name in the master routes */
+  key_id: string;
   event_id: string;
   revoked_at: string | null;
   created_at: DefaultedText;
