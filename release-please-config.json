@@ -23,10 +23,8 @@
       "extra-files": [
         "packages/client/package.json",
         "packages/server/package.json",
-        "packages/shared/package.json",
         { "type": "json", "path": "package-lock.json", "jsonpath": "$.packages['packages/client'].version" },
-        { "type": "json", "path": "package-lock.json", "jsonpath": "$.packages['packages/server'].version" },
-        { "type": "json", "path": "package-lock.json", "jsonpath": "$.packages['packages/shared'].version" }
+        { "type": "json", "path": "package-lock.json", "jsonpath": "$.packages['packages/server'].version" }
       ]
     }
   }
