@@ -15,13 +15,14 @@ import { build } from 'vite';
 const ROOT = fileURLToPath(new URL('../..', import.meta.url));
 type Chunk = { file: string; src?: string; isEntry?: boolean; isDynamicEntry?: boolean; imports?: string[]; dynamicImports?: string[] };
 
+const readText = (path: string): string => readFileSync(path, 'utf8');
 let out = '';
 let manifest: Record<string, Chunk> = {};
 
 beforeAll(async () => {
   out = mkdtempSync(join(tmpdir(), 'live-admin-bundle-'));
   await build({ root: ROOT, logLevel: 'silent', build: { outDir: out, emptyOutDir: true, manifest: true } });
-  manifest = JSON.parse(readFileSync(join(out, '.vite', 'manifest.json'), 'utf8'));
+  manifest = JSON.parse(readText(join(out, '.vite', 'manifest.json')));
 }, 300_000);
 
 afterAll(() => {
@@ -49,6 +50,6 @@ describe('the public bundle', () => {
     visit((entry as [string, Chunk])[0]);
     const files = [...seen].map((k) => manifest[k] as Chunk);
     expect(files.filter((c) => c.src?.startsWith('src/admin/'))).toEqual([]);
-    for (const chunk of files) expect(readFileSync(join(out, chunk.file), 'utf8')).not.toContain('X-Master-Key');
+    for (const chunk of files) expect(readText(join(out, chunk.file))).not.toContain('X-Master-Key');
   });
 });
