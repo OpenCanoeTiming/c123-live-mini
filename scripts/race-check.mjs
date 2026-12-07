@@ -32,6 +32,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { chromium } from '@playwright/test'
+import { eventIsEmpty } from './event-empty.mjs'
 
 /** The speed the recording is replayed at; the script refuses another, so that two runs are comparable. */
 const SPEED = 15
@@ -385,7 +386,7 @@ async function main() {
   const start = await need(o.live, eventPath)
   if (!o.late) {
     if (fs.existsSync(statePath)) usage(`${statePath} exists: a replay is already running or was; use a fresh --state-dir`)
-    if (start.classes.length > 0 || start.asOfSeq !== 0) usage('the event is not empty: provision a fresh one')
+    if (!eventIsEmpty(start)) usage('the event is not empty: provision a fresh one')
   }
 
   const browser = await chromium.launch({ headless: !o.headed })
