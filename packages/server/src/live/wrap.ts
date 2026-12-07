@@ -1,6 +1,7 @@
 import type {
   Class,
   ClassPut,
+  Course,
   CoursePut,
   Entry,
   EntryPut,
@@ -9,7 +10,6 @@ import type {
   PhasePut,
   Timestamp,
 } from '@opencanoetiming/c123-contract'
-import type { CourseBody } from './store.js'
 
 // Bare Class, Phase, Entry and Course bodies wrapped by the store (CONTRACTS §8.3 "Bare values are
 // wrapped by the store"). A nested value (a member's externalId, pair.siblingPhaseId) is never
@@ -50,7 +50,11 @@ const ENTRY: Shape = {
   observed: ['displayName', 'members', 'club', 'nation', 'ageCategoryId', 'eventBib', 'isTeam'],
   nullable: ['club', 'nation', 'ageCategoryId', 'eventBib'],
 }
-const COURSE: Shape = { structural: [], observed: ['gates', 'sectorEndsAfterGate', 'splitsAfterGate'], nullable: [] }
+const COURSE: Shape = {
+  structural: [],
+  observed: ['gates', 'sectorEndsAfterGate', 'splitsAfterGate', 'layout', 'slots', 'captions'],
+  nullable: [],
+}
 
 export function wrapClass(body: Partial<ClassPut>, ingestTime: Timestamp): Partial<Omit<Class, 'classId' | 'eventId'>> {
   return wrapBody(body, CLASS, ingestTime)
@@ -67,6 +71,6 @@ export function wrapEntry(body: Partial<EntryPut>, ingestTime: Timestamp): Parti
 export function wrapCourse(
   body: Partial<CoursePut>,
   ingestTime: Timestamp,
-): Partial<Omit<CourseBody, 'courseId' | 'eventId'>> {
+): Partial<Omit<Course, 'courseId' | 'eventId'>> {
   return wrapBody(body, COURSE, ingestTime)
 }
