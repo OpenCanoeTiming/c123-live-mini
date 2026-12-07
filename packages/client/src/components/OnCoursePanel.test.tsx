@@ -138,6 +138,24 @@ describe('OnCoursePanel', () => {
     expect(total).toHaveTextContent('69.1');
   });
 
+  it('shows a running value from a read frozen and stale without an age (R-31)', () => {
+    renderPanel({
+      riders: [
+        rider({
+          receivedAt: null,
+          shown: { seconds: 64.12, ticking: false, stale: true, ageMs: null },
+        }),
+      ],
+    });
+    act(() => {
+      clock.advance(5_000);
+      clock.flushFrames();
+    });
+    const item = riderItem('NOVÁK Jan');
+    expect(within(item).getByRole('timer')).toHaveTextContent('64.1');
+    expect(within(item).queryByText(/před/)).not.toBeInTheDocument();
+  });
+
   it('shows the finished time standing, with two decimals, while the result is pending', () => {
     renderPanel({ riders: [rider({ running: false, time: 95.23, penalty: 2, total: 97.23 })] });
     const item = riderItem('NOVÁK Jan');
