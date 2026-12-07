@@ -9,6 +9,7 @@ import type { ReadResult } from '../transport/api';
 import type { EventListViewModel } from '../shell/EventListView';
 import type { EventCardStateView, EventCardView } from './types';
 import { dateRangeLabel } from './labels';
+import { sameOriginPath } from './imagePath';
 
 type Status = PublicEventSummary['status'];
 
@@ -39,7 +40,7 @@ function card(e: PublicEventSummary): EventCardView {
     subtitle: e.subtitle,
     location: e.venue,
     dateLabel: e.dateRange ? dateRangeLabel(e.dateRange.start, e.dateRange.end) : null,
-    imageUrl: null,
+    imageUrl: sameOriginPath(e.imageUrl),
     state: CARD_STATE[e.status],
   };
 }

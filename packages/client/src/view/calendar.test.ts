@@ -48,6 +48,21 @@ describe('calendar', () => {
     expect(view.showHeadings).toBe(true);
   });
 
+  it("gives a card the entry's image, a same-origin path only, and none without one", () => {
+    const cards = ok([
+      summary('a', 'live', null, { imageUrl: '/public/events/a/image?v=1' }),
+      summary('b', 'live'),
+      summary('c', 'live', null, { imageUrl: 'https://example.org/c.png' }),
+      summary('d', 'live', null, { imageUrl: '//example.org/d.png' }),
+    ]).sections.flatMap((s) => s.events);
+    expect(cards.map((c) => [c.id, c.imageUrl])).toEqual([
+      ['a', '/public/events/a/image?v=1'],
+      ['b', null],
+      ['c', null],
+      ['d', null],
+    ]);
+  });
+
   it('gives each state the badge of its card: the live mark, nadcházející, dokončeno', () => {
     const states = ok([summary('a', 'live'), summary('b', 'upcoming'), summary('c', 'finished'), summary('d', 'official')])
       .sections.flatMap((s) => s.events)

@@ -4,7 +4,7 @@
  * The real calendar shell from typed responses (CO L311, L312; #277 choices 1, 2, 13).
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { PublicEventSummary } from '@opencanoetiming/c123-contract';
 import type { ReadResult } from '../transport/api';
@@ -44,6 +44,17 @@ describe('the calendar', () => {
       'Skončené',
     ]);
     expect(screen.getByText('LIVE • 1')).toBeInTheDocument();
+  });
+
+  it("shows a card's image from imageUrl and no picture without one", async () => {
+    const withImage = { ...summary('a', 'Jarní slalom', 'live'), imageUrl: '/public/events/a/image?v=2' };
+    const load = () => Promise.resolve<ReadResult<PublicEventSummary[]>>({ kind: 'ok', body: [withImage, summary('b', 'Letní slalom', 'upcoming')] });
+    render(<LiveEventList load={load} />);
+    await screen.findByRole('link', { name: /Jarní slalom/ });
+    const imgs = document.querySelectorAll('img');
+    expect(imgs).toHaveLength(1);
+    expect(imgs[0]).toHaveAttribute('src', '/public/events/a/image?v=2');
+    expect(within(screen.getByRole('link', { name: /Letní slalom/ })).queryByRole('img')).toBeNull();
   });
 
   it('says that there are no events for an empty list', async () => {
