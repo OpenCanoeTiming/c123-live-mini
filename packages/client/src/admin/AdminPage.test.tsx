@@ -220,10 +220,10 @@ describe('the list and the changes', () => {
     ]);
     await signIn(service.fetch);
     const a = await screen.findByRole('article', { name: 'Jarní slalom' });
-    expect(within(a).getByText('live')).toBeInTheDocument();
-    expect(within(a).getByText(/2027-04-03/)).toBeInTheDocument();
+    expect(within(a).getByText('live', { selector: 'span' })).toBeInTheDocument();
+    expect(within(a).getByText(/2027-04-03 to 2027-04-04/)).toBeInTheDocument();
     expect(within(a).getByText(/2027-04-03T10:15/)).toBeInTheDocument();
-    expect(within(a).getByText(/key_old/)).toHaveTextContent(/revoked/);
+    expect(within(a).getByText('key_old').closest('li')).toHaveTextContent(/revoked/);
     expect(within(card('Letní slalom')).getByText(/no push yet/)).toBeInTheDocument();
   });
 
