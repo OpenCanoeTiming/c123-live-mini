@@ -40,23 +40,23 @@ curl -sS -H 'Accept: text/html' -I "$URL/" | grep -iE "HTTP|cache-control|conten
 curl -sS -H 'Accept: text/html' -I "$URL/events/live-mini" | grep -i "HTTP"
 # expect: HTTP 200
 
-# 4. API list
-curl -sS -w "\nHTTP %{http_code}\n" "$URL/api/v1/events"
-# expect: JSON events array + HTTP 200
+# 4. Public calendar
+curl -sS -w "\nHTTP %{http_code}\n" "$URL/public/events"
+# expect: {"asOfSeq":…,"events":[…],"nextCursor":…} + HTTP 200
 
 # 5. Unknown API route → JSON 404
-curl -sS -w "\nHTTP %{http_code}\n" "$URL/api/v1/nonexistent"
-# expect: {"error":"Not found",...} + HTTP 404
+curl -sS -w "\nHTTP %{http_code}\n" "$URL/public/nonexistent"
+# expect: a JSON error body + HTTP 404
 
 # 6. Stale asset fallback guard (regression test for #121 review)
 curl -sS -H 'Accept: */*' -w "\nHTTP %{http_code}\n" "$URL/assets/index-STALE123.js"
 # expect: JSON 404, NOT HTML
 
-# 7. Admin auth enforcement
+# 7. Master credential enforcement
 curl -sS -X POST -H "Content-Type: application/json" \
-  -d '{"eventId":"test","mainTitle":"Test"}' \
-  -w "\nHTTP %{http_code}\n" "$URL/api/v1/admin/events"
-# expect: 401 Unauthorized (no X-Master-Key header)
+  -d '{"organiserName":"Test","name":"Test"}' \
+  -w "\nHTTP %{http_code}\n" "$URL/admin/v1/events"
+# expect: {"error":{"code":"unauthorized",…}} + HTTP 401 (no X-Master-Key header)
 ```
 
 ---
@@ -74,7 +74,7 @@ git diff --stat $C origin/main   # prints nothing: the merge has main's tree
 git push origin $C:refs/heads/staging
 ```
 
-Only a `main` commit whose CI run is green (no CI runs on `staging`, see "Environments"). Railway deploys the push by itself. Watch it read-only: the build log has no `401`/`403` at `npm ci` (the project variable `NODE_AUTH_TOKEN` reads `@opencanoetiming` and `@czechcanoe`), the deploy log lists the migrations it applied and `Server listening`, and `/health` answers 200. The legacy rows stay readable at `/api/v1/events/{id}` until the legacy code is deleted.
+Only a `main` commit whose CI run is green (no CI runs on `staging`, see "Environments"). Railway deploys the push by itself. Watch it read-only: the build log has no `401`/`403` at `npm ci` (the project variable `NODE_AUTH_TOKEN` reads `@opencanoetiming` and `@czechcanoe`), the deploy log lists the migrations it applied and `Server listening`, and `/health` answers 200. The legacy tables stay in the database untouched; since #301 nothing reads them.
 
 **2. Provision one event** in the service's shell (Railway CLI logged in, `railway link` to project `skvs-live-mini`, environment `staging`). It runs the same command as locally on the service's own database (`DATABASE_PATH=/data/live-mini.db` is set there) and prints `eventId`, `organiserId` and the key:
 
@@ -383,24 +383,66 @@ Local-dev override: copy `packages/client/.env.example` → `packages/client/.en
 
 ---
 
-## First-time bootstrap (after a fresh Railway deploy or DB reset)
+## Running the new line
 
-The server refuses to start without `MASTER_PASSWORDS` in `NODE_ENV=production`, so the password must be set **before** first deploy. To create the first event once the service is live:
+What whoever runs a race on the new line does with the service: events, their keys and details, and the bridge. The routes are CONTRACTS 8.1 and 8.3 of c123-server `docs/arch`; the two credentials and what each may write are in [ARCHITECTURE.md](ARCHITECTURE.md#the-two-credentials).
 
 ```bash
-URL="https://c123-live-mini-staging.up.railway.app"
-MK="<your master password>"
-
-curl -X POST "$URL/api/v1/admin/events" \
-  -H 'Content-Type: application/json' \
-  -H "X-Master-Key: $MK" \
-  -d '{"eventId":"bootstrap","mainTitle":"Bootstrap event"}'
-# response contains the `apiKey` used by c123-server to POST ingest data
+URL="https://<the service>"
+MK="<one of the service's MASTER_PASSWORDS>"   # the master credential
+KEY="<the event's key>"                        # the event's write credential
 ```
 
-Save the returned `apiKey` — it's how c123-server authenticates its data pushes.
+Keep both out of GitHub (issues, PRs, pasted logs, files in a checkout). The server refuses to start in production without `MASTER_PASSWORDS`; with none, every master route answers `401`.
 
----
+**Create an event and read its key.** Live mints the `eventId`; the event starts `upcoming`. The answer carries the event and its first key; `key.apiKey` is in clear in this answer only. Without `organiserId` a new organiser is created; pass the `organiserId` of an earlier event to put it under the same organiser. `birthDatePublication` is `year` by default (`none`, `year` or `full`).
+
+```bash
+curl -sS -X POST "$URL/admin/v1/events" -H "X-Master-Key: $MK" -H 'Content-Type: application/json' \
+  -d '{"organiserName":"TJ Example","name":"Example slalom","details":{"venue":"Example canal","startDate":"2027-04-03","endDate":"2027-04-04"}}'
+# 201 {"event":{"eventId":"evt_…",…},"key":{"keyId":"key_…","apiKey":"…"}}
+```
+
+Without network access to the master routes, the service's shell does the same on its own database: `npm run -s live:provision -w @c123-live-mini/server -- --organiser "TJ Example" --name "Example slalom"` (see "Hosted check of the new line on staging", step 2). `GET $URL/admin/v1/events` and `GET $URL/admin/v1/events/<eventId>` list and read events with their keys by `keyId`, never a key in clear.
+
+**Set its details, name and state.** With the master credential, any non-empty subset of `name`, `details`, `status`, `organiserName` (renames the organiser for all its events) and `birthDatePublication`:
+
+```bash
+curl -sS -X PATCH "$URL/admin/v1/events/<eventId>" -H "X-Master-Key: $MK" -H 'Content-Type: application/json' \
+  -d '{"details":{"subtitle":"Czech Cup","venue":"Example canal","startDate":"2027-04-03","endDate":"2027-04-04"}}'
+```
+
+Or with the event's key, which names its event by itself: any non-empty subset of `name`, `details` and `status`:
+
+```bash
+curl -sS -X PUT "$URL/ingest/v2/event" -H "X-API-Key: $KEY" -H 'Content-Type: application/json' -d '{"status":"official"}'
+# 200 {"event":{…},"status":"official"}
+```
+
+`details` is set whole: `startDate` and `endDate` are required, `subtitle`, `venue` and `facility` optional. The state moves by itself from the race states the venue sends: `upcoming` to `live` with the first results, `live` to `finished` when the races are over, `finished` back to `live` when a race runs again. `official` is set only by a request and left only by a request; a request may set any of the four states at any time. The page picks up a changed name, details, state or image within about a minute.
+
+**Set its image.** PNG, JPEG or WebP of at most 512 KiB (524,288 bytes), sent as the body with its type; `DELETE` on the same path removes it:
+
+```bash
+curl -sS -X PUT "$URL/admin/v1/events/<eventId>/image" -H "X-Master-Key: $MK" -H 'Content-Type: image/png' --data-binary @logo.png
+curl -sS -X PUT "$URL/ingest/v2/event/image" -H "X-API-Key: $KEY" -H 'Content-Type: image/webp' --data-binary @logo.webp
+```
+
+It is served at `$URL/public/events/<eventId>/image`.
+
+**Issue and revoke a key.** An event may have several keys; a revoked key answers `403` from then on. Issue a new key before revoking the one a bridge uses, and save the new one in the bridge first.
+
+```bash
+curl -sS -X POST "$URL/admin/v1/events/<eventId>/keys" -H "X-Master-Key: $MK"
+# 201 {"keyId":"key_…","apiKey":"…"}  (in clear this once)
+curl -sS -X DELETE "$URL/admin/v1/events/<eventId>/keys/<keyId>" -H "X-Master-Key: $MK"   # 204
+```
+
+**Delete an event.** `DELETE $URL/admin/v1/events/<eventId>` with the master credential removes everything stored under it and its keys, ends its open streams, and its public reads answer `404`.
+
+**Point a bridge at the service.** On the venue's c123-server, in the admin page's Live panel: the address of the service (`$URL`) and the event's key, then "Send to live". Its state shows there (`pending`, last accepted push, last error); a `401` or `403` means a wrong or revoked key. The bridge pushes race data, race states and each Course's layout; it sends nothing about the event itself (name, details, state, image are set as above). When it was offline it pushes the current state again on its own; nothing on live expires meanwhile.
+
+**A weekend run as several timing files.** Each file is its own event on site ("Start a new event") and its own live event with its own key, created ahead; the bridge gets the key of the file it runs. The calendar shows one entry per file. A weekend kept in one file is one event with both days (#268).
 
 ## Troubleshooting
 

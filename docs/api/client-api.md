@@ -1,5 +1,7 @@
 # Client API Documentation
 
+> **History.** This page describes the legacy line (tag `legacy-2026`, branch `legacy/2026`), not `main`. The new line implements c123-server `docs/arch/CONTRACTS.md` §8; see [ARCHITECTURE.md](../ARCHITECTURE.md). Kept read-only.
+
 Public read-only API for accessing live canoe slalom event data.
 
 ## Overview

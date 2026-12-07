@@ -2,7 +2,7 @@
 
 Public live results for canoe slalom races timed with Canoe123: a small cloud service and a mobile-first web page for spectators at the venue and for anyone following the race remotely. It shows start lists, the athletes on course and results by class and age category, in a simple view for the public and a detailed one (gate penalties) for insiders. The organiser's on-site server pushes the data to it; the service stores it and serves the page.
 
-> **Status: work in progress.** The production site runs the previous, race-proven line (tag [`legacy-2026`](https://github.com/OpenCanoeTiming/c123-live-mini/tree/legacy-2026) = v0.13.0, branch `legacy/2026`) and gets its data from the legacy c123-server releases. `main` has a new client look on the CSK design system, but has not yet moved to the rebuilt server: that migration is the next step of the rebuild, aimed at the spring 2027 season. Progress: [milestones](https://github.com/OpenCanoeTiming/c123-live-mini/milestones). Design: [c123-server `docs/arch`](https://github.com/OpenCanoeTiming/c123-server/tree/main/docs/arch); target contract: [c123-server `docs/arch/CONTRACTS.md`](https://github.com/OpenCanoeTiming/c123-server/blob/main/docs/arch/CONTRACTS.md) section 8.
+> **Status: rebuild.** The production site still runs the previous, race-proven line (tag [`legacy-2026`](https://github.com/OpenCanoeTiming/c123-live-mini/tree/legacy-2026) = v0.13.0, branch `legacy/2026`), fed by the legacy c123-server releases. `main` is the new line: the live tier of the rebuilt c123 contract, aimed at the spring 2027 season; it reaches no venue before release 1.0. Progress: [milestones](https://github.com/OpenCanoeTiming/c123-live-mini/milestones). Design: [c123-server `docs/arch`](https://github.com/OpenCanoeTiming/c123-server/tree/main/docs/arch); the contract this implements: [`CONTRACTS.md`](https://github.com/OpenCanoeTiming/c123-server/blob/main/docs/arch/CONTRACTS.md) section 8.
 
 ## How it fits with the other projects
 
@@ -23,46 +23,53 @@ c123-xml-tools           standalone browser tools for Canoe123 XML files
 
 ## How it works
 
-- **live-mini server** (`packages/server`): Fastify, SQLite (Kysely). Takes the event data pushed by the on-site server (`/api/v1/ingest/...`, authorised by a per-event API key), keeps it, and serves the public REST API and a WebSocket under `/api/v1/events/...`. Events are created with a master password (`/api/v1/admin/...`); it has no admin page of its own.
-- **live-mini client** (`packages/client`): React and Vite, styled with the CSK public design system [rvp-design-system](https://github.com/CzechCanoe/rvp-design-system) in its standalone ("satellite") variant.
-- **shared** (`packages/shared`): types used by both.
+- **live-mini server** (`packages/server`): Fastify, SQLite (Kysely). It stores what the on-site server's bridge pushes, one resource at a time (`PUT`/`DELETE /ingest/v2/...`, authorised by the event's key), and serves it: the public reads under `/public/...` and a Server-Sent Events stream per event. It reads no Canoe123 data, ranks nothing and merges nothing: standings are assembled from the placements the venue pushes. Events are created and configured over its API with the master credential (`/admin/v1/...`); name, details, state and image can also be set with the event's key. It has no admin page of its own.
+- **live-mini client** (`packages/client`): React and Vite, styled with the CSK public design system [rvp-design-system](https://github.com/CzechCanoe/rvp-design-system) in its standalone ("satellite") variant. It hydrates from the public reads, follows the stream, and renders the calendar, start lists, results by class and age category, and who is on course.
 
-In production one Node.js process serves the API, the WebSocket and the page from the same origin. Details: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+**An event** is one timing file at the venue: one live event with its own key. It is `upcoming` when created, becomes `live` with its first results and `finished` when its races are over, and `official` only when a person says so (CONTRACTS 8.3). A weekend that the timing runs as several files is several live events, each with its own key.
+
+In production one Node.js process serves the API, the stream and the page from the same origin. Details: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md); tests and the two local checks against a recording: [docs/TESTING.md](docs/TESTING.md); operating it: [docs/RUNBOOK.md](docs/RUNBOOK.md).
 
 ## Development
 
-Needs Node.js 20.19 or a newer 20.x (`.nvmrc`). The client depends on `@czechcanoe/rvp-design-system` from GitHub Packages: set `NODE_AUTH_TOKEN` (a token with `read:packages`) before `npm install`; see [`.npmrc.example`](.npmrc.example).
+Needs Node.js 20.19 or a newer 20.x (`.nvmrc`). `@opencanoetiming/c123-contract` and `@czechcanoe/rvp-design-system` come from GitHub Packages: set `NODE_AUTH_TOKEN` (a token with `read:packages`, e.g. `NODE_AUTH_TOKEN=$(gh auth token)`) before `npm ci`; see [`.npmrc.example`](.npmrc.example).
 
 ```bash
-npm install
-npm run dev        # shared (watch), server on http://localhost:3000, client on http://localhost:5173
+npm ci
+npm run dev        # server on http://localhost:3000, client on http://localhost:5173
 npm run build
-npm test
+npm test           # vitest, server and client
+npm run lint -w @c123-live-mini/client   # the Clock rule
 ```
 
-One package alone: `npm run dev -w @c123-live-mini/server` or `npm run dev -w @c123-live-mini/client`. Sample data: `npm run seed`.
+One package alone: `npm run dev -w @c123-live-mini/server` or `npm run dev -w @c123-live-mini/client`.
 
 ### The new line locally
 
-The page reads the public API (`/public/...`) and its Server-Sent Events stream from the same origin; it lists only events of the new store (events of the legacy tables are not shown). To see an event:
+The page reads the public API (`/public/...`) and its stream from the same origin. To see an event:
 
 1. Provision it on the local database; this prints its `eventId` and its key:
    ```bash
    npm run live:provision -w @c123-live-mini/server -- --organiser "TJ Example" --name "Example slalom"
    ```
+   Or start the server with `MASTER_PASSWORDS=<secret>` and create it over HTTP (`POST http://localhost:3000/admin/v1/events`, see [docs/RUNBOOK.md](docs/RUNBOOK.md)); the dev client does not proxy `/admin`.
 2. Start everything with `npm run dev` (the client proxies `/public` and `/ingest` to the server).
-3. Point a bridge (c123-server) at `http://localhost:3000` with that event's key; it pushes to `/ingest/v2`. The event appears on http://localhost:5173 once something is pushed.
+3. Point a bridge (c123-server) at `http://localhost:3000` with that event's key; it pushes to `/ingest/v2`. The event is listed on http://localhost:5173 from the start, as `upcoming`, and goes `live` with its first results.
 
 Without a bridge, `?source=fixture&fixture=<name>` runs the page on a bundled fixture (`packages/client/src/fixture/fixtures`), e.g. http://localhost:5173/?source=fixture&fixture=slalom-two-day-two-classes.
+
+### The two local checks
+
+Against a recording replayed through c123-server's dev environment, not in CI (the recordings are not public): `npm run check:live` compares the public reads with the on-site reads, `npm run check:race` compares what the open client shows with the on-site server. Recipes: `CLAUDE.md`.
 
 ## Environment variables
 
 | Variable | Default | Scope | Description |
 |----------|---------|-------|-------------|
-| `NODE_ENV` | *(empty)* | runtime | `production` turns on single-origin serving of the page and the admin safety checks. |
+| `NODE_ENV` | *(empty)* | runtime | `production` turns on single-origin serving of the page, HSTS, and the start check of `MASTER_PASSWORDS`. |
 | `PORT` | `3000` | runtime | Server port. Railway sets it. |
 | `DATABASE_PATH` | `./data/live-mini.db` | runtime | SQLite database path. On Railway, point it at the mounted volume (`/data/live-mini.db`), otherwise data is lost on redeploy. |
-| `MASTER_PASSWORDS` | *(empty)* | runtime | Comma-separated admin passwords. Required in production: the server refuses to start without it. |
+| `MASTER_PASSWORDS` | *(empty)* | runtime | Comma-separated master credentials, sent as `X-Master-Key` on `/admin/v1`. Empty: every master route answers `401`. Required in production: the server refuses to start without it. |
 | `CLIENT_DIST_PATH` | *(auto)* | runtime | Where the built page is; defaults to `packages/client/dist`. |
 | `LOG_LEVEL` | `info` | runtime | Fastify logger level. |
 | `NODE_AUTH_TOKEN` | *(empty)* | build | GitHub Packages token with `read:packages`, needed at install and build time (locally, CI, Railway build). |
@@ -77,31 +84,31 @@ The service runs on [Railway](https://railway.app/) as one Nixpacks-built Node.j
 npm run build
 NODE_ENV=production MASTER_PASSWORDS=test PORT=3000 node packages/server/dist/index.js
 curl http://localhost:3000/health          # {"status":"ok"}
-curl http://localhost:3000/api/v1/events   # {"events":[]}
+curl http://localhost:3000/public/events   # {"asOfSeq":0,"events":[],"nextCursor":null}
 ```
 
-**First event.** With `MASTER_PASSWORDS` set, create an event with the master key; the response contains the `apiKey` the on-site server uses to push data:
+**First event.** With `MASTER_PASSWORDS` set, create an event with the master credential; the answer carries the event and its first key (`key.apiKey`, in clear this once), which the on-site server uses to push:
 
 ```bash
-curl -X POST https://<your-service>/api/v1/admin/events \
+curl -X POST https://<your-service>/admin/v1/events \
   -H "Content-Type: application/json" \
   -H "X-Master-Key: <password>" \
-  -d '{"eventId":"bootstrap","mainTitle":"Bootstrap"}'
+  -d '{"organiserName":"TJ Example","name":"Example slalom"}'
 ```
 
-The same call without `X-Master-Key` must return `401`.
+The same call without `X-Master-Key` returns `401`. Everything else about events and keys: [docs/RUNBOOK.md](docs/RUNBOOK.md), "Running the new line".
 
 ## Documentation
 
-- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) - design, data flow, authentication
-- [docs/data-model.md](docs/data-model.md) - database schema
-- [docs/api/client-api.md](docs/api/client-api.md) - the public API the page uses
-- [docs/RUNBOOK.md](docs/RUNBOOK.md) - operating the service on Railway
-- [packages/server/README.md](packages/server/README.md) - the server package
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) - the parts of the server and the client, the two credentials, the event's state
+- [docs/TESTING.md](docs/TESTING.md) - the tiers, the guards, the two local checks
+- [docs/RUNBOOK.md](docs/RUNBOOK.md) - operating the service on Railway; creating and configuring events, keys, bridges
+- [c123-server `docs/arch`](https://github.com/OpenCanoeTiming/c123-server/tree/main/docs/arch) - the design and the contract (normative)
+- History of the previous line: `specs/`, [docs/data-model.md](docs/data-model.md), [docs/api/client-api.md](docs/api/client-api.md)
 
-## Where this is going
+## Scope
 
-In the rebuild, the on-site server delivers ready results and the live service only stores and relays them instead of merging Canoe123 data itself: the live-ingest contract of c123-server (`docs/arch/CONTRACTS.md` section 8). The page stays a light, public view for spectators. Kayak Cross is a later goal and not part of the current rebuild.
+The live site is a light public view for spectators of canoe slalom. Kayak Cross on live is a later goal and not part of the current rebuild.
 
 ## License
 

@@ -6,7 +6,8 @@
 // moved for --settle seconds (default 30), with --player, the player's Control API (GET /status) also reports the end of the recording; then compares resource by resource. Exit 0: no difference; 1: differences (printed);
 // 2: usage or an unreachable address. LIVE_CHECK_MAX (default 40) caps the printed differences. The on-site asOfSeq cannot serve as the quiet signal: its heartbeat (sources.updated, section
 // 7.2) takes a sequence number every 10 s of its clock, so it moves while nothing else happens. Compared by the contract's rules:
-// nullable bare fields of a Phase (8.3), only courses whose gates and splits are known (2.12), no `asOf` of a Standing. Imports nothing from either server; starts no child process.
+// nullable bare fields of a Phase (8.3), only courses whose gates and splits are known (2.12), each Course whole with its layout,
+// slots and captions (an on-site value that is not known equals live not-yet, 8.3), no `asOf` of a Standing. Imports nothing from either server; starts no child process.
 const MAX_PRINTED = Number(process.env.LIVE_CHECK_MAX ?? 40)
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 
@@ -89,6 +90,13 @@ const NONE = { state: 'none' }
 const onsiteNullable = (o, keys) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, keys.includes(k) && v?.state !== 'known' ? NONE : v]))
 const liveNullable = (o, keys) => Object.fromEntries(Object.entries(o).map(([k, v]) =>
   [k, keys.includes(k) && v?.state === 'unavailable' && v.reason === 'not-applicable' ? NONE : v]))
+
+const COURSE_FIELDS = ['courseId', 'gates', 'sectorEndsAfterGate', 'splitsAfterGate', 'layout', 'slots', 'captions']
+const COURSE_LAYOUT_FIELDS = ['layout', 'slots', 'captions']
+const onsiteLayout = (o) => Object.fromEntries(COURSE_FIELDS.map((k) =>
+  [k, COURSE_LAYOUT_FIELDS.includes(k) && o[k]?.state !== 'known' ? NONE : o[k]]))
+const liveLayout = (o) => Object.fromEntries(COURSE_FIELDS.map((k) =>
+  [k, COURSE_LAYOUT_FIELDS.includes(k) && o[k]?.state === 'not-yet' ? NONE : o[k]]))
 
 const omit = (o, keys) => Object.fromEntries(Object.entries(o).filter(([k]) => !keys.includes(k)))
 const pick = (o, keys) => Object.fromEntries(keys.filter((k) => k in o).map((k) => [k, o[k]]))
@@ -179,8 +187,10 @@ async function main() {
   // course on-site lacks still fails.
   const pushedCourses = current.courses.filter((c) =>
     ['gates', 'sectorEndsAfterGate', 'splitsAfterGate'].every((k) => c[k]?.state === 'known'))
+  // The Course whole (CONTRACTS 2.12, 8.3): layout, slots and captions are pushed while on-site presents them known and left out
+  // otherwise; live stores an absent one not-yet. A non-known on-site value equals live not-yet; known must be equal.
   section('courses', compareSets('course', pushedCourses, event.courses, 'courseId',
-    (c) => pick(c, ['courseId', 'gates', 'sectorEndsAfterGate', 'splitsAfterGate'])))
+    (c) => onsiteLayout(pick(c, COURSE_FIELDS)), (c) => liveLayout(pick(c, COURSE_FIELDS))))
 
   const onsitePhases = []
   for (const c of current.classes) {
