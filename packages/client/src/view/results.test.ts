@@ -263,3 +263,55 @@ describe('search and the progress count', () => {
     expect(roundProgress(s, 'r-2', null)).toEqual({ done: 1, total: 3 });
   });
 });
+
+/** One finished run of bib 1 in a one-run race, placed first, with the given Phase status. */
+function placedRace(status: 'official' | 'unofficial', messages: Parameters<typeof fixture>[1] = []) {
+  const duration = (runSeconds: number) => ({ kind: 'duration' as const, runSeconds, penaltySeconds: 0, totalSeconds: runSeconds });
+  return createHarness(
+    fixture(
+      reads({
+        phases: [phase('x-1', { status: known(status) })],
+        entries: [entry('e1')],
+        attempts: [attempt('x-1', '1', { status: known('finished'), outcome: known(duration(90)), placement: known({ rank: 1, order: 1 }) })],
+        standings: [
+          {
+            standingKey: 's', classId: 'K1M', scope: { kind: 'phase', phaseId: 'x-1' }, ageCategoryId: null, asOf: '2026-09-19T09:00:00.000Z',
+            entries: [{ entryId: 'e1', bib: '1', rank: 1, order: 1, result: duration(90), behindSeconds: 0, provisional: false, underReview: false }],
+          },
+        ],
+      }),
+      messages,
+    ),
+  );
+}
+
+describe('after the Phase is official (CO L44, L117)', () => {
+  it('still applies and shows a field change: no Phase.status is final', () => {
+    const h = placedRace('official', [
+      {
+        seq: 101, type: 'attempt.updated', attemptId: 'x-1:1',
+        fields: { outcome: known({ kind: 'duration', runSeconds: 88, penaltySeconds: 0, totalSeconds: 88 }) },
+      },
+    ]);
+    expect(row(selectResults(h.store.getState(), 'x-1', NONE), '1').runs.map((c) => c.time)).toEqual([90]);
+    h.runAll();
+    expect(h.store.getState().phases.get('x-1')?.status).toEqual(known('official'));
+    expect(row(selectResults(h.store.getState(), 'x-1', NONE), '1').runs.map((c) => c.time)).toEqual([88]);
+  });
+
+  it('stops showing the old result on a new run generation, as if that run had not happened', () => {
+    const h = placedRace('unofficial', [
+      {
+        seq: 101, type: 'attempt.updated', attemptId: 'x-1:1',
+        fields: { run: known(2), status: notYet, outcome: notYet, placement: notYet },
+      },
+    ]);
+    expect(row(selectResults(h.store.getState(), 'x-1', NONE), '1').runs.map((c) => c.time)).toEqual([90]);
+    h.runAll();
+    expect(h.store.getState().attempts.get('x-1:1')?.run).toEqual(known(2));
+    const r = row(selectResults(h.store.getState(), 'x-1', NONE), '1');
+    expect(r.runs.map((c) => c.time ?? null)).toEqual([null]);
+    expect(r.result.state).not.toBe('known');
+    expect(r.running).not.toBe(true);
+  });
+});
