@@ -39,6 +39,18 @@ describe('header', () => {
     });
   });
 
+  it("takes the header's image from the calendar entry, a same-origin path only", () => {
+    const entry = (imageUrl: string | null) => ({ status: 'live' as const, receiving: true, imageUrl });
+    expect(selectEventView(input({ calendarEntry: entry('/public/events/evt_twoday/image?v=2') })).header?.imageUrl).toBe(
+      '/public/events/evt_twoday/image?v=2',
+    );
+    expect(selectEventView(input({ calendarEntry: entry(null) })).header?.imageUrl).toBeNull();
+    expect(selectEventView(input()).header?.imageUrl).toBeNull();
+    for (const foreign of ['https://example.org/a.png', '//example.org/a.png', 'data:image/png;base64,AAAA', 'image.png', '/\\example.org/a.png']) {
+      expect(selectEventView(input({ calendarEntry: entry(foreign) })).header?.imageUrl, foreign).toBeNull();
+    }
+  });
+
   it('leaves the details out unless they are known', () => {
     const f = fixture(reads({ phases: [phase('x-1')] })) as { steps: { responses: Record<string, { event?: { details: unknown } }> }[] };
     f.steps[0]!.responses['/public/events/evt_test']!.event!.details = notYet;
@@ -61,7 +73,7 @@ describe('header', () => {
     { status: 'finished', badge: 'finished' },
     { status: 'official', badge: 'official' },
   ] as const)('gives the header badge $badge to an event $status', ({ status, badge }) => {
-    const view = selectEventView(input({ calendarEntry: { status, receiving: false } }));
+    const view = selectEventView(input({ calendarEntry: { status, receiving: false, imageUrl: null } }));
     expect(view.header?.status).toBe(badge);
   });
 
