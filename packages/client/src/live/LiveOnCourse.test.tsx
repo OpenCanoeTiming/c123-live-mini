@@ -21,7 +21,9 @@ import { LiveEventDetail } from './LiveEventDetail';
 beforeEach(() => localStorage.clear());
 afterEach(cleanup);
 
-function mount(raw: unknown, path: string, calendarStatus: PublicEventSummary['status'] | null = 'live') {
+type Entry = Pick<PublicEventSummary, 'status' | 'receiving'>;
+
+function mount(raw: unknown, path: string, calendarEntry: Entry | null = { status: 'live', receiving: true }) {
   const h = createHarness(raw, { offsetMs: 3_600_000 });
   const transport = createFixtureTransport([raw], { clock: h.clock, store: h.store });
   const location = memoryLocation({ path });
@@ -36,7 +38,7 @@ function mount(raw: unknown, path: string, calendarStatus: PublicEventSummary['s
                 raceId={p.raceId}
                 store={h.store}
                 transport={transport}
-                calendarStatus={calendarStatus}
+                calendarEntry={calendarEntry}
               />
             )}
           </Route>
@@ -73,13 +75,17 @@ describe('the on-course panel', () => {
     expect(timers()[0]).not.toHaveAttribute('data-stale');
   });
 
-  it.each(['past', 'upcoming'] as const)('renders no on-course panel while the calendar status is %s, and renders it once it is live', (status) => {
-    mount(splitHold, '/events/evt_oncourse/race/K1M_BR1', status);
+  it.each([
+    { status: 'live', receiving: false, lists: false },
+    { status: 'live', receiving: true, lists: true },
+    { status: 'finished', receiving: true, lists: false },
+    { status: 'official', receiving: true, lists: false },
+    { status: 'upcoming', receiving: true, lists: false },
+  ] as const)('with riders in the store, status $status and receiving $receiving lists them: $lists', ({ status, receiving, lists }) => {
+    mount(splitHold, '/events/evt_oncourse/race/K1M_BR1', { status, receiving });
     expect(screen.getByRole('table', { name: 'Výsledky' })).toBeInTheDocument();
-    expect(screen.queryByRole('region', { name: 'Na trati' })).toBeNull();
-    cleanup();
-    mount(splitHold, '/events/evt_oncourse/race/K1M_BR1', 'live');
-    expect(riderNames()).toEqual(['BETA Bruno', 'GAMA Cyril', 'ALFA Adam']);
+    if (lists) expect(riderNames()).toEqual(['BETA Bruno', 'GAMA Cyril', 'ALFA Adam']);
+    else expect(screen.queryByRole('region', { name: 'Na trati' })).toBeNull();
   });
 });
 

@@ -20,8 +20,12 @@ const summary = (eventId: string, name: string, status: PublicEventSummary['stat
   eventId,
   organiserName: 'TJ Test',
   name,
+  subtitle: null,
+  venue: null,
   dateRange: status === 'upcoming' ? null : { start: '2026-09-19', end: '2026-09-20' },
   status,
+  receiving: status === 'live',
+  imageUrl: null,
 });
 
 describe('the calendar', () => {
@@ -29,7 +33,7 @@ describe('the calendar', () => {
     const load = () =>
       Promise.resolve<ReadResult<PublicEventSummary[]>>({
         kind: 'ok',
-        body: [summary('a', 'Jarní slalom', 'live'), summary('b', 'Letní slalom', 'upcoming'), summary('c', 'Podzimní slalom', 'past')],
+        body: [summary('a', 'Jarní slalom', 'live'), summary('b', 'Letní slalom', 'upcoming'), summary('c', 'Podzimní slalom', 'finished')],
       });
     render(<LiveEventList load={load} />);
     const link = await screen.findByRole('link', { name: /Jarní slalom/ });
@@ -57,15 +61,19 @@ describe('the calendar', () => {
     expect(await screen.findByRole('link', { name: /Jarní slalom/ })).toBeInTheDocument();
   });
 
-  it("holds the fixture's event in fixture mode, live, with the date range of its Phases", async () => {
+  it("holds the fixture's event in fixture mode, live and receiving, with its details and the date range of its Phases", async () => {
     const events = fixtureCalendar([twoDay]);
     expect(events).toEqual([
       {
         eventId: 'evt_twoday',
         organiserName: expect.any(String),
         name: 'Synthetic two-day slalom',
+        subtitle: 'Synthetic cup',
+        venue: 'Test course',
         dateRange: { start: '2026-09-19', end: '2026-09-20' },
         status: 'live',
+        receiving: true,
+        imageUrl: null,
       },
     ]);
     render(<LiveEventList load={() => Promise.resolve({ kind: 'ok', body: events })} />);

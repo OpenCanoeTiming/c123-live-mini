@@ -297,3 +297,49 @@ describe('live store: seq', () => {
     await db.destroy()
   })
 })
+
+describe('live store: the event state (CONTRACTS §8.3)', () => {
+  let db: Kysely<Database>
+
+  beforeEach(async () => {
+    db = await memoryDb()
+  })
+  afterEach(async () => {
+    await db.destroy()
+  })
+
+  it('starts a provisioned event upcoming, its change time the creation time', async () => {
+    const store = createLiveStore(db)
+    const a = await provisionEvent(db, { organiserName: 'TJ Slalom Praha', name: 'Jarní pohár' })
+    const row = await db.selectFrom('live_events').select('created_at').where('event_id', '=', a.eventId).executeTakeFirstOrThrow()
+    expect(await store.getEventState(a.eventId)).toEqual({ status: 'upcoming', statusChangedAt: row.created_at, lastPushAt: null })
+    expect(await store.getEventState('evt_nope')).toBeUndefined()
+  })
+
+  it('sets the state on request, with the time it changed, and keeps the time when the state is the same', async () => {
+    const store = createLiveStore(db)
+    const a = await provisionEvent(db, { organiserName: 'TJ Slalom Praha', name: 'Jarní pohár' })
+    await store.transaction((tx) => tx.setEventStatus(a.eventId, 'official', '2026-09-20T16:00:00.000Z'))
+    expect(await store.getEventState(a.eventId)).toMatchObject({ status: 'official', statusChangedAt: '2026-09-20T16:00:00.000Z' })
+    await store.transaction((tx) => tx.setEventStatus(a.eventId, 'official', '2026-09-20T17:00:00.000Z'))
+    expect(await store.getEventState(a.eventId)).toMatchObject({ status: 'official', statusChangedAt: '2026-09-20T16:00:00.000Z' })
+    const listed = (await store.listEvents()).find((e) => e.event.eventId === a.eventId)
+    expect(listed).toMatchObject({ status: 'official', statusChangedAt: '2026-09-20T16:00:00.000Z', lastPushAt: null })
+  })
+
+  it('migrates existing events: upcoming where nothing was ever pushed, finished otherwise', async () => {
+    const m017 = await import('../db/migrations/017_live_event_status.js')
+    await m017.down(db as unknown as Kysely<unknown>)
+    const never = await provisionEvent(db, { organiserName: 'TJ Slalom Praha', name: 'Never pushed' })
+    const pushed = await provisionEvent(db, { organiserName: 'TJ Slalom Praha', name: 'Pushed' })
+    await db.updateTable('live_events').set({ last_push_at: '2026-09-20T15:00:00.000Z' }).where('event_id', '=', pushed.eventId).execute()
+    await m017.up(db as unknown as Kysely<unknown>)
+    const store = createLiveStore(db)
+    expect((await store.getEventState(never.eventId))?.status).toBe('upcoming')
+    expect(await store.getEventState(pushed.eventId)).toEqual({
+      status: 'finished',
+      statusChangedAt: '2026-09-20T15:00:00.000Z',
+      lastPushAt: '2026-09-20T15:00:00.000Z',
+    })
+  })
+})
