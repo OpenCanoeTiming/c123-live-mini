@@ -1,7 +1,8 @@
 /**
  * The calendar (CO L311, L312; CONTRACTS §8.4; #277 choices 1, 2, 13): the
- * groups from the delivered `status`, in the delivered order; a card shows the
- * event's name and its `dateRange`. An empty list is "no events match".
+ * groups from the delivered `status`, in the delivered order, `finished` and
+ * `official` together; a card shows the event's name, subtitle, place and
+ * `dateRange`. An empty list is "no events match".
  */
 import type { PublicEventSummary } from '@opencanoetiming/c123-contract';
 import type { ReadResult } from '../transport/api';
@@ -11,16 +12,17 @@ import { dateRangeLabel } from './labels';
 
 type Status = PublicEventSummary['status'];
 
-const GROUPS: { key: Status; title: string; describe: (n: string) => string }[] = [
-  { key: 'live', title: 'Probíhá živě', describe: (n) => `${n} běží právě teď` },
-  { key: 'upcoming', title: 'Nadcházející', describe: (n) => `${n} v nejbližší době` },
-  { key: 'past', title: 'Skončené', describe: (n) => `${n} už máme za sebou` },
+const GROUPS: { key: string; statuses: Status[]; title: string; describe: (n: string) => string }[] = [
+  { key: 'live', statuses: ['live'], title: 'Probíhá živě', describe: (n) => `${n} běží právě teď` },
+  { key: 'upcoming', statuses: ['upcoming'], title: 'Nadcházející', describe: (n) => `${n} v nejbližší době` },
+  { key: 'finished', statuses: ['finished', 'official'], title: 'Skončené', describe: (n) => `${n} už máme za sebou` },
 ];
 
 const CARD_STATE: Record<Status, EventCardStateView> = {
   live: { live: true, label: 'probíhá' },
   upcoming: { live: false, label: 'nadcházející', variant: 'default' },
-  past: { live: false, label: 'dokončeno', variant: 'info' },
+  finished: { live: false, label: 'dokončeno', variant: 'info' },
+  official: { live: false, label: 'dokončeno', variant: 'info' },
 };
 
 function raceCount(n: number): string {
@@ -34,11 +36,11 @@ function card(e: PublicEventSummary): EventCardView {
     id: e.eventId,
     href: `#/events/${encodeURIComponent(e.eventId)}`,
     title: e.name,
-    subtitle: null,
-    location: null,
+    subtitle: e.subtitle,
+    location: e.venue,
     dateLabel: e.dateRange ? dateRangeLabel(e.dateRange.start, e.dateRange.end) : null,
     imageUrl: null,
-    state: CARD_STATE[e.status] ?? CARD_STATE.past,
+    state: CARD_STATE[e.status],
   };
 }
 
@@ -49,7 +51,7 @@ export function selectCalendar(result: ReadResult<PublicEventSummary[]> | null):
     const error = result.kind === 'network' ? 'Chyba připojení' : `Chyba serveru (${result.kind === 'failed' ? result.status : 404})`;
     return { page: 'error', error, liveCount: 0, showHeadings: false, sections: [] };
   }
-  const sections = GROUPS.map((g) => ({ g, events: result.body.filter((e) => e.status === g.key) }))
+  const sections = GROUPS.map((g) => ({ g, events: result.body.filter((e) => g.statuses.includes(e.status)) }))
     .filter(({ events }) => events.length > 0)
     .map(({ g, events }) => ({
       key: g.key,

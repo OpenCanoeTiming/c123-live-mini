@@ -5,7 +5,7 @@
     "reason": "Synthetic fixture of the results table of a two-run race (c123-live-mini#294), no course configured (gates not-configured). K1W: run 1 and run 2 named as siblings (best of two), with a pair standing; bib 2 is DSQ in run 2 and counts run 1, bib 3 counts run 1 although its run-2 total is lower (countingRun as stated), bib 4 is DNS in run 1, bib 5 has no result. C2M: a first and a second run whose siblingPhaseId is still null, the second with its own phase standing and pairTotal on its Attempts; no pair standing. Evidence for the client display rules only (CONTRACTS 2.4, 2.6, 5; CLIENT-OBLIGATIONS L71, L74, L77, L84, L85; RULINGS R-27), nothing about upstream behaviour."
   },
   "domainLayerVersion": {
-    "contract": "0.2.0",
+    "contract": "0.4.0",
     "generator": "hand-authored"
   },
   "asOfSeq": 0,
@@ -33,6 +33,9 @@
               "provisional": false
             }
           },
+          "status": "live",
+          "receiving": true,
+          "imageUrl": null,
           "classes": [
             {
               "classId": "K1W",

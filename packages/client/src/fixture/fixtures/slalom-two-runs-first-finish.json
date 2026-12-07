@@ -5,7 +5,7 @@
     "reason": "First synthetic fixture of the client store (c123-live-mini#285): one slalom class with a two-run race (best of two), three entries; the first athlete of run 1 goes to the start, runs with two gate judgements (0 at gate 1, 2 at gate 2) and finishes. Evidence for the client's delta application only (RULINGS R-27), nothing about upstream behaviour."
   },
   "domainLayerVersion": {
-    "contract": "0.2.0",
+    "contract": "0.4.0",
     "generator": "hand-authored"
   },
   "asOfSeq": 0,
@@ -34,6 +34,9 @@
               "provisional": false
             }
           },
+          "status": "live",
+          "receiving": true,
+          "imageUrl": null,
           "classes": [
             {
               "classId": "K1M",

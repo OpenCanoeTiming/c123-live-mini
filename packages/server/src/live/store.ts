@@ -6,6 +6,7 @@ import type {
   Course,
   Entry,
   Event,
+  EventStatus,
   LivePhase,
   OnCoursePutResponse,
   PublicStanding,
@@ -23,11 +24,17 @@ export interface LiveEventRecord {
   birthDatePublication: BirthDatePublication
 }
 
-/** An event as the calendar lists it (CONTRACTS §8.4). */
-export interface LiveEventListing extends LiveEventRecord {
+/** The event's state (CONTRACTS §8.3) and its last accepted push (§8.4). */
+export interface LiveEventState {
+  status: EventStatus
+  /** The time the state last changed; the creation time before the first change. */
+  statusChangedAt: Timestamp
   /** The ingest time of the event's last accepted push, null before the first. */
   lastPushAt: Timestamp | null
 }
+
+/** An event as the calendar lists it (CONTRACTS §8.4). */
+export interface LiveEventListing extends LiveEventRecord, LiveEventState {}
 
 /** What the ingest stores of a Course; layout, slots and captions are set elsewhere. */
 export type CourseBody = Omit<Course, 'layout' | 'slots' | 'captions'>
@@ -39,6 +46,7 @@ export type OnCourseState = OnCoursePutResponse
  */
 export interface LiveStoreReader {
   getEvent(eventId: string): Promise<LiveEventRecord | undefined>
+  getEventState(eventId: string): Promise<LiveEventState | undefined>
   /** Every provisioned event, across organisers. */
   listEvents(): Promise<LiveEventListing[]>
   getClass(eventId: string, classId: string): Promise<Class | undefined>
@@ -76,6 +84,11 @@ export interface LiveStoreWriter extends LiveStoreReader {
   deleteStanding(eventId: string, standingKey: string): Promise<void>
   /** Records the event's last accepted push (CONTRACTS §8.4). */
   recordPush(eventId: string, at: Timestamp): Promise<void>
+  /**
+   * Sets the event's state (CONTRACTS §8.3), by a rule or on request; `at` becomes the time it
+   * last changed. Setting the state it already has changes nothing.
+   */
+  setEventStatus(eventId: string, status: EventStatus, at: Timestamp): Promise<void>
   nextSeq(): Promise<number>
 }
 
@@ -141,6 +154,10 @@ function toEventRecord(row: Selectable<LiveEventsTable>): LiveEventRecord {
   }
 }
 
+function toEventState(row: Selectable<LiveEventsTable>): LiveEventState {
+  return { status: row.status, statusChangedAt: row.status_changed_at ?? row.created_at, lastPushAt: row.last_push_at }
+}
+
 class Reader implements LiveStoreReader {
   constructor(protected readonly db: Kysely<Database>) {}
 
@@ -151,7 +168,12 @@ class Reader implements LiveStoreReader {
 
   async listEvents(): Promise<LiveEventListing[]> {
     const rows = await this.db.selectFrom('live_events').selectAll().orderBy('event_id').execute()
-    return rows.map((row) => ({ ...toEventRecord(row), lastPushAt: row.last_push_at }))
+    return rows.map((row) => ({ ...toEventRecord(row), ...toEventState(row) }))
+  }
+
+  async getEventState(eventId: string): Promise<LiveEventState | undefined> {
+    const row = await this.db.selectFrom('live_events').selectAll().where('event_id', '=', eventId).executeTakeFirst()
+    return row && toEventState(row)
   }
 
   async getClass(eventId: string, classId: string): Promise<Class | undefined> {
@@ -379,6 +401,15 @@ class Writer extends Reader implements LiveStoreWriter {
 
   async recordPush(eventId: string, at: Timestamp): Promise<void> {
     await this.db.updateTable('live_events').set({ last_push_at: at }).where('event_id', '=', eventId).execute()
+  }
+
+  async setEventStatus(eventId: string, status: EventStatus, at: Timestamp): Promise<void> {
+    await this.db
+      .updateTable('live_events')
+      .set({ status, status_changed_at: at })
+      .where('event_id', '=', eventId)
+      .where('status', '!=', status)
+      .execute()
   }
 
   nextSeq(): Promise<number> {

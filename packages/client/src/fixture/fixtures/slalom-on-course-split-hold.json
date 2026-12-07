@@ -5,7 +5,7 @@
     "reason": "On-course panel of c123-live-mini#296: the pushed set lists bibs 2, 3, 1, an order that differs from both courseOrder (3, 1, 2) and the bibs; bib 1 is a finisher still on the list. Bib 2 runs on with a split hold (81, then 82.37, then 84), a judged gate arrives, status turns finished before the duration arrives, and the set drops each finisher in turn. In run 2, whose schedule has not yet named its first run, the same competitor as bib 2 starts under bib 12. Evidence for the client display rules only (RULINGS R-27), nothing about upstream behaviour."
   },
   "domainLayerVersion": {
-    "contract": "0.2.0",
+    "contract": "0.4.0",
     "generator": "hand-authored"
   },
   "asOfSeq": 0,
@@ -34,6 +34,9 @@
               "provisional": false
             }
           },
+          "status": "live",
+          "receiving": true,
+          "imageUrl": null,
           "classes": [
             {
               "classId": "K1M",

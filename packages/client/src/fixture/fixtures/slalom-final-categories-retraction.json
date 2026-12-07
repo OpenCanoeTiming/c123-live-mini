@@ -5,7 +5,7 @@
     "reason": "Synthetic fixture of the results table (c123-live-mini#294): a single-run final of one class with two age categories and a six-gate course (gate 4 upstream). The class standing ties two entries on rank 7 (delivered order 17 before 18, against their run times) and the U23 standing numbers them 5 and 6; a placed untimed row (outcome not-applicable, result null), a RAL placed by upstream, a non-ranked row with the fastest time, a DNF, a gate not judged and a boat not yet started. Step 1 marks bib 13 DSQ while the standing still ranks it (a half-correction), step 2 delivers the standing without it; step 3 retracts the finish of bib 12, step 4 delivers the standing without it. Evidence for the client display rules only (CONTRACTS 2.6, 5; CLIENT-OBLIGATIONS L41, L68-L70, L75, L81, L86-L89, L114; RULINGS R-27), nothing about upstream behaviour."
   },
   "domainLayerVersion": {
-    "contract": "0.2.0",
+    "contract": "0.4.0",
     "generator": "hand-authored"
   },
   "asOfSeq": 0,
@@ -33,6 +33,9 @@
               "provisional": false
             }
           },
+          "status": "live",
+          "receiving": true,
+          "imageUrl": null,
           "classes": [
             {
               "classId": "C1M",

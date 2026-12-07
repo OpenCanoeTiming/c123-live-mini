@@ -12,6 +12,7 @@ import type {
 } from '@opencanoetiming/c123-contract'
 import type { LiveBus, StampedMessage } from './bus.js'
 import type { Clock } from './clock.js'
+import { withEventStatus } from './event-status.js'
 import { emptyAttempt, mergeAttempt, mergeEntity, mergeOnCourse, replaceAttempt } from './merge.js'
 import { assembleStandings, emptied, namesPhase, ownerPhaseId, publishable, type StandingAttempt } from './standings.js'
 import type { CourseBody, LiveStore, LiveStoreWriter } from './store.js'
@@ -52,7 +53,7 @@ export async function ingest(deps: UnitDeps, eventId: string, change: LiveChange
   const messages = await deps.store.transaction(async (tx) => {
     await tx.recordPush(eventId, ingestTime)
     const own: Unstamped[] = []
-    const phases = await apply(tx, eventId, change, ingestTime, own)
+    const phases = await withEventStatus(tx, eventId, change, ingestTime, () => apply(tx, eventId, change, ingestTime, own))
     const standings = await refresh(tx, eventId, phases, ingestTime)
     if (change.kind === 'phase-replace') {
       const scope = own.find((m) => m.type === 'scope.replaced')

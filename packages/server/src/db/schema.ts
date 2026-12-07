@@ -1,4 +1,5 @@
 import type { Generated, ColumnType } from 'kysely';
+import type { EventStatus } from '@opencanoetiming/c123-contract';
 
 export interface EventsTable {
   id: Generated<number>;
@@ -158,6 +159,10 @@ export interface LiveEventsTable {
   created_at: DefaultedText;
   /** ISO time of the last accepted push, null before the first */
   last_push_at: ColumnType<string | null, string | null | undefined, string | null>;
+  /** CONTRACTS §8.3: the event's state, `upcoming` by default */
+  status: ColumnType<EventStatus, EventStatus | undefined, EventStatus>;
+  /** ISO time the state last changed; null before the first change (then `created_at`) */
+  status_changed_at: ColumnType<string | null, string | null | undefined, string | null>;
 }
 
 export interface LiveKeysTable {

@@ -7,6 +7,7 @@ import type {
   PublicOnCourseResponse,
   PublicStandingsResponse,
 } from '@opencanoetiming/c123-contract'
+import { isReceiving } from './calendar-status.js'
 import { sendError } from './errors.js'
 import { emptyAttempt } from './merge.js'
 import type { LiveContext } from './plugin.js'
@@ -56,10 +57,14 @@ export function registerPublicReads(app: FastifyInstance, ctx: LiveContext): voi
     read<PublicEventResponse>(reply, async (tx) => {
       const { eventId } = request.params
       const record = await tx.getEvent(eventId)
-      if (!record) return 'event-not-found'
+      const state = await tx.getEventState(eventId)
+      if (!record || !state) return 'event-not-found'
       return {
         asOfSeq: await tx.currentSeq(),
         event: record.event,
+        status: state.status,
+        receiving: isReceiving(state.lastPushAt, ctx.clock.now()),
+        imageUrl: null,
         classes: await tx.listClasses(eventId),
         phases: await tx.listPhases(eventId),
         courses: await tx.listCourses(eventId),
