@@ -21,6 +21,7 @@ import * as m014 from './migrations/014_live_store.js';
 import * as m015 from './migrations/015_live_attempt_bridge_held.js';
 import * as m016 from './migrations/016_live_event_last_push.js';
 import * as m017 from './migrations/017_live_event_status.js';
+import * as m018 from './migrations/018_live_key_id.js';
 
 const migrations: Record<string, Migration> = {
   '001_create_events': m001,
@@ -40,6 +41,7 @@ const migrations: Record<string, Migration> = {
   '015_live_attempt_bridge_held': m015,
   '016_live_event_last_push': m016,
   '017_live_event_status': m017,
+  '018_live_key_id': m018,
 };
 
 class StaticMigrationProvider implements MigrationProvider {

@@ -64,7 +64,7 @@ export function createApp(options: AppOptions): FastifyInstance {
   registerOnCourseRoutes(app, db);
   registerCategoriesRoutes(app, db);
   registerConfigRoutes(app, db);
-  registerLive(app, { db });
+  registerLive(app, { db, masterPasswords });
 
   // In production, serve the client SPA (index.html + hashed assets) from
   // the Fastify process. No-op in development (Vite dev server serves the
