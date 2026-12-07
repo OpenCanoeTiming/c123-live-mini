@@ -2,6 +2,7 @@ import type { FastifyInstance } from 'fastify'
 import type { EventDetails, LivePhase, Observed, PublicEventsQuery, PublicEventsResponse, PublicEventSummary } from '@opencanoetiming/c123-contract'
 import { isReceiving } from './calendar-status.js'
 import { sendError, type FieldIssue } from './errors.js'
+import { imageUrl } from './image.js'
 import type { LiveContext } from './plugin.js'
 
 // The calendar (CONTRACTS §8.4): every organiser's events, `status` the stored state (§8.3),
@@ -92,7 +93,7 @@ export function registerCalendar(app: FastifyInstance, ctx: LiveContext): void {
           dateRange: dateRange(await tx.listPhases(record.event.eventId), details),
           status: record.status,
           receiving: isReceiving(record.lastPushAt, now),
-          imageUrl: null,
+          imageUrl: imageUrl(record.event.eventId, record.imageVersion),
           lastPushAt: record.lastPushAt,
         })
       }

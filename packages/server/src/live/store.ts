@@ -1,4 +1,4 @@
-import type { Kysely, Selectable } from 'kysely'
+import { sql, type Kysely, type Selectable } from 'kysely'
 import type {
   Attempt,
   Class,
@@ -35,6 +35,13 @@ export interface LiveEventState {
   lastPushAt: Timestamp | null
 }
 
+/** The event's image as stored (CONTRACTS §8.3). */
+export interface LiveEventImage {
+  contentType: string
+  data: Buffer
+  version: number
+}
+
 /** One of an event's keys as the master routes list it, never the key itself (CONTRACTS §8.1). */
 export interface LiveKeyListing {
   keyId: string
@@ -57,7 +64,10 @@ export interface LiveEventFields {
 }
 
 /** An event as the calendar lists it (CONTRACTS §8.4). */
-export interface LiveEventListing extends LiveEventRecord, LiveEventState {}
+export interface LiveEventListing extends LiveEventRecord, LiveEventState {
+  /** The version of the event's image, null without one (CONTRACTS §8.3). */
+  imageVersion: number | null
+}
 
 /** A Course to store; a layout field it leaves out is written `not-yet` on insert and kept on update. */
 export type CourseBody = Omit<Course, 'layout' | 'slots' | 'captions'> & Partial<Pick<Course, 'layout' | 'slots' | 'captions'>>
@@ -70,6 +80,9 @@ export type OnCourseState = OnCoursePutResponse
 export interface LiveStoreReader {
   getEvent(eventId: string): Promise<LiveEventRecord | undefined>
   getEventState(eventId: string): Promise<LiveEventState | undefined>
+  /** The version of the event's image, null without one or without the event. */
+  getEventImageVersion(eventId: string): Promise<number | null>
+  getEventImage(eventId: string): Promise<LiveEventImage | undefined>
   /** Every provisioned event, across organisers. */
   listEvents(): Promise<LiveEventListing[]>
   getEventProvisioning(eventId: string): Promise<LiveEventProvisioning | undefined>
@@ -115,6 +128,10 @@ export interface LiveStoreWriter extends LiveStoreReader {
   setEventStatus(eventId: string, status: EventStatus, at: Timestamp): Promise<void>
   /** Sets the event's own fields present in `fields` (CONTRACTS §8.1). */
   setEventFields(eventId: string, fields: LiveEventFields): Promise<void>
+  /** Stores the event's image, replacing any, under a version that has not been used. */
+  setEventImage(eventId: string, contentType: string, data: Buffer): Promise<void>
+  /** Removes the event's image; none stored changes nothing. */
+  deleteEventImage(eventId: string): Promise<void>
   /** Renames an organiser for all its events (CONTRACTS §8.1). */
   renameOrganiser(organiserId: string, organiserName: string): Promise<void>
   nextSeq(): Promise<number>
@@ -182,6 +199,10 @@ function toEventRecord(row: Selectable<LiveEventsTable>): LiveEventRecord {
   }
 }
 
+function toImageVersion(row: Selectable<LiveEventsTable>): number | null {
+  return row.image_type === null ? null : row.image_version
+}
+
 function toEventState(row: Selectable<LiveEventsTable>): LiveEventState {
   return {
     status: row.status,
@@ -200,7 +221,7 @@ class Reader implements LiveStoreReader {
 
   async listEvents(): Promise<LiveEventListing[]> {
     const rows = await this.db.selectFrom('live_events').selectAll().orderBy('event_id').execute()
-    return rows.map((row) => ({ ...toEventRecord(row), ...toEventState(row) }))
+    return rows.map((row) => ({ ...toEventRecord(row), ...toEventState(row), imageVersion: toImageVersion(row) }))
   }
 
   async getEventProvisioning(eventId: string): Promise<LiveEventProvisioning | undefined> {
@@ -219,6 +240,21 @@ class Reader implements LiveStoreReader {
   async getEventState(eventId: string): Promise<LiveEventState | undefined> {
     const row = await this.db.selectFrom('live_events').selectAll().where('event_id', '=', eventId).executeTakeFirst()
     return row && toEventState(row)
+  }
+
+  async getEventImageVersion(eventId: string): Promise<number | null> {
+    const row = await this.db.selectFrom('live_events').selectAll().where('event_id', '=', eventId).executeTakeFirst()
+    return row ? toImageVersion(row) : null
+  }
+
+  async getEventImage(eventId: string): Promise<LiveEventImage | undefined> {
+    const row = await this.db
+      .selectFrom('live_events')
+      .innerJoin('live_event_images', 'live_event_images.event_id', 'live_events.event_id')
+      .select(['live_events.image_type', 'live_events.image_version', 'live_event_images.data'])
+      .where('live_events.event_id', '=', eventId)
+      .executeTakeFirst()
+    return row && row.image_type !== null ? { contentType: row.image_type, data: Buffer.from(row.data), version: row.image_version } : undefined
   }
 
   async getClass(eventId: string, classId: string): Promise<Class | undefined> {
@@ -470,6 +506,24 @@ class Writer extends Reader implements LiveStoreWriter {
     }
     if (Object.keys(set).length === 0) return
     await this.db.updateTable('live_events').set(set).where('event_id', '=', eventId).execute()
+  }
+
+  async setEventImage(eventId: string, contentType: string, data: Buffer): Promise<void> {
+    await this.db
+      .insertInto('live_event_images')
+      .values({ event_id: eventId, data })
+      .onConflict((oc) => oc.column('event_id').doUpdateSet({ data }))
+      .execute()
+    await this.db
+      .updateTable('live_events')
+      .set({ image_type: contentType, image_version: sql<number>`image_version + 1` })
+      .where('event_id', '=', eventId)
+      .execute()
+  }
+
+  async deleteEventImage(eventId: string): Promise<void> {
+    await this.db.deleteFrom('live_event_images').where('event_id', '=', eventId).execute()
+    await this.db.updateTable('live_events').set({ image_type: null }).where('event_id', '=', eventId).execute()
   }
 
   async renameOrganiser(organiserId: string, organiserName: string): Promise<void> {

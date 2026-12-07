@@ -8,6 +8,7 @@ import type {
   PublicStandingsResponse,
 } from '@opencanoetiming/c123-contract'
 import { isReceiving } from './calendar-status.js'
+import { imageUrl } from './image.js'
 import { sendError } from './errors.js'
 import { emptyAttempt } from './merge.js'
 import type { LiveContext } from './plugin.js'
@@ -64,7 +65,7 @@ export function registerPublicReads(app: FastifyInstance, ctx: LiveContext): voi
         event: record.event,
         status: state.status,
         receiving: isReceiving(state.lastPushAt, ctx.clock.now()),
-        imageUrl: null,
+        imageUrl: imageUrl(eventId, await tx.getEventImageVersion(eventId)),
         classes: await tx.listClasses(eventId),
         phases: await tx.listPhases(eventId),
         courses: await tx.listCourses(eventId),

@@ -11,6 +11,7 @@ import { registerPublicReads } from './public-reads.js'
 import { registerCalendar } from './calendar.js'
 import { registerStream } from './stream.js'
 import { registerAdmin } from './admin.js'
+import { registerImage } from './image.js'
 
 /** What every live registrar receives. */
 export interface LiveContext {
@@ -30,7 +31,7 @@ export interface LiveOptions {
 
 /**
  * The live tier (CONTRACTS §8): one store, one bus and one clock shared by
- * the seven registrars, each of which owns its own routes.
+ * the eight registrars, each of which owns its own routes.
  */
 export function registerLive(app: FastifyInstance, options: LiveOptions): LiveContext {
   const ctx: LiveContext = {
@@ -46,5 +47,6 @@ export function registerLive(app: FastifyInstance, options: LiveOptions): LiveCo
   registerCalendar(app, ctx)
   registerStream(app, ctx)
   registerAdmin(app, ctx, options.masterPasswords ?? [])
+  registerImage(app, ctx, options.masterPasswords ?? [])
   return ctx
 }

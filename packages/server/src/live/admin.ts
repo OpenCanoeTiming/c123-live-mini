@@ -6,6 +6,7 @@ import type {
   AdminEventsResponse,
   AdminKey,
 } from '@opencanoetiming/c123-contract'
+import { imageUrl } from './image.js'
 import { ingestBodyHandling, sendError, type FieldIssue } from './errors.js'
 import { masterAuth } from './master-auth.js'
 import type { LiveContext } from './plugin.js'
@@ -16,7 +17,7 @@ import { endStreams } from './stream.js'
 
 // The master routes (CONTRACTS §8.1) under `/admin/v1`, every one behind the master credential:
 // create, list, read, change and delete events, issue and revoke their keys. A key is in clear only
-// in the answer that issues it. The image routes are not here.
+// in the answer that issues it.
 
 type Params = { Params: { eventId: string; keyId: string }; Body: unknown }
 
@@ -41,7 +42,7 @@ async function adminEvent(store: LiveStoreReader, eventId: string): Promise<Admi
     birthDatePublication: record.birthDatePublication,
     status: state.status,
     statusChangedAt: state.statusChangedAt,
-    imageUrl: null,
+    imageUrl: imageUrl(eventId, await store.getEventImageVersion(eventId)),
     lastPushAt: state.lastPushAt,
     createdAt: provisioning.createdAt,
     keys: provisioning.keys,

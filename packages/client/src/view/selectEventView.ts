@@ -12,6 +12,7 @@ import type { ConnectionState } from '../transport/handshake';
 import type { EventDetailViewModel } from '../shell/EventDetailView';
 import { isPerRaceView, type DataView } from '../utils/dataView';
 import type { ConnectionStateView, EventHeaderView, EventStatusView } from './types';
+import { sameOriginPath } from './imagePath';
 import { classLabel, dateRangeLabel, shortDayLabel } from './labels';
 import { classIds, eventDays, listedRounds, openPhase } from './navigation';
 import { selectProgramme } from './programme';
@@ -41,12 +42,12 @@ export type EventViewInput = {
   live?: { receipts: RunningReceipts; now: number };
   /** The event's favourites; no stars when absent. */
   favourites?: { isFavorite: (entryId: string) => boolean; count: number };
-  /** The `status` and `receiving` of the event's calendar entry; `null` or absent = not known. */
+  /** The `status`, `receiving` and `imageUrl` of the event's calendar entry; `null` or absent = not known. */
   calendarEntry?: CalendarEntry | null;
 };
 
-/** What the event page reads of its calendar entry (CONTRACTS §8.4). */
-export type CalendarEntry = Pick<PublicEventSummary, 'status' | 'receiving'>;
+/** What the event page reads of its calendar entry (CONTRACTS §8.4): the state, `receiving` and the image. */
+export type CalendarEntry = Pick<PublicEventSummary, 'status' | 'receiving' | 'imageUrl'>;
 
 /**
  * The header badge from the calendar's `status` (#291, #334): live as running
@@ -71,7 +72,7 @@ function initials(title: string): string {
  * Name; subtitle · venue when the details are known; the date range of the
  * Phases, else the details' dates (#277 choice 2; CONTRACTS §8.4).
  */
-function header(state: EventState, calendarStatus: PublicEventSummary['status'] | null): EventHeaderView | null {
+function header(state: EventState, calendarEntry: CalendarEntry | null): EventHeaderView | null {
   const event = state.event;
   if (!event) return null;
   const dates = [...state.phases.values()].map((p) => p.date).sort();
@@ -85,8 +86,8 @@ function header(state: EventState, calendarStatus: PublicEventSummary['status'] 
     title: event.name,
     subtitle: parts.length > 0 ? parts.join(' · ') : undefined,
     initials: initials(event.name),
-    imageUrl: null,
-    status: calendarStatus === null ? 'running' : BADGE[calendarStatus],
+    imageUrl: sameOriginPath(calendarEntry?.imageUrl),
+    status: calendarEntry === null ? 'running' : BADGE[calendarEntry.status],
   };
 }
 
@@ -212,7 +213,7 @@ export function selectEventView(input: EventViewInput): EventDetailViewModel {
     ...area,
     onCourse: { ...area.onCourse, isOpen: input.onCourseOpen },
     page: 'ready',
-    header: header(state, input.calendarEntry?.status ?? null),
+    header: header(state, input.calendarEntry ?? null),
     nav: {
       days: days.length > 1 ? days.map((d) => ({ value: d, label: shortDayLabel(d) })) : [],
       classes: isPerRaceView(dataView) && classes.length > 1 ? classes : [],
