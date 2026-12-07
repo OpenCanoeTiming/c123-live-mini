@@ -16,6 +16,7 @@ import { createHarness } from '../fixture/harness';
 import { createFixtureTransport } from '../fixture/fixtureTransport';
 import final from '../fixture/fixtures/slalom-final-categories-retraction.json';
 import twoRuns from '../fixture/fixtures/slalom-two-runs-marks.json';
+import { attempt, entry, fixture, known, phase, reads } from '../test/builders';
 import { LiveEventDetail } from './LiveEventDetail';
 
 afterEach(cleanup);
@@ -122,5 +123,30 @@ describe('the start list of the open race', () => {
     expect(rows).toHaveLength(13);
     expect(rows[0]!.textContent).toContain('ALFA Adam');
     expect(rows[0]!.textContent).toContain('Club Alfa');
+  });
+});
+
+describe('a missing or degraded source (CO L59)', () => {
+  it('shows it only through the affected values, with no alert or status notice on the page', () => {
+    const unreachable = { state: 'unavailable', reason: 'source-unreachable' } as const;
+    mount(
+      fixture(
+        reads({
+          phases: [phase('x-1', { status: known('running') })],
+          entries: [entry('e1', { club: unreachable })],
+          attempts: [attempt('x-1', '1', { status: unreachable, outcome: unreachable, gates: unreachable })],
+          standings: [
+            {
+              standingKey: 's', classId: 'K1M', scope: { kind: 'phase', phaseId: 'x-1' }, ageCategoryId: null, asOf: '2026-09-19T09:00:00.000Z',
+              entries: [{ entryId: 'e1', bib: '1', rank: null, order: 1, result: null, behindSeconds: null, provisional: false, underReview: false }],
+            },
+          ],
+        }),
+      ),
+      '/events/evt_test/race/x-1',
+    );
+    expect(rowOf('Athlete e1')).toBeDefined();
+    expect(screen.queryAllByRole('alert')).toEqual([]);
+    expect(screen.queryAllByRole('status')).toEqual([]);
   });
 });
