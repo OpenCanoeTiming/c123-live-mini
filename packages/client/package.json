@@ -13,7 +13,7 @@
     "lint": "eslint src"
   },
   "dependencies": {
-    "@czechcanoe/rvp-design-system": "^2.1.0",
+    "@czechcanoe/rvp-design-system": "^2.2.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "wouter": "^3.10.0"
