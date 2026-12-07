@@ -42,7 +42,7 @@ function toRiderData(rider: OnCourseRiderView, receivedAt: number | null): OnCou
       rider.time === null
         ? undefined
         : fromRead && receivedAt !== null
-          ? { elapsedSeconds: rider.time, receivedAt, staleAfterSeconds: 0 }
+          ? { elapsedSeconds: rider.time, receivedAt, staleAfterSeconds: 0, showAge: false }
           : received !== null
             ? { elapsedSeconds: rider.time, receivedAt: received }
             : undefined;
