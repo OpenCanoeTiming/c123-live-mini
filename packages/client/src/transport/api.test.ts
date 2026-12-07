@@ -9,7 +9,7 @@ import type { ErrorEnvelope, PublicEventsResponse, PublicEventSummary } from '@o
 import { createPublicApi, type FetchLike, type FetchResponse } from './api';
 
 function summary(eventId: string): PublicEventSummary {
-  return { eventId, organiserName: 'TJ Test', name: eventId, dateRange: null, status: 'upcoming' };
+  return { eventId, organiserName: 'TJ Test', name: eventId, subtitle: null, venue: null, dateRange: null, status: 'upcoming', receiving: false, imageUrl: null };
 }
 
 function respond(status: number, body: PublicEventsResponse | ErrorEnvelope | null): FetchResponse {

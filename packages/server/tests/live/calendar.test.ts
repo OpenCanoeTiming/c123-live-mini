@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import Fastify, { type FastifyInstance, type LightMyRequestResponse } from 'fastify'
 import type { Kysely } from 'kysely'
-import type { ClassPut, PhasePut, PublicEventsResponse, PublicEventSummary } from '@opencanoetiming/c123-contract'
+import type { ClassPut, EventDetails, EventStatus, PhasePut, PublicEventsResponse, PublicEventSummary } from '@opencanoetiming/c123-contract'
 import { createDatabase, runMigrations } from '../../src/db/database.js'
 import type { Database } from '../../src/db/schema.js'
 import type { Clock } from '../../src/live/clock.js'
@@ -57,6 +57,10 @@ interface Harness {
   provision(name: string): Promise<ProvisionedEvent>
   put(key: string, path: string, body: unknown): Promise<void>
   calendar(query?: string): Promise<LightMyRequestResponse>
+  /** Sets the state as a request would (CONTRACTS §8.3); its routes are not part of this harness. */
+  setStatus(eventId: string, status: EventStatus): Promise<void>
+  /** Sets the details as live's API would (CONTRACTS §2.2): known, from an operator write. */
+  setDetails(eventId: string, details: EventDetails): Promise<void>
 }
 
 async function open(): Promise<Harness> {
@@ -64,7 +68,7 @@ async function open(): Promise<Harness> {
   await runMigrations(db)
   const app = Fastify({ logger: false })
   const clock = fakeClock()
-  registerLive(app, { db, clock })
+  const live = registerLive(app, { db, clock })
   await app.ready()
   return {
     db,
@@ -81,6 +85,12 @@ async function open(): Promise<Harness> {
       expect(r.statusCode, r.body).toBeLessThan(300)
     },
     calendar: (query = '') => app.inject({ method: 'GET', url: `/public/events${query}` }),
+    setStatus: (eventId, status) =>
+      live.store.transaction((tx) => tx.setEventStatus(eventId, status, new Date(clock.now()).toISOString())),
+    setDetails: async (eventId, details) => {
+      const observed = { state: 'known', value: details, observedAt: new Date(clock.now()).toISOString(), source: 'operator-write', confidence: 'authoritative', provisional: false }
+      await db.updateTable('live_events').set({ details: JSON.stringify(observed) }).where('event_id', '=', eventId).execute()
+    },
   }
 }
 
@@ -107,18 +117,26 @@ describe('GET /public/events', () => {
     await h.db.destroy()
   })
 
-  describe('status from ingest recency on the injected Clock', () => {
-    const cases: { name: string; after: number; status: 'live' | 'past' }[] = [
-      { name: '4 min 59.999 s', after: 5 * MIN - 1, status: 'live' },
-      { name: 'exactly 5 min', after: 5 * MIN, status: 'past' },
-      { name: '5 min 0.001 s', after: 5 * MIN + 1, status: 'past' },
+  describe('status is the stored state; receiving is ingest recency on the injected Clock', () => {
+    it('keeps a live event live an hour after its last push, with receiving false', async () => {
+      const event = await h.provision('Jarní pohár')
+      await h.put(event.key, 'classes/K1M', classBody())
+      expect(byId(ok(await h.calendar()), event.eventId)).toMatchObject({ status: 'live', receiving: true })
+      h.clock.set(T0 + 60 * MIN)
+      expect(byId(ok(await h.calendar()), event.eventId)).toMatchObject({ status: 'live', receiving: false })
+    })
+
+    const cases: { name: string; after: number; receiving: boolean }[] = [
+      { name: '4 min 59.999 s', after: 5 * MIN - 1, receiving: true },
+      { name: 'exactly 5 min', after: 5 * MIN, receiving: false },
+      { name: '5 min 0.001 s', after: 5 * MIN + 1, receiving: false },
     ]
     for (const c of cases) {
-      it(`a push ${c.name} ago is ${c.status}`, async () => {
+      it(`a push ${c.name} ago is live with receiving ${c.receiving}`, async () => {
         const event = await h.provision('Jarní pohár')
         await h.put(event.key, 'classes/K1M', classBody())
         h.clock.set(T0 + c.after)
-        expect(byId(ok(await h.calendar()), event.eventId)?.status).toBe(c.status)
+        expect(byId(ok(await h.calendar()), event.eventId)).toMatchObject({ status: 'live', receiving: c.receiving })
       })
     }
 
@@ -130,55 +148,125 @@ describe('GET /public/events', () => {
       expect(byId(ok(await h.calendar()), event.eventId)?.status).toBe('live')
     })
 
-    it('an event never pushed is upcoming with no dateRange', async () => {
+    it('an event never pushed is upcoming, not receiving, with no dateRange, subtitle, venue or image', async () => {
       const event = await h.provision('Podzimní pohár')
       expect(byId(ok(await h.calendar()), event.eventId)).toEqual({
         eventId: event.eventId,
         organiserName: 'TJ Slalom Praha',
         name: 'Podzimní pohár',
+        subtitle: null,
+        venue: null,
         dateRange: null,
         status: 'upcoming',
+        receiving: false,
+        imageUrl: null,
       })
+    })
+
+    it('leaves the state and receiving as they were after a push refused with 400', async () => {
+      const event = await h.provision('Jarní pohár')
+      const malformed = await h.app.inject({
+        method: 'PUT',
+        url: '/ingest/v2/classes/K1M',
+        headers: { 'x-api-key': event.key, 'content-type': 'application/json' },
+        payload: JSON.stringify({ code: 'K1M' }),
+      })
+      expect(malformed.statusCode).toBe(400)
+      expect(byId(ok(await h.calendar()), event.eventId)).toMatchObject({ status: 'upcoming', receiving: false })
+
+      await h.put(event.key, 'phases/K1M_XER', phaseBody('2026-09-15', { kind: 'classification', scoringKind: 'ordinal' }))
+      await h.setStatus(event.eventId, 'upcoming')
+      const onClassification = await h.app.inject({
+        method: 'PUT',
+        url: '/ingest/v2/attempts/K1M_XER/9',
+        headers: { 'x-api-key': event.key, 'content-type': 'application/json' },
+        payload: JSON.stringify({ status: { state: 'known', value: 'finished', observedAt: '2026-09-15T10:00:00.000Z', source: 'tcp', confidence: 'authoritative', provisional: false } }),
+      })
+      expect(onClassification.statusCode).toBe(400)
+      expect(byId(ok(await h.calendar()), event.eventId)?.status).toBe('upcoming')
     })
   })
 
-  it('spans dateRange over the dates of the event’s Phases', async () => {
-    const event = await h.provision('Jarní pohár')
-    await h.put(event.key, 'phases/K1M_BR1', phaseBody('2026-09-20'))
-    await h.put(event.key, 'phases/K1M_BR2', phaseBody('2026-09-19'))
-    await h.put(event.key, 'phases/K1M_BR3', phaseBody('2026-09-21'))
-    expect(byId(ok(await h.calendar()), event.eventId)?.dateRange).toEqual({ start: '2026-09-19', end: '2026-09-21' })
+  describe('dateRange, subtitle and venue', () => {
+    it('spans dateRange over the dates of the event’s Phases', async () => {
+      const event = await h.provision('Jarní pohár')
+      await h.put(event.key, 'phases/K1M_BR1', phaseBody('2026-09-20'))
+      await h.put(event.key, 'phases/K1M_BR2', phaseBody('2026-09-19'))
+      await h.put(event.key, 'phases/K1M_BR3', phaseBody('2026-09-21'))
+      expect(byId(ok(await h.calendar()), event.eventId)?.dateRange).toEqual({ start: '2026-09-19', end: '2026-09-21' })
+    })
+
+    it('takes dateRange from the details before the first Phase, and from the Phases once there are any', async () => {
+      const event = await h.provision('Jarní pohár')
+      await h.setDetails(event.eventId, { subtitle: 'Český pohár', venue: 'Praha Troja', startDate: '2026-09-18', endDate: '2026-09-20' })
+      expect(byId(ok(await h.calendar()), event.eventId)).toMatchObject({
+        subtitle: 'Český pohár',
+        venue: 'Praha Troja',
+        dateRange: { start: '2026-09-18', end: '2026-09-20' },
+      })
+      await h.put(event.key, 'phases/K1M_BR1', phaseBody('2026-09-19'))
+      expect(byId(ok(await h.calendar()), event.eventId)?.dateRange).toEqual({ start: '2026-09-19', end: '2026-09-19' })
+    })
+
+    it('serves subtitle and venue null where the details lack them', async () => {
+      const event = await h.provision('Jarní pohár')
+      await h.setDetails(event.eventId, { startDate: '2026-09-18', endDate: '2026-09-18' })
+      expect(byId(ok(await h.calendar()), event.eventId)).toMatchObject({ subtitle: null, venue: null })
+    })
   })
 
   describe('order and filter', () => {
-    async function mixed(): Promise<{ live: string; upcoming: string[]; past: string[] }> {
-      const older = await h.provision('Older past')
+    /** Live (two, by latest push), upcoming (dated by details and undated), finished and official. */
+    async function mixed() {
+      const older = await h.provision('Older finished')
       await h.put(older.key, 'phases/K1M_BR1', phaseBody('2026-08-01'))
-      const newer = await h.provision('Newer past')
+      await h.setStatus(older.eventId, 'finished')
+      const official = await h.provision('Official')
+      await h.put(official.key, 'phases/K1M_BR1', phaseBody('2026-08-05'))
+      await h.setStatus(official.eventId, 'official')
+      const newer = await h.provision('Newer finished')
       await h.put(newer.key, 'phases/K1M_BR1', phaseBody('2026-08-10'))
-      const up1 = await h.provision('Upcoming 1')
-      const up2 = await h.provision('Upcoming 2')
+      await h.setStatus(newer.eventId, 'finished')
+      const undated = await h.provision('Upcoming undated')
+      const later = await h.provision('Upcoming later')
+      await h.setDetails(later.eventId, { startDate: '2026-10-10', endDate: '2026-10-11' })
+      const sooner = await h.provision('Upcoming sooner')
+      await h.setDetails(sooner.eventId, { startDate: '2026-10-01', endDate: '2026-10-01' })
+      const liveA = await h.provision('Live A')
+      await h.put(liveA.key, 'phases/K1M_BR1', phaseBody('2026-09-15'))
       h.clock.set(T0 + 10 * MIN)
-      const live = await h.provision('Live')
-      await h.put(live.key, 'phases/K1M_BR1', phaseBody('2026-09-15'))
-      h.clock.set(T0 + 11 * MIN)
-      return { live: live.eventId, upcoming: [up1.eventId, up2.eventId], past: [newer.eventId, older.eventId] }
+      const liveB = await h.provision('Live B')
+      await h.put(liveB.key, 'phases/K1M_BR1', phaseBody('2026-09-15'))
+      h.clock.set(T0 + 70 * MIN)
+      return {
+        live: [liveB.eventId, liveA.eventId],
+        upcoming: [sooner.eventId, later.eventId, undated.eventId],
+        ended: [newer.eventId, official.eventId, older.eventId],
+        finished: [newer.eventId, older.eventId],
+        official: [official.eventId],
+      }
     }
 
-    it('orders an unfiltered list live, then upcoming, then past by most recent end', async () => {
+    it('orders an unfiltered list live by latest push, upcoming by start with undated last, then finished and official together by end', async () => {
       const ids = await mixed()
       const events = ok(await h.calendar()).events
-      expect(events.map((e) => e.status)).toEqual(['live', 'upcoming', 'upcoming', 'past', 'past'])
-      expect(events[0].eventId).toBe(ids.live)
-      expect(events.slice(1, 3).map((e) => e.eventId).sort()).toEqual([...ids.upcoming].sort())
-      expect(events.slice(3).map((e) => e.eventId)).toEqual(ids.past)
+      expect(events.map((e) => e.eventId)).toEqual([...ids.live, ...ids.upcoming, ...ids.ended])
+      expect(events.map((e) => e.status)).toEqual(['live', 'live', 'upcoming', 'upcoming', 'upcoming', 'finished', 'official', 'finished'])
     })
 
-    it('serves status=all as the unfiltered list and a status filter as its group alone', async () => {
+    it('serves status=all as the unfiltered list and a status filter as its state alone', async () => {
       const ids = await mixed()
       expect(ok(await h.calendar('?status=all')).events).toEqual(ok(await h.calendar()).events)
-      expect(ok(await h.calendar('?status=past')).events.map((e) => e.eventId)).toEqual(ids.past)
-      expect(ok(await h.calendar('?status=live')).events.map((e) => e.eventId)).toEqual([ids.live])
+      expect(ok(await h.calendar('?status=live')).events.map((e) => e.eventId)).toEqual(ids.live)
+      expect(ok(await h.calendar('?status=upcoming')).events.map((e) => e.eventId)).toEqual(ids.upcoming)
+      expect(ok(await h.calendar('?status=finished')).events.map((e) => e.eventId)).toEqual(ids.finished)
+      expect(ok(await h.calendar('?status=official')).events.map((e) => e.eventId)).toEqual(ids.official)
+    })
+
+    it('refuses status=past with 400 validation-failed', async () => {
+      const res = await h.calendar('?status=past')
+      expect(res.statusCode, res.body).toBe(400)
+      expect((res.json() as { error: { code: string } }).error.code).toBe('validation-failed')
     })
 
     it('answers no match with an empty list, never 404', async () => {

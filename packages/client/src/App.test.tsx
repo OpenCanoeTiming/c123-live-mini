@@ -29,8 +29,12 @@ function summary(status: PublicEventSummary['status'], over: Partial<PublicEvent
     eventId: EVENT_ID,
     organiserName: 'TJ Synthetic',
     name: EVENT_NAME,
+    subtitle: null,
+    venue: null,
     dateRange: { start: '2026-09-19', end: '2026-09-20' },
     status,
+    receiving: status === 'live',
+    imageUrl: null,
     ...over,
   };
 }
@@ -148,10 +152,22 @@ describe('the calendar from GET /public/events', () => {
   });
 
   it('groups events by the delivered status', async () => {
-    calendar = [summary('live'), summary('past', { eventId: 'evt_past', name: 'Old slalom' })];
+    calendar = [summary('live'), summary('finished', { eventId: 'evt_past', name: 'Old slalom' })];
     render(<App />);
     expect(await screen.findByRole('heading', { name: 'Probíhá živě' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Skončené' })).toBeInTheDocument();
+  });
+
+  it('puts a finished and an official event both under "Skončené"', async () => {
+    calendar = [
+      summary('finished', { eventId: 'evt_finished', name: 'Finished slalom' }),
+      summary('official', { eventId: 'evt_official', name: 'Official slalom' }),
+    ];
+    render(<App />);
+    const section = await screen.findByRole('region', { name: 'Skončené' });
+    expect(within(section).getByRole('link', { name: /Finished slalom/ })).toBeInTheDocument();
+    expect(within(section).getByRole('link', { name: /Official slalom/ })).toBeInTheDocument();
+    expect(screen.getAllByRole('region').map((r) => r.getAttribute('aria-label'))).toEqual(['Skončené']);
   });
 
   it('shows the server status on an HTTP error', async () => {
@@ -170,8 +186,21 @@ describe('the event page on the public reads and the stream', () => {
     expect(requests.every((u) => u.startsWith('/public/'))).toBe(true);
   });
 
+  it.each([
+    { status: 'live', badge: 'Live' },
+    { status: 'finished', badge: 'Dokončeno' },
+    { status: 'official', badge: 'Oficiální výsledky' },
+  ] as const)('gives an event $status the header badge "$badge"', async ({ status, badge }) => {
+    calendar = [summary(status)];
+    window.location.hash = `#/events/${EVENT_ID}`;
+    render(<App />);
+    await openStream();
+    const banner = screen.getByRole('heading', { level: 1, name: EVENT_NAME }).closest('header') ?? document.body;
+    await waitFor(() => expect(within(banner as HTMLElement).getByText(badge)).toBeInTheDocument());
+  });
+
   it("takes the header's badge from the calendar entry when the page is opened directly", async () => {
-    calendar = [summary('past')];
+    calendar = [summary('finished')];
     window.location.hash = `#/events/${EVENT_ID}`;
     render(<App />);
     await openStream();
@@ -211,7 +240,7 @@ describe('the event page on the public reads and the stream', () => {
 
 /** The period of the calendar re-read, as ruled for #297 (review of PR #323). */
 const CALENDAR_PERIOD_MS = 60_000;
-const PAST = summary('past', { eventId: 'evt_past', name: 'Old slalom' });
+const PAST = summary('finished', { eventId: 'evt_past', name: 'Old slalom' });
 
 describe('the calendar status, re-read on the Clock while mounted', () => {
   it('moves an upcoming event of an open calendar under "live" one period after the server does', async () => {

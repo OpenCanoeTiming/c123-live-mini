@@ -5,7 +5,7 @@
     "reason": "On-course panel of c123-live-mini#296: bib 7 runs, then leaves the course without a finish (status left-without-finish, outcome not yet known) before the set drops it; a DNF arrives only later as a status. Reuses the entryId e-beta of the event evt_oncourse for another competitor, to keep favourites per event. Evidence for the client display rules only (RULINGS R-27), nothing about upstream behaviour."
   },
   "domainLayerVersion": {
-    "contract": "0.2.0",
+    "contract": "0.4.0",
     "generator": "hand-authored"
   },
   "asOfSeq": 0,
@@ -34,6 +34,9 @@
               "provisional": false
             }
           },
+          "status": "live",
+          "receiving": true,
+          "imageUrl": null,
           "classes": [
             {
               "classId": "K1M",

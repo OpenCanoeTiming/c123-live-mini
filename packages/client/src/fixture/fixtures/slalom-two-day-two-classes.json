@@ -5,7 +5,7 @@
     "reason": "Synthetic fixture of the client's calendar and navigation (c123-live-mini#293): a two-day event with two slalom classes and one Kayak Cross class. Opaque Phase ids; each Phase's own date spans two days while the event details name one; K1M has a two-run race with both runs named, a final with an organiser title and a classification; C1Z has a first run whose sibling is not yet named, then named by a second run created in a phase.updated. Evidence for the client's display rules only (CONTRACTS 2.2, 2.4, 3.1, 8.4; CLIENT-OBLIGATIONS L47, L93, L321; RULINGS R-27), nothing about upstream behaviour."
   },
   "domainLayerVersion": {
-    "contract": "0.2.0",
+    "contract": "0.4.0",
     "generator": "hand-authored"
   },
   "asOfSeq": 0,
@@ -35,6 +35,9 @@
               "provisional": false
             }
           },
+          "status": "live",
+          "receiving": true,
+          "imageUrl": null,
           "classes": [
             {
               "classId": "K1M",

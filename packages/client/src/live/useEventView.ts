@@ -9,13 +9,12 @@
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { useLocation } from 'wouter';
 import { useClock } from '@czechcanoe/rvp-design-system';
-import type { PublicEventSummary } from '@opencanoetiming/c123-contract';
 import type { EventStore } from '../store/eventStore';
 import type { Transport } from '../transport/handshake';
 import type { EventDetailViewModel } from '../shell/EventDetailView';
 import type { DataView } from '../utils/dataView';
 import type { ViewMode } from '../components/ResultList';
-import { selectEventView, type TableInput } from '../view/selectEventView';
+import { selectEventView, type CalendarEntry, type TableInput } from '../view/selectEventView';
 import { listedRounds, roundForClass, roundForDay } from '../view/navigation';
 import { racePath } from '../view/programme';
 import { createReceiptBook } from '../view/runningTime';
@@ -26,8 +25,8 @@ import { useFavourites } from './useFavourites';
 export type EventViewDeps = {
   store: EventStore;
   transport: Transport;
-  /** The `status` of the event's calendar entry; `null` or absent = not known. */
-  calendarStatus?: PublicEventSummary['status'] | null;
+  /** The `status` and `receiving` of the event's calendar entry; `null` or absent = not known. */
+  calendarEntry?: CalendarEntry | null;
 };
 
 export type EventViewHandlers = {
@@ -49,7 +48,7 @@ export type EventViewHandlers = {
 export function useEventView(
   eventId: string,
   raceId: string | undefined,
-  { store, transport, calendarStatus = null }: EventViewDeps,
+  { store, transport, calendarEntry = null }: EventViewDeps,
 ): { view: EventDetailViewModel; handlers: EventViewHandlers } {
   const [, navigate] = useLocation();
   const clock = useClock();
@@ -109,7 +108,7 @@ export function useEventView(
         table,
         live: { receipts, now: viewNow },
         favourites: { isFavorite: favourites.isFavorite, count: favourites.count },
-        calendarStatus,
+        calendarEntry,
       }),
     [
       eventId,
@@ -123,7 +122,7 @@ export function useEventView(
       viewNow,
       favourites.isFavorite,
       favourites.count,
-      calendarStatus,
+      calendarEntry,
     ],
   );
 

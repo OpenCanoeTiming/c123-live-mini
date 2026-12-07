@@ -5,7 +5,7 @@
     "reason": "Synthetic fixture of the client store (c123-live-mini#286): run 1 of a two-run race is finished by three athletes, with a phase standing and a pair standing held. A re-baseline of the Phase arrives as scope.replaced: bib 1's penalty corrected away, bib 3 absent from the message, only the phase standing carried. Evidence for the client's replace rule only (CONTRACTS 7.2, 8.4; CLIENT-OBLIGATIONS 'scope.replaced'; RULINGS R-27), nothing about upstream behaviour."
   },
   "domainLayerVersion": {
-    "contract": "0.2.0",
+    "contract": "0.4.0",
     "generator": "hand-authored"
   },
   "asOfSeq": 0,
@@ -34,6 +34,9 @@
               "provisional": false
             }
           },
+          "status": "live",
+          "receiving": true,
+          "imageUrl": null,
           "classes": [
             {
               "classId": "K1M",

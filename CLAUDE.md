@@ -142,7 +142,7 @@ npm run check:race -- --live http://127.0.0.1:3921 --event <eventId> --state-dir
 node ..\c123-server\scripts\dev-env.mjs --recording 2026-04-18-jarni-so-odp --speed 15 --state-dir <tmp>\state --live-url http://127.0.0.1:3921 --live-key <key>
 ```
 
-Flags: `--late` opens the first tab after the replay (must pass too); `--self-test` drops one stream frame on its way to the first tab, which must then differ from the on-site tables while the fresh tab agrees; `--headed` shows the browser. Exit 0: no difference; 1: differences printed; 2: usage or an unreachable address. A difference is never waived in the script. The calendar tab is checked right after the end of the replay: an event is `live` only while its last push is younger than 5 min (CONTRACTS 8.4).
+Flags: `--late` opens the first tab after the replay (must pass too); `--self-test` drops one stream frame on its way to the first tab, which must then differ from the on-site tables while the fresh tab agrees; `--headed` shows the browser. Exit 0: no difference; 1: differences printed; 2: usage or an unreachable address. A difference is never waived in the script. The event must be `upcoming` before the replay and `live` at some sample during it (both logged); the calendar tab is checked right after the end, under the group of the state the event read serves (CONTRACTS 8.3, 8.4).
 
 ### Railway access
 

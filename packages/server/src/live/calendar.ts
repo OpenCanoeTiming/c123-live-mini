@@ -1,17 +1,17 @@
 import type { FastifyInstance } from 'fastify'
-import type { PublicEventsQuery, PublicEventsResponse, PublicEventSummary } from '@opencanoetiming/c123-contract'
-import { calendarStatus } from './calendar-status.js'
+import type { EventDetails, LivePhase, Observed, PublicEventsQuery, PublicEventsResponse, PublicEventSummary } from '@opencanoetiming/c123-contract'
+import { isReceiving } from './calendar-status.js'
 import { sendError, type FieldIssue } from './errors.js'
 import type { LiveContext } from './plugin.js'
 
-// The calendar (CONTRACTS §8.4): every organiser's events, `status` from ingest recency read
-// through the injected Clock, `dateRange` from the Phases' dates, in the stated order, paged by an
-// opaque cursor. No match is an empty list.
+// The calendar (CONTRACTS §8.4): every organiser's events, `status` the stored state (§8.3),
+// `receiving` from ingest recency read through the injected Clock, `dateRange` from the Phases'
+// dates else the details', in the stated order, paged by an opaque cursor. No match is an empty list.
 
 const DEFAULT_LIMIT = 50
 const MAX_LIMIT = 200
-const STATUSES: readonly string[] = ['live', 'upcoming', 'past', 'all']
-const GROUP: Record<PublicEventSummary['status'], number> = { live: 0, upcoming: 1, past: 2 }
+const STATUSES: readonly string[] = ['upcoming', 'live', 'finished', 'official', 'all']
+const GROUP: Record<PublicEventSummary['status'], number> = { live: 0, upcoming: 1, finished: 2, official: 2 }
 
 type Query = { Querystring: Record<string, string | undefined> }
 type Row = PublicEventSummary & { lastPushAt: string | null }
@@ -29,9 +29,9 @@ function decodeCursor(cursor: string): number | undefined {
   }
 }
 
-/** Live first; upcoming by soonest start, those without a dateRange after; past by most recent end. */
+/** Live first; upcoming by soonest start, those without a dateRange after; finished and official together by most recent end. */
 function compare(a: Row, b: Row): number {
-  if (a.status !== b.status) return GROUP[a.status] - GROUP[b.status]
+  if (GROUP[a.status] !== GROUP[b.status]) return GROUP[a.status] - GROUP[b.status]
   const byDate =
     a.status === 'live'
       ? (b.lastPushAt ?? '').localeCompare(a.lastPushAt ?? '')
@@ -44,6 +44,17 @@ function compare(a: Row, b: Row): number {
 function nullsLast(a: string | undefined, b: string | undefined, cmp: (x: string, y: string) => number): number {
   if (a === undefined || b === undefined) return a === b ? 0 : a === undefined ? 1 : -1
   return cmp(a, b)
+}
+
+/** The Phases' span once there are any, else the details' dates, else null (§8.4). */
+function dateRange(phases: LivePhase[], details: EventDetails | undefined): PublicEventSummary['dateRange'] {
+  const dates = phases.map((p) => p.date).sort()
+  if (dates.length > 0) return { start: dates[0], end: dates[dates.length - 1] }
+  return details ? { start: details.startDate, end: details.endDate } : null
+}
+
+function knownValue<T>(observed: Observed<T>): T | undefined {
+  return observed.state === 'known' ? observed.value : undefined
 }
 
 function parseQuery(q: Query['Querystring']): { query: Required<Omit<PublicEventsQuery, 'cursor'>>; offset: number } | FieldIssue[] {
@@ -70,15 +81,18 @@ export function registerCalendar(app: FastifyInstance, ctx: LiveContext): void {
     return ctx.store.transaction(async (tx): Promise<PublicEventsResponse> => {
       const rows: Row[] = []
       for (const record of await tx.listEvents()) {
-        const status = calendarStatus(record.lastPushAt, now)
-        if (query.status !== 'all' && query.status !== status) continue
-        const dates = (await tx.listPhases(record.event.eventId)).map((p) => p.date).sort()
+        if (query.status !== 'all' && query.status !== record.status) continue
+        const details = knownValue(record.event.details)
         rows.push({
           eventId: record.event.eventId,
           organiserName: record.organiserName,
           name: record.event.name,
-          dateRange: dates.length === 0 ? null : { start: dates[0], end: dates[dates.length - 1] },
-          status,
+          subtitle: details?.subtitle ?? null,
+          venue: details?.venue ?? null,
+          dateRange: dateRange(await tx.listPhases(record.event.eventId), details),
+          status: record.status,
+          receiving: isReceiving(record.lastPushAt, now),
+          imageUrl: null,
           lastPushAt: record.lastPushAt,
         })
       }

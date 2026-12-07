@@ -11,6 +11,7 @@ import { LiveEventList } from './LiveEventList';
 import { LiveEventDetail } from './LiveEventDetail';
 import { loadFixture } from './fixtureMode';
 import { useCalendarRefresh } from './useCalendarRefresh';
+import type { CalendarEntry } from '../view/selectEventView';
 
 type Calendar = () => Promise<ReadResult<PublicEventSummary[]>>;
 
@@ -20,10 +21,10 @@ type Calendar = () => Promise<ReadResult<PublicEventSummary[]>>;
  * `/race/<id>`). Both event routes render the same element type at the same
  * place, so a round change keeps the transport and the store.
  *
- * The header's badge takes the `status` of the event's calendar entry: from
- * the calendar the spectator came from, or from one calendar read when the
- * event page is opened directly; both re-read it on the Clock while mounted
- * (`CALENDAR_REFRESH_MS`).
+ * The header's badge and the on-course panel take the `status` and
+ * `receiving` of the event's calendar entry: from the calendar the spectator
+ * came from, or from one calendar read when the event page is opened
+ * directly; both re-read it on the Clock while mounted (`CALENDAR_REFRESH_MS`).
  */
 function SiteRoutes({ store, transport, calendar }: { store: EventStore; transport: Transport; calendar: Calendar }) {
   const [events, setEvents] = useState<PublicEventSummary[] | null>(null);
@@ -44,7 +45,7 @@ function SiteRoutes({ store, transport, calendar }: { store: EventStore; transpo
     void load();
   }, [load]);
 
-  const statusOf = (eventId: string) => events?.find((e) => e.eventId === eventId)?.status ?? null;
+  const entryOf = (eventId: string) => events?.find((e) => e.eventId === eventId) ?? null;
 
   return (
     <Switch>
@@ -63,7 +64,7 @@ function SiteRoutes({ store, transport, calendar }: { store: EventStore; transpo
             raceId={p.raceId}
             store={store}
             transport={transport}
-            calendarStatus={statusOf(p.eventId)}
+            calendarEntry={entryOf(p.eventId)}
             readCalendar={events === null ? readOnce : null}
             refreshCalendar={load}
           />
@@ -75,7 +76,7 @@ function SiteRoutes({ store, transport, calendar }: { store: EventStore; transpo
             eventId={p.eventId}
             store={store}
             transport={transport}
-            calendarStatus={statusOf(p.eventId)}
+            calendarEntry={entryOf(p.eventId)}
             readCalendar={events === null ? readOnce : null}
             refreshCalendar={load}
           />
@@ -90,7 +91,7 @@ type EventRouteProps = {
   raceId?: string;
   store: EventStore;
   transport: Transport;
-  calendarStatus: PublicEventSummary['status'] | null;
+  calendarEntry: CalendarEntry | null;
   /** Reads the calendar when it is not known yet; `null` = it is. */
   readCalendar: (() => void) | null;
   /** Re-reads the calendar, on the Clock while the page is mounted. */

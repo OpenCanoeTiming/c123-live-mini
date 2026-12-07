@@ -242,6 +242,22 @@ describe('public reads', () => {
   })
 
   describe('GET /public/events/{eventId}', () => {
+    it('carries status, receiving and imageUrl as the calendar does', async () => {
+      const fresh = ok<PublicEventResponse>(await h.get(h.event.eventId))
+      expect({ status: fresh.status, receiving: fresh.receiving, imageUrl: fresh.imageUrl }).toEqual({
+        status: 'upcoming',
+        receiving: false,
+        imageUrl: null,
+      })
+      await race(h.event.key)
+      const body = ok<PublicEventResponse>(await h.get(h.event.eventId))
+      expect({ status: body.status, receiving: body.receiving, imageUrl: body.imageUrl }).toEqual({
+        status: 'live',
+        receiving: true,
+        imageUrl: null,
+      })
+    })
+
     it('serves the Event, Classes, Phases and Courses whole, with not-yet where nothing set them', async () => {
       await race(h.event.key)
       const body = ok<PublicEventResponse>(await h.get(h.event.eventId))

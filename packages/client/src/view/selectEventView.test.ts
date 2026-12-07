@@ -47,6 +47,24 @@ describe('header', () => {
     expect(view.header?.subtitle).toBe('19. září 2026');
   });
 
+  it('takes the dates from the details while the event has no Phases', () => {
+    const f = fixture(reads({ phases: [] })) as { steps: { responses: Record<string, { event?: { details: unknown } }> }[] };
+    f.steps[0]!.responses['/public/events/evt_test']!.event!.details = known({ startDate: '2026-09-18', endDate: '2026-09-20' });
+    const state = createHarness(f).store.getState();
+    const view = selectEventView(input({ eventId: 'evt_test', state, connection: { ...live, eventId: 'evt_test' } }));
+    expect(view.header?.subtitle).toBe('18. září – 20. září 2026');
+  });
+
+  it.each([
+    { status: 'live', badge: 'running' },
+    { status: 'upcoming', badge: 'startlist' },
+    { status: 'finished', badge: 'finished' },
+    { status: 'official', badge: 'official' },
+  ] as const)('gives the header badge $badge to an event $status', ({ status, badge }) => {
+    const view = selectEventView(input({ calendarEntry: { status, receiving: false } }));
+    expect(view.header?.status).toBe(badge);
+  });
+
   it("shows the connection and the data age from the transport's state", () => {
     expect(selectEventView(input())).toMatchObject({
       live: true,

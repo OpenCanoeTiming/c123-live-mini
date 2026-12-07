@@ -5,7 +5,7 @@
     "reason": "On-course panel of c123-live-mini#296: bib 5 runs, one running value arrives, then the stream carries only heartbeats and no further running value while the status stays on-course. Evidence for the client display rules only (RULINGS R-27), nothing about upstream behaviour."
   },
   "domainLayerVersion": {
-    "contract": "0.2.0",
+    "contract": "0.4.0",
     "generator": "hand-authored"
   },
   "asOfSeq": 0,
@@ -34,6 +34,9 @@
               "provisional": false
             }
           },
+          "status": "live",
+          "receiving": true,
+          "imageUrl": null,
           "classes": [
             {
               "classId": "K1M",

@@ -41,19 +41,24 @@ export type EventViewInput = {
   live?: { receipts: RunningReceipts; now: number };
   /** The event's favourites; no stars when absent. */
   favourites?: { isFavorite: (entryId: string) => boolean; count: number };
-  /** The `status` of the event's calendar entry; `null` or absent = not known. */
-  calendarStatus?: PublicEventSummary['status'] | null;
+  /** The `status` and `receiving` of the event's calendar entry; `null` or absent = not known. */
+  calendarEntry?: CalendarEntry | null;
 };
 
+/** What the event page reads of its calendar entry (CONTRACTS §8.4). */
+export type CalendarEntry = Pick<PublicEventSummary, 'status' | 'receiving'>;
+
 /**
- * The header badge from the calendar's `status` (#291), in today's looks:
- * live as running, upcoming as the start list, past as finished. Not known:
- * running, so that the badge shows the connection state.
+ * The header badge from the calendar's `status` (#291, #334): live as running
+ * ("Live"), upcoming as the start list, finished as "Dokončeno", official as
+ * "Oficiální výsledky". Not known: running, so that the badge shows the
+ * connection state.
  */
 const BADGE: Record<PublicEventSummary['status'], EventStatusView> = {
   live: 'running',
   upcoming: 'startlist',
-  past: 'finished',
+  finished: 'finished',
+  official: 'official',
 };
 
 function initials(title: string): string {
@@ -62,17 +67,20 @@ function initials(title: string): string {
   return title.trim().slice(0, 2).toUpperCase();
 }
 
-/** Name; subtitle · venue when the details are known; the date range of the Phases (#277 choice 2). */
+/**
+ * Name; subtitle · venue when the details are known; the date range of the
+ * Phases, else the details' dates (#277 choice 2; CONTRACTS §8.4).
+ */
 function header(state: EventState, calendarStatus: PublicEventSummary['status'] | null): EventHeaderView | null {
   const event = state.event;
   if (!event) return null;
   const dates = [...state.phases.values()].map((p) => p.date).sort();
   const details = event.details.state === 'known' ? event.details.value : null;
-  const parts = [
-    details?.subtitle,
-    details?.venue,
-    dateRangeLabel(dates[0] ?? null, dates[dates.length - 1] ?? null),
-  ].filter((p): p is string => Boolean(p));
+  const span =
+    dates.length > 0
+      ? dateRangeLabel(dates[0]!, dates[dates.length - 1]!)
+      : dateRangeLabel(details?.startDate ?? null, details?.endDate ?? null);
+  const parts = [details?.subtitle, details?.venue, span].filter((p): p is string => Boolean(p));
   return {
     title: event.name,
     subtitle: parts.length > 0 ? parts.join(' · ') : undefined,
@@ -110,18 +118,18 @@ type TableArea = Pick<
  * the store, the on-course panel and the favourites. The run details come
  * with the race (#277 choice 16), so nothing is ever loading. When the
  * connection is stale the riders stay and the panel says since when (CO L66).
- * No rider is listed while the event's calendar `status` is not `live`
- * (RULINGS R-31; CONTRACTS §8.4).
+ * No rider is listed unless the event's calendar `status` is `live` and its
+ * `receiving` is `true` (RULINGS R-31; CONTRACTS §8.4).
  */
 function tableArea(
   state: EventState | null,
   open: string | null,
   table: TableInput,
   receivedAt: number | null,
-  input?: Pick<EventViewInput, 'live' | 'favourites' | 'connection' | 'calendarStatus'>,
+  input?: Pick<EventViewInput, 'live' | 'favourites' | 'connection' | 'calendarEntry'>,
 ): { area: TableArea; catId: string | null } {
   const onCourse =
-    state && input?.live && input.calendarStatus === 'live'
+    state && input?.live && input.calendarEntry?.status === 'live' && input.calendarEntry.receiving
       ? selectOnCourse({ state, receipts: input.live.receipts, now: input.live.now, isFavorite: input.favourites?.isFavorite })
       : null;
   const selected = state && open !== null ? selectResults(state, open, table) : null;
@@ -204,7 +212,7 @@ export function selectEventView(input: EventViewInput): EventDetailViewModel {
     ...area,
     onCourse: { ...area.onCourse, isOpen: input.onCourseOpen },
     page: 'ready',
-    header: header(state, input.calendarStatus ?? null),
+    header: header(state, input.calendarEntry?.status ?? null),
     nav: {
       days: days.length > 1 ? days.map((d) => ({ value: d, label: shortDayLabel(d) })) : [],
       classes: isPerRaceView(dataView) && classes.length > 1 ? classes : [],
