@@ -59,8 +59,8 @@ export interface LiveEventFields {
 /** An event as the calendar lists it (CONTRACTS §8.4). */
 export interface LiveEventListing extends LiveEventRecord, LiveEventState {}
 
-/** What the ingest stores of a Course; layout, slots and captions are set elsewhere. */
-export type CourseBody = Omit<Course, 'layout' | 'slots' | 'captions'>
+/** A Course to store; a layout field it leaves out is written `not-yet` on insert and kept on update. */
+export type CourseBody = Omit<Course, 'layout' | 'slots' | 'captions'> & Partial<Pick<Course, 'layout' | 'slots' | 'captions'>>
 export type OnCourseState = OnCoursePutResponse
 
 /**
@@ -150,7 +150,7 @@ function toCourse(row: {
   return {
     courseId: row.course_id,
     eventId: row.event_id,
-    ...parse<Omit<CourseBody, 'courseId' | 'eventId'>>(row.data),
+    ...parse<Omit<Course, 'courseId' | 'eventId' | 'layout' | 'slots' | 'captions'>>(row.data),
     layout: parse(row.layout),
     slots: parse(row.slots),
     captions: parse(row.captions),
@@ -349,11 +349,16 @@ class Writer extends Reader implements LiveStoreWriter {
   }
 
   async putCourse(eventId: string, value: CourseBody): Promise<void> {
-    const data = body(value, 'courseId', 'eventId')
+    const row = {
+      data: body(value, 'courseId', 'eventId', 'layout', 'slots', 'captions'),
+      ...(value.layout !== undefined ? { layout: JSON.stringify(value.layout) } : {}),
+      ...(value.slots !== undefined ? { slots: JSON.stringify(value.slots) } : {}),
+      ...(value.captions !== undefined ? { captions: JSON.stringify(value.captions) } : {}),
+    }
     await this.db
       .insertInto('live_courses')
-      .values({ event_id: eventId, course_id: value.courseId, data })
-      .onConflict((oc) => oc.columns(['event_id', 'course_id']).doUpdateSet({ data }))
+      .values({ event_id: eventId, course_id: value.courseId, ...row })
+      .onConflict((oc) => oc.columns(['event_id', 'course_id']).doUpdateSet(row))
       .execute()
   }
 

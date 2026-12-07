@@ -6,6 +6,7 @@ import { systemClock, type Clock } from './clock.js'
 import { createLiveStore, type LiveStore } from './store.js'
 import { registerIngestEntities } from './ingest-entities.js'
 import { registerIngestAttempts } from './ingest-attempts.js'
+import { registerIngestEvent } from './ingest-event.js'
 import { registerPublicReads } from './public-reads.js'
 import { registerCalendar } from './calendar.js'
 import { registerStream } from './stream.js'
@@ -29,7 +30,7 @@ export interface LiveOptions {
 
 /**
  * The live tier (CONTRACTS §8): one store, one bus and one clock shared by
- * the six registrars, each of which owns its own routes.
+ * the seven registrars, each of which owns its own routes.
  */
 export function registerLive(app: FastifyInstance, options: LiveOptions): LiveContext {
   const ctx: LiveContext = {
@@ -40,6 +41,7 @@ export function registerLive(app: FastifyInstance, options: LiveOptions): LiveCo
   }
   registerIngestEntities(app, ctx)
   registerIngestAttempts(app, ctx)
+  registerIngestEvent(app, ctx)
   registerPublicReads(app, ctx)
   registerCalendar(app, ctx)
   registerStream(app, ctx)

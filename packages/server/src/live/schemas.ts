@@ -8,6 +8,7 @@ import type {
   CoursePut,
   EntryPut,
   EventDetails,
+  EventPut,
   OnCoursePut,
   PhaseAttemptsPut,
   PhasePut,
@@ -35,10 +36,20 @@ export const classPutSchema = z.strictObject({
 
 const gate = z.strictObject({ number: z.number(), kind: z.enum(['downstream', 'upstream']) })
 
+const slot = z.strictObject({
+  slot: z.number(),
+  kind: z.enum(['gate', 'start-ramp', 'roll-zone']),
+  gateNumber: z.number().optional(),
+  caption: z.string().optional(),
+})
+
 export const coursePutSchema = z.strictObject({
   gates: z.array(gate),
   sectorEndsAfterGate: z.array(z.number()),
   splitsAfterGate: z.array(z.number()),
+  layout: z.string().optional(),
+  slots: z.array(slot).optional(),
+  captions: z.array(z.string()).optional(),
 })
 
 const pairRole = z.strictObject({
@@ -178,6 +189,16 @@ export const eventDetailsSchema = z.strictObject({
 })
 
 const birthDatePublication = z.enum(['none', 'year', 'full'])
+const eventStatus = z.enum(['upcoming', 'live', 'finished', 'official'])
+
+/** The event resource (§8.3): a non-empty subset; the key is the scope. */
+export const eventPutSchema = z
+  .strictObject({
+    name: z.string().optional(),
+    details: eventDetailsSchema.optional(),
+    status: eventStatus.optional(),
+  })
+  .refine((body) => Object.keys(body).length > 0, { message: 'empty' })
 
 export const adminEventCreateSchema = z.strictObject({
   organiserName: z.string(),
@@ -194,7 +215,7 @@ export const adminEventPatchSchema = z
     name: z.string().optional(),
     details: eventDetailsSchema.optional(),
     birthDatePublication: birthDatePublication.optional(),
-    status: z.enum(['upcoming', 'live', 'finished', 'official']).optional(),
+    status: eventStatus.optional(),
   })
   .refine((body) => Object.keys(body).length > 0, { message: 'empty' })
 
@@ -212,7 +233,8 @@ const schemasMatchPackage: [
   Same<z.infer<typeof eventDetailsSchema>, EventDetails>,
   Same<z.infer<typeof adminEventCreateSchema>, AdminEventCreate>,
   Same<z.infer<typeof adminEventPatchSchema>, AdminEventPatch>,
-] = [true, true, true, true, true, true, true, true, true, true, true]
+  Same<z.infer<typeof eventPutSchema>, EventPut>,
+] = [true, true, true, true, true, true, true, true, true, true, true, true]
 void schemasMatchPackage
 
 /** The legacy ingest's top-level keys: a JSON body carrying one is a vendor payload. */
