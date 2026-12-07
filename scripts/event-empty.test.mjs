@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest'
-// @ts-expect-error plain .mjs tooling module without types
-import { eventIsEmpty } from '../../../../scripts/event-empty.mjs'
+import { eventIsEmpty } from './event-empty.mjs'
 
 // asOfSeq of /public/events/{eventId} is the service's global sequence: nonzero on a shared database
 // even for an event provisioned a second ago (c123-live-mini#332). Emptiness is the event's own content.
