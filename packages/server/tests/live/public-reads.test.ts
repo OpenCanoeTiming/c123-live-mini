@@ -340,6 +340,12 @@ describe('public reads', () => {
   })
 
   describe('GET …/classes/{classId}/standings', () => {
+    it('serves a class named only by a Phase, before its Class and any Entry are pushed', async () => {
+      await pushed(h.put(h.event.key, 'phases/C1W_BR1', phaseBody({ classId: 'C1W' })))
+      expect(ok<PublicStandingsResponse>(await h.get(`${h.event.eventId}/classes/C1W/standings`)).standings).toEqual([])
+      expect(ok<PublicEntriesResponse>(await h.get(`${h.event.eventId}/classes/C1W/entries`)).entries).toEqual([])
+    })
+
     it('serves every standing without anomalies', async () => {
       await race(h.event.key)
       const body = ok<PublicStandingsResponse>(await h.get(`${h.event.eventId}/classes/K1M/standings`))

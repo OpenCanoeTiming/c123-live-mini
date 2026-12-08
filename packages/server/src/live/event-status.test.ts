@@ -141,6 +141,22 @@ describe('the event state', () => {
       expect(await status()).toBe('finished')
     })
 
+    it('stays live while a race Phase is paused', async () => {
+      await push(phase('BR1', 'official'))
+      await push(phase('BR2', 'running'))
+      await push(phase('BR3', 'running'))
+      await push(phase('BR3', 'paused'))
+      await push(phase('BR2', 'unofficial'))
+      expect(await status()).toBe('live')
+    })
+
+    it('stays live when the DELETE of the only race Phase leaves the event with no race Phase', async () => {
+      await push(phase('BR1', 'scheduled'))
+      await push(classification('XER', 'official'))
+      await push({ kind: 'phase-delete', phaseId: 'BR1' })
+      expect(await status()).toBe('live')
+    })
+
     it('leaves a first burst into a new event live after each push, an official Phase and then a scheduled one', async () => {
       await push(phase('BR1', 'official'))
       expect(await status()).toBe('live')
@@ -180,6 +196,17 @@ describe('the event state', () => {
       await push(phase('BR1', 'unofficial'))
       expect(await status()).toBe('finished')
       await push({ kind: 'phase-replace', phaseId: 'BR1', body: { attempts: [{ bib: '9', entry: known({ entryId: 'e9' }), status: known('finished') }] } })
+      expect(await status()).toBe('finished')
+    })
+  })
+
+  describe('racing again, by a person setting finished', () => {
+    it('leaves a finished event finished on a re-push of a race Phase that is already running', async () => {
+      await push(phase('BR1', 'running'))
+      await request('finished')
+      await push(phase('BR1', 'running'))
+      expect(await status()).toBe('finished')
+      await push(phase('BR1', 'running', { title: 'Run 1' }))
       expect(await status()).toBe('finished')
     })
   })
