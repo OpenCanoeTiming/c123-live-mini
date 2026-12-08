@@ -344,3 +344,53 @@ describe('the destructive steps', () => {
     expect(service.mutations()[0]).toMatchObject({ method: 'PATCH', body: { status: 'official' } });
   });
 });
+
+describe('details need both dates (#349)', () => {
+  const undated = () => adminEvent('evt_a', 'Jarní slalom', { details: { state: 'not-yet' } as AdminEvent['details'] });
+
+  it('says at once that a subtitle, venue or facility needs both dates, and sends nothing of it', async () => {
+    const service = fakeService([undated()]);
+    const user = await signIn(service.fetch);
+    const a = await screen.findByRole('article', { name: 'Jarní slalom' });
+    expect(within(a).queryByText(/both dates/)).toBeNull();
+    await user.type(within(a).getByLabelText('Subtitle'), 'Hlavní závod');
+    expect(within(a).getByText(/both dates/)).toBeInTheDocument();
+    expect(within(a).getByRole('button', { name: 'Save changes' })).toBeDisabled();
+    expect(service.mutations()).toEqual([]);
+  });
+
+  it('sends the details once both dates are typed', async () => {
+    const service = fakeService([undated()]);
+    const user = await signIn(service.fetch);
+    const a = await screen.findByRole('article', { name: 'Jarní slalom' });
+    await user.type(within(a).getByLabelText('Subtitle'), 'Hlavní závod');
+    await user.type(within(a).getByLabelText('Start date'), '2027-04-03');
+    await user.type(within(a).getByLabelText('End date'), '2027-04-04');
+    expect(within(a).queryByText(/both dates/)).toBeNull();
+    await user.click(within(a).getByRole('button', { name: 'Save changes' }));
+    await waitFor(() => expect(service.mutations()).toHaveLength(1));
+    expect(service.mutations()[0]!.body).toMatchObject({ details: { subtitle: 'Hlavní závod', startDate: '2027-04-03', endDate: '2027-04-04' } });
+  });
+
+  it('says the same in the create form and does not send what it would drop', async () => {
+    const service = fakeService([]);
+    const user = await signIn(service.fetch);
+    await user.click(await screen.findByRole('button', { name: 'Create event' }));
+    const dialog = screen.getByRole('dialog');
+    await user.type(within(dialog).getByLabelText('Organiser'), 'TJ Test');
+    await user.type(within(dialog).getByLabelText('Name'), 'Nový');
+    await user.type(within(dialog).getByLabelText('Venue'), 'Canal');
+    expect(within(dialog).getByText(/both dates/)).toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: 'Create' })).toBeDisabled();
+  });
+});
+
+describe('the eventId (#349)', () => {
+  it('is on the card of every event', async () => {
+    const service = fakeService([adminEvent('evt_a', 'Jarní slalom'), adminEvent('evt_b', 'Letní slalom')]);
+    await signIn(service.fetch);
+    await screen.findByRole('article', { name: 'Jarní slalom' });
+    expect(within(card('Jarní slalom')).getByText('evt_a')).toBeInTheDocument();
+    expect(within(card('Letní slalom')).getByText('evt_b')).toBeInTheDocument();
+  });
+});
