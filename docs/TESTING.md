@@ -54,7 +54,7 @@ Each guard tests its own checker on samples it must flag, so a checker that matc
 
 ## Tier 4: the two local checks
 
-- `npm run check:live` (`scripts/live-check.mjs`): after a replay through the c123-server dev environment with the bridge pointed at a local live service, the public reads equal the on-site reads: classes, each Course whole (`gates`, `sectorEndsAfterGate`, `splitsAfterGate`, `layout`, `slots`, `captions`), Phases, entries, standings, attempts and the on-course set.
+- `npm run check:live` (`scripts/live-check.mjs`): after a replay through the c123-server dev environment with the bridge pointed at a local live service, the public reads equal the on-site reads: classes, each Course whole (`gates`, `sectorEndsAfterGate`, `splitsAfterGate`, `layout`, `slots`, `captions`), Phases, each Entry whole (name, club, nation, bib, members), standings, attempts and the on-course set; while the replay runs, the order of the on-course set at moments the bridge has nothing pending.
 - `npm run check:race` (`scripts/race-check.mjs`): the whole new line with the built client open in a headless browser from before the replay starts; what the client shows equals the on-site server.
 
 Both compare by the contract's rules and never waive a difference; how to run them is in `CLAUDE.md`.
