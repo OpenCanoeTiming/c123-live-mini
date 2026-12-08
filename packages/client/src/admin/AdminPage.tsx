@@ -13,6 +13,8 @@ import {
   formOf,
   IMAGE_TYPES,
   imageProblemText,
+  organisersOf,
+  type OrganiserChoice,
   patchBody,
   STATES,
   type BirthDateSetting,
@@ -60,7 +62,7 @@ export function AdminPage({ fetch }: { fetch: AdminFetch }) {
       if (result.kind === 'unauthorized') lock('wrong password');
       else if (result.kind === 'network') setProblem('The service did not answer.');
       else if (result.kind === 'not-found') setProblem('The event no longer exists.');
-      else if (result.kind === 'failed') setProblem(`The service refused the request (${result.code ?? result.status}).`);
+      else if (result.kind === 'failed') setProblem(`The service refused the request (${result.code ?? result.status})${result.reason ? `: ${result.reason}` : ''}.`);
       return false;
     },
     [lock],
@@ -156,9 +158,10 @@ export function AdminPage({ fetch }: { fetch: AdminFetch }) {
         closeOnBackdropClick={false}
       >
         <CreateForm
+          organisers={organisersOf(events)}
           onCancel={() => setCreating(false)}
-          onCreate={async (form) => {
-            const result = await api.create(createBody(form));
+          onCreate={async (form, organiser) => {
+            const result = await api.create(createBody(form, organiser));
             if (!accept(result)) return;
             setCreating(false);
             setToken({ title: 'Event created', apiKey: result.body.key.apiKey });
@@ -220,18 +223,28 @@ function TokenView({ apiKey }: { apiKey: string }) {
   );
 }
 
-function FormFields({ form, onChange, withOrganiser }: { form: EventForm; onChange: (form: EventForm) => void; withOrganiser: boolean }) {
+function FormFields({
+  form,
+  onChange,
+  organiserField,
+  birthDates,
+}: {
+  form: EventForm;
+  onChange: (form: EventForm) => void;
+  organiserField: boolean;
+  birthDates: boolean;
+}) {
   const set = (field: keyof EventForm) => (e: { target: { value: string } }) => onChange({ ...form, [field]: e.target.value });
   return (
     <div className={styles.grid}>
-      {withOrganiser && <Input label="Organiser" value={form.organiserName} onChange={set('organiserName')} />}
+      {organiserField && <Input label="Organiser" value={form.organiserName} onChange={set('organiserName')} />}
       <Input label="Name" value={form.name} onChange={set('name')} />
       <Input label="Subtitle" value={form.subtitle} onChange={set('subtitle')} />
       <Input label="Venue" value={form.venue} onChange={set('venue')} />
       <Input label="Facility" value={form.facility} onChange={set('facility')} />
       <Input label="Start date" placeholder="YYYY-MM-DD" value={form.startDate} onChange={set('startDate')} />
       <Input label="End date" placeholder="YYYY-MM-DD" value={form.endDate} onChange={set('endDate')} />
-      {withOrganiser && (
+      {birthDates && (
         <Select
           label="Birth dates"
           value={form.birthDatePublication}
@@ -243,21 +256,42 @@ function FormFields({ form, onChange, withOrganiser }: { form: EventForm; onChan
   );
 }
 
-function CreateForm({ onCancel, onCreate }: { onCancel: () => void; onCreate: (form: EventForm) => Promise<void> }) {
+function CreateForm({
+  organisers,
+  onCancel,
+  onCreate,
+}: {
+  organisers: OrganiserChoice[];
+  onCancel: () => void;
+  onCreate: (form: EventForm, organiser?: OrganiserChoice) => Promise<void>;
+}) {
   const [form, setForm] = useState<EventForm>(emptyForm);
+  const [organiserId, setOrganiserId] = useState('');
+  const organiser = organisers.find((o) => o.organiserId === organiserId);
   const [busy, setBusy] = useState(false);
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     setBusy(true);
-    await onCreate(form);
+    await onCreate(form, organiser);
     setBusy(false);
   };
   return (
     <form className={styles.form} onSubmit={submit}>
-      <FormFields form={form} onChange={setForm} withOrganiser />
+      {organisers.length > 0 && (
+        <Select
+          label="Same organiser as"
+          value={organiserId}
+          onChange={(e) => setOrganiserId(e.target.value)}
+          options={[
+            { value: '', label: 'New organiser' },
+            ...organisers.map((o) => ({ value: o.organiserId, label: o.name })),
+          ]}
+        />
+      )}
+      <FormFields form={form} onChange={setForm} organiserField={organiser === undefined} birthDates />
       {detailsNeedDates(form, emptyForm) && <Notice tone="warn">{detailsNeedDatesText}</Notice>}
       <div className={styles.row}>
-        <Button type="submit" disabled={!canCreate(form) || busy || detailsNeedDates(form, emptyForm)}>
+        <Button type="submit" disabled={!canCreate(form, organiser) || busy || detailsNeedDates(form, emptyForm)}>
           Create
         </Button>
         <Button variant="secondary" onClick={onCancel}>
@@ -314,10 +348,10 @@ function EventCard({ event, onPatch, onSetOfficial, onIssueKey, onRevoke, onDele
             <div>Last push: {event.lastPushAt ?? 'no push yet'}</div>
           </div>
 
-          <FormFields form={form} onChange={(next) => setEdit({ base: servedKey, form: next })} withOrganiser={false} />
+          <FormFields form={form} onChange={(next) => setEdit({ base: servedKey, form: next })} organiserField birthDates />
           {unsaved && <Notice tone="warn">{detailsNeedDatesText}</Notice>}
           <div>
-            <Button onClick={() => void onPatch(patchBody(form))} disabled={form.name.trim() === '' || unsaved}>
+            <Button onClick={() => void onPatch(patchBody(form, served))} disabled={form.name.trim() === '' || form.organiserName.trim() === '' || unsaved}>
               Save changes
             </Button>
           </div>

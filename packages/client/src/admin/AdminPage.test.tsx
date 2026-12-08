@@ -41,12 +41,16 @@ const adminEvent = (eventId: string, name: string, over: Partial<AdminEvent> = {
   ...over,
 });
 
+const refusal = {
+  error: { code: 'validation-failed', message: 'the body does not match the resource', details: [{ field: 'organiserName', issue: 'empty' }] },
+};
+
 /** A service in memory; `rejectAll` makes it answer 401 to everything, as after a changed password. */
 function fakeService(initial: AdminEvent[]) {
   const calls: Call[] = [];
   const events = new Map(initial.map((e) => [e.eventId, structuredClone(e)]));
   let n = 0;
-  const state = { rejectAll: false, leakKeysInList: false };
+  const state = { rejectAll: false, leakKeysInList: false, refuseWrites: false };
   const reply = (status: number, body?: unknown) => ({ ok: status < 400, status, json: () => Promise.resolve(body) });
   const fetch: AdminFetch = (url, init) => {
     const path = url.replace(/^https?:\/\/[^/]+/, '');
@@ -60,15 +64,20 @@ function fakeService(initial: AdminEvent[]) {
       return Promise.resolve(reply(200, { events: list }));
     }
     if (path === '/admin/v1/events' && init.method === 'POST') {
-      const b = body as { organiserName: string; name: string };
-      const e = adminEvent(`evt_${++n}`, b.name, { organiserName: b.organiserName });
+      const b = body as { organiserName: string; name: string; organiserId?: string };
+      if (state.refuseWrites) return Promise.resolve(reply(400, refusal));
+      const e = adminEvent(`evt_${++n}`, b.name, { organiserName: b.organiserName, ...(b.organiserId ? { organiserId: b.organiserId } : { organiserId: `org_new${n}` }) });
+      for (const other of events.values()) if (other.organiserId === e.organiserId) other.organiserName = e.organiserName;
       events.set(e.eventId, e);
       return Promise.resolve(reply(201, { event: e, key: { keyId: 'key_1', apiKey: TOKEN } }));
     }
     const e = events.get(id ?? '');
     if (!e) return Promise.resolve(reply(404, { error: { code: 'event-not-found', message: 'no' } }));
     if (sub === undefined && init.method === 'PATCH') {
+      if (state.refuseWrites) return Promise.resolve(reply(400, refusal));
       Object.assign(e, body);
+      const renamed = (body as { organiserName?: string }).organiserName;
+      if (renamed !== undefined) for (const other of events.values()) if (other.organiserId === e.organiserId) other.organiserName = renamed;
       return Promise.resolve(reply(200, { event: e }));
     }
     if (sub === undefined && init.method === 'DELETE') {
@@ -392,5 +401,80 @@ describe('the eventId (#349)', () => {
     await screen.findByRole('article', { name: 'Jarní slalom' });
     expect(within(card('Jarní slalom')).getByText('evt_a')).toBeInTheDocument();
     expect(within(card('Letní slalom')).getByText('evt_b')).toBeInTheDocument();
+  });
+});
+
+describe('the organiser and the birth-date setting (#356)', () => {
+  it('creates an event under an existing organiser: its id is sent, nothing typed as a new name', async () => {
+    const service = fakeService([adminEvent('evt_a', 'Jarní slalom', { organiserId: 'org_7', organiserName: 'TJ Praha' })]);
+    const user = await signIn(service.fetch);
+    await screen.findByRole('article', { name: 'Jarní slalom' });
+    await user.click(screen.getByRole('button', { name: 'Create event' }));
+    const dialog = screen.getByRole('dialog');
+    await user.selectOptions(within(dialog).getByLabelText('Same organiser as'), 'org_7');
+    expect(within(dialog).queryByLabelText('Organiser')).toBeNull();
+    await user.type(within(dialog).getByLabelText('Name'), 'Letní slalom');
+    await user.click(within(dialog).getByRole('button', { name: 'Create' }));
+    await screen.findByRole('dialog', { name: 'Event created' });
+    expect(service.mutations()).toHaveLength(1);
+    expect(service.mutations()[0]!.body).toMatchObject({ organiserId: 'org_7', organiserName: 'TJ Praha', name: 'Letní slalom' });
+    expect(Object.keys(service.mutations()[0]!.body as object)).not.toContain('details');
+    // Both events read under the one organiser.
+    expect(within(card('Jarní slalom')).getByText('TJ Praha')).toBeInTheDocument();
+    expect(within(await screen.findByRole('article', { name: 'Letní slalom' })).getByText('TJ Praha')).toBeInTheDocument();
+  });
+
+  it('without a choice a new organiser is typed and no organiserId is sent', async () => {
+    const service = fakeService([adminEvent('evt_a', 'Jarní slalom')]);
+    const user = await signIn(service.fetch);
+    await screen.findByRole('article', { name: 'Jarní slalom' });
+    await user.click(screen.getByRole('button', { name: 'Create event' }));
+    const dialog = screen.getByRole('dialog');
+    await user.type(within(dialog).getByLabelText('Organiser'), 'TJ Nový');
+    await user.type(within(dialog).getByLabelText('Name'), 'Podzimní slalom');
+    await user.click(within(dialog).getByRole('button', { name: 'Create' }));
+    await screen.findByRole('dialog', { name: 'Event created' });
+    const body = service.mutations()[0]!.body as Record<string, unknown>;
+    expect(body.organiserName).toBe('TJ Nový');
+    expect(body).not.toHaveProperty('organiserId');
+  });
+
+  it('renames the organiser from a card and shows it on every event of the organiser after the read', async () => {
+    const service = fakeService([adminEvent('evt_a', 'Jarní slalom'), adminEvent('evt_b', 'Letní slalom')]);
+    const user = await signIn(service.fetch);
+    const a = await screen.findByRole('article', { name: 'Jarní slalom' });
+    const organiser = within(a).getByLabelText('Organiser');
+    await user.clear(organiser);
+    await user.type(organiser, 'TJ Přejmenovaná');
+    await user.click(within(a).getByRole('button', { name: 'Save changes' }));
+    await waitFor(() => expect(within(card('Letní slalom')).getByText('TJ Přejmenovaná')).toBeInTheDocument());
+    expect(service.mutations()[0]).toMatchObject({ method: 'PATCH', path: '/admin/v1/events/evt_a', body: { organiserName: 'TJ Přejmenovaná' } });
+  });
+
+  it('sends a changed birth-date setting and shows what the next read answered', async () => {
+    const service = fakeService([adminEvent('evt_a', 'Jarní slalom')]);
+    const user = await signIn(service.fetch);
+    const a = await screen.findByRole('article', { name: 'Jarní slalom' });
+    expect(within(a).getByLabelText('Birth dates')).toHaveValue('year');
+    await user.selectOptions(within(a).getByLabelText('Birth dates'), 'full');
+    await user.click(within(a).getByRole('button', { name: 'Save changes' }));
+    await waitFor(() => expect(service.mutations()).toHaveLength(1));
+    expect(service.mutations()[0]!.body).toMatchObject({ birthDatePublication: 'full' });
+    expect(service.mutations()[0]!.body).not.toHaveProperty('organiserName');
+    await waitFor(() => expect(service.calls.filter((c) => c.method === 'GET')).toHaveLength(2));
+    await waitFor(() => expect(within(card('Jarní slalom')).getByLabelText('Birth dates')).toHaveValue('full'));
+  });
+
+  it('shows the reason of a refused change and the setting the service still holds', async () => {
+    const service = fakeService([adminEvent('evt_a', 'Jarní slalom')]);
+    const user = await signIn(service.fetch);
+    const a = await screen.findByRole('article', { name: 'Jarní slalom' });
+    service.state.refuseWrites = true;
+    await user.selectOptions(within(a).getByLabelText('Birth dates'), 'none');
+    await user.click(within(a).getByRole('button', { name: 'Save changes' }));
+    expect(await screen.findByText(/validation-failed/)).toHaveTextContent(/organiserName: empty/);
+    expect(screen.getByText(/validation-failed/)).toHaveTextContent(/does not match the resource/);
+    // No second read was taken, so the card still shows what was last read, not the unsaved word.
+    expect(service.calls.filter((c) => c.method === 'GET')).toHaveLength(1);
   });
 });
