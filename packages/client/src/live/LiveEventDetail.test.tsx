@@ -126,13 +126,17 @@ describe('the event page from a fixture', () => {
     mount(h, transport, '/events/evt_twoday');
     await showProgramme();
     expect(raceLinks()).toEqual([
+      '#/events/evt_twoday/race/p-a21',
       '#/events/evt_twoday/race/p-c90',
       '#/events/evt_twoday/race/p-a21',
       '#/events/evt_twoday/race/p-e44',
       '#/events/evt_twoday/race/p-b18',
     ]);
     act(() => h.runAll());
+    // Each pair keeps one row per run, both linking to the round.
     expect(raceLinks()).toEqual([
+      '#/events/evt_twoday/race/p-a21',
+      '#/events/evt_twoday/race/p-f55',
       '#/events/evt_twoday/race/p-a21',
       '#/events/evt_twoday/race/p-f55',
       '#/events/evt_twoday/race/p-e44',
