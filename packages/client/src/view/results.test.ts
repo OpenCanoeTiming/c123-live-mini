@@ -10,7 +10,7 @@ import type { Observed } from '@czechcanoe/rvp-design-system';
 import { createHarness } from '../fixture/harness';
 import final from '../fixture/fixtures/slalom-final-categories-retraction.json';
 import twoRuns from '../fixture/fixtures/slalom-two-runs-marks.json';
-import { attempt, entry, fixture, known, notYet, phase, reads } from '../test/builders';
+import { attempt, entry, fixture, known, notYet, phase, reads, standing } from '../test/builders';
 import type { ResultRowView } from './types';
 import { roundProgress, selectResults, type TableChoices } from './results';
 
@@ -36,6 +36,27 @@ describe('a single-run race: rows as the Standing delivers them', () => {
     // fastest total and 19 none: a client sorting by time moves them.
     expect(bibs(sel)).toEqual(['11', '12', '13', '14', '15', '16', '17', '18', '19', '20', '21', '22', '23']);
     expect(sel.results.kind === 'list' && sel.results.view.columns).toBe('single');
+  });
+
+  it('keeps the delivered order where a rank disagrees with it, never sorting the rows by rank (CO L41, L87)', () => {
+    // An order-disagreement (CONTRACTS §5 step 7) never reorders the Standing: the client shows
+    // the entries as delivered, each with its delivered rank.
+    const delivered = standing('s', 'x-1', ['e1', 'e2', 'e3']);
+    delivered.entries[1]!.rank = 3;
+    delivered.entries[2]!.rank = 2;
+    const h = createHarness(
+      fixture(
+        reads({
+          phases: [phase('x-1')],
+          entries: [entry('e1'), entry('e2'), entry('e3')],
+          attempts: [attempt('x-1', '1'), attempt('x-1', '2'), attempt('x-1', '3')],
+          standings: [delivered],
+        }),
+      ),
+    );
+    const sel = selectResults(h.store.getState(), 'x-1', NONE);
+    expect(bibs(sel)).toEqual(['1', '2', '3']);
+    expect(rows(sel).map((r) => value(r.row.rank))).toEqual([1, 3, 2]);
   });
 
   it('shows the rank as delivered and none for an entry delivered with rank null', () => {
@@ -190,6 +211,13 @@ describe('a two-run race', () => {
     expect(r.runs[1]).toMatchObject({ time: 84, penalty: 4 });
     expect(r.runs[1]?.best).toBeFalsy();
     expect(value(r.result)).toBe(85);
+  });
+
+  it('marks run 2 as counting when countingRun says 2, run 1 not (CO L85)', () => {
+    const r = row(pair(), '1'); // run 1 82.00, run 2 79.00, countingRun 2
+    expect(r.runs[1]).toMatchObject({ time: 79, best: true });
+    expect(r.runs[0]).toMatchObject({ time: 82 });
+    expect(r.runs[0]?.best).toBeFalsy();
   });
 
   it('reads a second-run mark as run 2 only; the combined result stays from pairTotal', () => {

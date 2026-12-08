@@ -141,6 +141,17 @@ describe('the tick', () => {
     expect(shown(5)).toMatchObject({ seconds: 61, stale: true, ageMs: RUNNING_STALE_AFTER_MS + 11 * TICK_MS });
   });
 
+  it('ages a running value from its own receipt: a judged gate after it stamps nothing (CO L65)', () => {
+    const { h, shown } = play(splitHold);
+    h.next();
+    h.next(); // 82.37, received now
+    const received = h.clock.now();
+    h.next(); // a judged gate on the same Attempt, 1 s later: no new running value
+    h.clock.advance(RUNNING_STALE_AFTER_MS); // no step
+    expect(h.clock.now() - received).toBe(RUNNING_STALE_AFTER_MS + TICK_MS);
+    expect(shown(2)).toEqual({ seconds: 82.37, ticking: false, stale: true, ageMs: RUNNING_STALE_AFTER_MS + TICK_MS });
+  });
+
   it('stays frozen through heartbeats that carry no running value', () => {
     const { h, shown } = play(stalled);
     h.next();

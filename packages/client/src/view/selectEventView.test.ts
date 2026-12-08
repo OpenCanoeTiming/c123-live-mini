@@ -10,7 +10,9 @@ import type { ConnectionState } from '../transport/handshake';
 import { createHarness } from '../fixture/harness';
 import twoDay from '../fixture/fixtures/slalom-two-day-two-classes.json';
 import final from '../fixture/fixtures/slalom-final-categories-retraction.json';
+import splitHold from '../fixture/fixtures/slalom-on-course-split-hold.json';
 import { attempt, fixture, known, notYet, phase, reads } from '../test/builders';
+import { createReceiptBook } from './runningTime';
 import { selectEventView, type EventViewInput } from './selectEventView';
 
 const EVENT = 'evt_twoday';
@@ -195,5 +197,34 @@ describe('the table area', () => {
       input({ eventId: 'evt_test', addressPhaseId: 'r-2', state, connection: { ...live, eventId: 'evt_test' }, dataView: 'schedule' }),
     );
     expect(view.programme.flatMap((d) => d.items).find((i) => i.id === 'r-2')?.progress).toEqual({ done: 1, total: 3 });
+  });
+});
+
+describe('the on-course panel and the connection (CO L66)', () => {
+  function onCourseInput(connection: ConnectionState): EventViewInput {
+    const h = createHarness(splitHold);
+    const book = createReceiptBook(h.clock);
+    return {
+      eventId: 'evt_oncourse',
+      addressPhaseId: null,
+      state: h.store.getState(),
+      connection,
+      dataView: 'results',
+      onCourseOpen: true,
+      live: { receipts: book.observe(h.store.getState()), now: h.clock.now() },
+      calendarEntry: { status: 'live', receiving: true, imageUrl: null },
+    };
+  }
+
+  it('marks the panel stale when the connection is stale, keeping the riders', () => {
+    const view = selectEventView(onCourseInput({ status: 'stale', eventId: 'evt_oncourse', lastFrameAt: 900 }));
+    expect(view.onCourse.stale).toBe(true);
+    expect(view.onCourse.riders.map((r) => r.bib)).toEqual([2, 3, 1]);
+  });
+
+  it('leaves the panel live while the connection is live', () => {
+    const view = selectEventView(onCourseInput({ status: 'live', eventId: 'evt_oncourse', lastFrameAt: 900 }));
+    expect(view.onCourse.stale).toBe(false);
+    expect(view.onCourse.riders.map((r) => r.bib)).toEqual([2, 3, 1]);
   });
 });
