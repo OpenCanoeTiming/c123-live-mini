@@ -1,254 +1,112 @@
 # Architecture
 
-## System Overview
+live-mini is the live tier of the c123 ecosystem: the venue's on-site server (c123-server) pushes ready results to it, resource by resource, and it stores them and serves them to the public. It reads no Canoe123 XML or TCP, ranks nothing and merges no sources. The contract it implements is c123-server `docs/arch/CONTRACTS.md` §8 (live ingest §8.3, public reads and stream §8.4, credentials §8.1, organiser corrections §8.5); its definition of done is `CLIENT-OBLIGATIONS.md` Common, "live-mini-server" and "live-mini-client". This page says where each of those lives in this repository; it does not restate the contract.
+
+## System overview
 
 ```mermaid
 flowchart LR
-    C123[Canoe123.exe<br/>timing] -->|TCP/XML| SERVER[c123-server<br/>local]
-    SERVER -->|HTTP/JSON| MINI[c123-live-mini-server<br/>cloud]
-    MINI -->|WS/REST| PAGE[c123-live-mini-page<br/>browser]
+    C123[Canoe123<br/>timing PC] -->|TCP + XML| ONSITE[c123-server<br/>venue laptop]
+    ONSITE -->|bridge: PUT/DELETE /ingest/v2<br/>X-API-Key| LIVE[live-mini server<br/>cloud]
+    OP[organiser or operator] -->|/admin/v1, X-Master-Key<br/>/ingest/v2/event, X-API-Key| LIVE
+    LIVE -->|GET /public + SSE stream| PAGE[live-mini client<br/>browser]
 ```
 
-### Component Roles
+| Component | Where | Role |
+|---|---|---|
+| Canoe123 | timing PC | The timing software, unchanged |
+| c123-server | venue | The one interpreter of Canoe123's data; its bridge (`src/bridge`) pushes each changed resource to live |
+| live-mini server (`packages/server`) | Railway | Stores what is pushed, per event; serves the public reads, the stream and the page |
+| live-mini client (`packages/client`) | the spectator's browser | Hydrates from the reads, follows the stream, renders with the CSK design system |
 
-| Component | Location | Role |
-|-----------|----------|------|
-| **Canoe123.exe** | Timing booth | Original timing software (unchanged) |
-| **c123-server** | Local network | Data bridge + Admin UI for live-mini |
-| **c123-live-mini-server** | Cloud (Railway) | Headless API, data persistence |
-| **c123-live-mini-page** | User's browser | Public SPA for live results |
+## The server (`packages/server`)
 
-### Key Design Decisions
+Fastify on SQLite (Kysely, better-sqlite3). `src/app.ts` registers the security headers, `/health`, the live tier (`src/live/plugin.ts`) and, in production, the built page. Everything of the live tier is in `src/live`; its tables are the `live_*` tables (migrations 014 to 019). The tables of the previous line stay in the database untouched and are read by nothing.
 
-- **Headless API:** live-mini-server has no Admin UI - administration happens via c123-server
-- **Single Active Event:** Only one event can receive data at a time (per API key)
-- **Mobile-First:** Frontend optimized for spectators on phones at the venue
+| Part | Files | Contract |
+|---|---|---|
+| Store | `store.ts`, `seq.ts` | Every entity keyed by `(eventId, localId)`; one persisted `seq` per server, never regressing |
+| Ingest v2 | `ingest-entities.ts` (classes, courses, Phases, entries), `ingest-attempts.ts` (Attempts, both `DELETE`s, the Phase replace, the classification, the on-course set), `schemas.ts`, `wrap.ts` | §8.3: idempotent `PUT`s, partial Attempt pushes, explicit `not-yet`, bare values wrapped as `known` |
+| Merge | `merge.ts`, `merge.vectors.test.ts` | The invariants §8.3 lists for the live tier, nothing else; later-ingested wins; `run` never lowered; organiser corrections (§8.5) |
+| Ingest unit | `unit.ts`, `standings.ts` | One request is one unit: it applies, assembles the affected Standings from the pushed `placement` (ranking nothing) and emits the stream messages of §8.3 |
+| The event's state | `event-status.ts`, `calendar-status.ts` | §8.3: below |
+| Event resource | `ingest-event.ts` | `PUT /ingest/v2/event` under the event's key: `name`, `details`, `status`; emits nothing |
+| Image | `image.ts` | `PUT`/`DELETE` `/ingest/v2/event/image` and `/admin/v1/events/{eventId}/image`; served at `/public/events/{eventId}/image` |
+| Master routes | `admin.ts`, `master-auth.ts`, `provision.ts` | §8.1: create, list, read, change and delete events; issue and revoke keys |
+| Credentials | `auth.ts` (the event's key, rate limit), `master-auth.ts` | below |
+| Public reads | `public-reads.ts`, `calendar.ts`, `serialise.ts` | §8.4: the calendar, the event, entries, standings, attempts, on-course; no `anomalies`, birth data by the event's setting |
+| Stream | `stream.ts`, `bus.ts` | §8.4: SSE, one JSON object per default `message` event, a `heartbeat` at least every 15 s |
+| Clock | `clock.ts` | Every "now" of the tier is injected |
 
----
+### The two credentials
 
-## Data Flow
+| Credential | Header | Is | May write |
+|---|---|---|---|
+| Master | `X-Master-Key` | One of the service's `MASTER_PASSWORDS`; no event's key | The master routes under `/admin/v1`: create, list, read, `PATCH` (name, details, state, organiser name, birth-date publication) and delete events, issue and revoke keys, the event's image. Never a results push. With no `MASTER_PASSWORDS` every master route answers `401`. |
+| The event's key | `X-API-Key` | Minted with the event or issued later; shown in clear only in the answer that issues it | Everything under `/ingest/v2` for its own event, which it names by itself: the results pushes (the bridge), the event resource (name, details, state) and the image. Never a master route. A revoked key answers `403`. |
 
-### Data Sources
+The public reads and the stream need no credential. `X-API-Key` is rate limited per key (`429` with `Retry-After`), sized for the bridge's cold-start burst.
 
-| Source | Data Type | Characteristics |
-|--------|-----------|-----------------|
-| **XML export** | Full state (startlist, results, schedule, classes) | Complete but may be stale |
-| **TCP stream** | OnCourse (athletes on course), live Results | Real-time, incremental only |
+### The event's state
 
-### Merge Strategy
+An event is `upcoming`, `live`, `finished` or `official`, with the time it last changed; it starts `upcoming`. Without a person only three rules move it, applied inside the push that triggers them (`event-status.ts`): the first accepted results push makes `upcoming` `live`; a push that ends the last held race makes `live` `finished` (never a push that only creates Phases); a race running again makes `finished` `live`. Nothing moves `official` except a request. A request with either credential (`PATCH /admin/v1/events/{eventId}` or `PUT /ingest/v2/event`) sets any of the four states at any time. Pushes are accepted in every state. The calendar serves the stored state as `status` and, beside it, `receiving`: whether a results push was accepted in the last 5 minutes.
 
-```mermaid
-flowchart TB
-    XML[XML Export<br/>authoritative] --> MERGE
-    TCP[TCP Stream<br/>real-time] --> MERGE
+## The client (`packages/client`)
 
-    subgraph MERGE[Merge Logic]
-        direction TB
-        M1[XML defines structure]
-        M2[TCP updates results]
-        M3[OnCourse from TCP only]
-        M4[Configurable strategy]
-    end
+React and Vite with `@czechcanoe/rvp-design-system` in its satellite variant; wouter for routes. It owns presentation only.
 
-    MERGE --> DB[(SQLite DB)]
-    DB --> WS[WebSocket<br/>diff or full]
-    DB --> REST[REST API<br/>full state]
-    WS --> CLIENTS[Clients]
-    REST --> CLIENTS
-```
+| Part | Folder | Does |
+|---|---|---|
+| Transport | `src/transport` | `api.ts`: the public reads over an injected `fetch`, branching on `error.code` only; `handshake.ts`: open the stream, buffer by `seq`, read the snapshots, discard what they already hold, apply the rest; `liveness.ts`: two missed heartbeats mark the display stale and repeat the handshake |
+| Store | `src/store` | The event's resources as delivered: per-field deltas, whole replaces of Standings, Courses and the on-course set, `scope.replaced`, `attempt.deleted` and `phase.deleted` |
+| View-models | `src/view` | Pure selectors from the store to what the page shows: calendar, navigation and programme, results and start lists, on course with the running time, favourites. Labels by lookup, ranks only as delivered. The display-lifetime policy is `livePolicy.ts` |
+| Pages | `src/live` (containers), `src/shell` and `src/components` (presentation) | The calendar and the event page; the containers wire store and view-models, the shells and components render view types and never reach the wire |
+| Fixtures | `src/fixture` | The tier-3 harness and the bundled synthetic fixtures; `?source=fixture&fixture=<name>` plays one into the page |
+| Clock | `src/clock.ts` | The one production `Clock`; every timer of the client goes through it |
 
-**Merge Rules:**
-1. XML is authoritative for structure (categories, athletes, schedule)
-2. Results from TCP incrementally update XML data
-3. OnCourse data comes exclusively from TCP
-4. XML should be sent frequently (after each state change, not just category switches)
-5. Strategy is configurable for optimization based on real-world testing
+A changed name, details, state or image comes from re-reading the calendar or the event (every 60 s); the stream carries none of them.
 
-### Client Data Distribution
+## Production deployment model
 
-**REST API:**
-- Initial page load (full state)
-- Fallback when WebSocket unavailable
-- SEO/sharing (static snapshot)
-
-**WebSocket (hybrid approach):**
-
-Server decides what to send based on situation:
-
-| Message Type | When Used | Payload |
-|--------------|-----------|---------|
-| `diff` | Incremental updates (single result, OnCourse change) | Changed data only |
-| `full` | After reconnect, large changes (new XML import), server restart | Complete state |
-| `refresh` | Signal to client to discard cache and fetch via REST | Empty |
-
-```mermaid
-sequenceDiagram
-    participant C as Client
-    participant S as Server
-
-    C->>S: WS connect
-    S-->>C: { type: "full", data: {...} }
-
-    loop Live Updates
-        S-->>C: { type: "diff", data: {...} }
-    end
-
-    Note over C,S: Large change (XML import)
-    S-->>C: { type: "full", data: {...} }
-
-    Note over C,S: Connection lost & restored
-    C->>S: WS reconnect
-    S-->>C: { type: "full", data: {...} }
-```
-
----
-
-## Authentication
-
-### Two-Level Auth
-
-| Level | Header | Purpose | Protects |
-|-------|--------|---------|----------|
-| **Master Password** | `X-Master-Key` | Admin operations | Create/list/delete events |
-| **Event API Key** | `X-API-Key` | Data ingestion | Ingest XML/results, status transitions |
-
-### Master Password
-
-- Configured via `MASTER_PASSWORDS` env var (comma-separated, supports multiple)
-- Required for: `POST /admin/events`, `GET /admin/events`, `DELETE /admin/events/:id`
-- If not configured: admin endpoints are open (development mode)
-
-### API Key per Event
-
-```mermaid
-sequenceDiagram
-    participant C as c123-server<br/>(authenticated)
-    participant M as live-mini-server
-
-    C->>M: POST /admin/events<br/>X-Master-Key: xxx
-    M-->>C: { apiKey: "yyy" }
-
-    loop Data Ingestion
-        C->>M: POST /ingest/data<br/>X-API-Key: yyy
-        M-->>C: 200 OK
-    end
-```
-
-- **Generation:** API key created when event is created via admin API
-- **Validity:** Several days (duration of the event)
-- **Usage:** Key in header of every ingest request
-- **Scope:** One key = one event = prevents cross-event data leaks
-
-### Event ID Independence
-
-The `eventId` in live-mini is **independent** from the C123 `EventId` in XML. This allows using national race numbers or custom identifiers as live event IDs. Pairing of XML data to events is done exclusively via the API key — the XML `EventId` is not checked.
-
-### Event Image
-
-Events can have an associated image (logo/avatar), uploaded as base64 via the admin API (`imageData` field). The image is served at `GET /api/v1/events/:eventId/image` as a public, cacheable endpoint.
-
----
-
-## Data Model Principles
-
-### Event Lifecycle
-
-```mermaid
-stateDiagram-v2
-    [*] --> draft: Create event
-    draft --> startlist: Publish startlist
-    startlist --> running: Start timing
-    running --> finished: Race complete
-    finished --> official: Confirm results
-
-    draft: Configuration in progress
-    startlist: Startlist published
-    running: Live timing active
-    finished: Unofficial results
-    official: Final, non-live results
-```
-
-### Public Data Policy
-
-- System publishes only necessary data for live display
-- Prevents harvesting of complete authentic data
-- Detailed athlete info (birth dates, clubs) may be filtered or aggregated
-
----
-
-## Frontend Architecture
-
-### Design System Integration
-
-| Design System | Purpose | Used In |
-|--------------|---------|---------|
-| [rvp-design-system](https://github.com/CzechCanoe/rvp-design-system/) | Public-facing CSK apps | live-mini-page |
-| [timing-design-system](https://github.com/OpenCanoeTiming/timing-design-system/) | Internal timing tools | c123-server Admin UI |
-
-### Satellite Mode
-
-This application uses **rvp-design-system in "satellite" variant**:
-
-- **Standalone operation**: Can run independently outside kanoe.cz domain
-- **Independent branding**: Uses CSK visual identity but doesn't require portal integration
-- **Custom domains**: Enables deployment on event-specific or timing-specific URLs
-- **No portal dependencies**: Works without kanoe.cz authentication or navigation
-
-This follows the Live Page Prototype from rvp-design-system as the reference implementation.
-
-### Display Modes
-
-- **Simple:** Times + penalties, ranking, age category - for general public
-- **Detailed:** Gate times, split times, detailed penalties - for insiders
-
-### Filtering
-
-- Filter by age category with ranking within category
-- Categories derived dynamically from event configuration (not hardcoded)
-
----
-
-## Production Deployment Model
-
-In production, c123-live-mini runs as a **single Fastify process** that serves the REST API, the WebSocket endpoint, and the client SPA from the same origin. This is different from the development setup, where Vite's dev server runs separately on port 5173 and proxies `/api` to Fastify on port 3000.
+In production one Fastify process serves the public reads, the stream, the ingest, the master routes and the built page from the same origin. In development Vite's dev server runs on port 5173 and proxies `/public` and `/ingest` (and the legacy `/api`, which now answers `404`) to Fastify on port 3000.
 
 ```mermaid
 flowchart LR
-    subgraph DEV[Development — two processes]
-        VITE[Vite dev :5173] -->|proxy /api + ws| FASTIFY_DEV[Fastify :3000]
+    subgraph DEV[Development: two processes]
+        VITE[Vite dev :5173] -->|proxy /public /ingest| FASTIFY_DEV[Fastify :3000]
     end
 
-    subgraph PROD[Production — single origin]
-        CLIENT_PROD[Client browser] -->|HTTP + WS| FASTIFY_PROD[Fastify PORT]
+    subgraph PROD[Production: single origin]
+        CLIENT_PROD[Client browser] -->|HTTP + SSE| FASTIFY_PROD[Fastify PORT]
         FASTIFY_PROD --> STATIC[packages/client/dist<br/>SPA assets]
-        FASTIFY_PROD --> API[/api/v1/*/]
-        FASTIFY_PROD --> WS[/api/v1/events/:id/ws/]
+        FASTIFY_PROD --> PUBLIC[/public/*/]
+        FASTIFY_PROD --> INGEST[/ingest/v2/*/]
+        FASTIFY_PROD --> ADMIN[/admin/v1/*/]
     end
 ```
 
 ### Why single-origin
 
-- **No CORS configuration needed** — client and server share the origin
-- **No separate WebSocket URL config** — client uses `window.location.host` dynamically
-- **One Railway service** — simpler deployment, one volume, one healthcheck, one billing line
-- **Simpler environment** — client uses relative paths (`/api/v1/...`), no env-based API base URL
+- **No CORS configuration needed**: client and server share the origin.
+- **One Railway service**: one volume, one healthcheck, one billing line.
+- **Relative paths**: the client reads `/public/...` with no environment-based base URL.
 
 ### Static file serving implementation
 
-Production SPA hosting is registered in `packages/server/src/registerProductionSpa.ts`. It's only active when `NODE_ENV=production`, and only when the client `dist` directory is resolvable (default: `packages/client/dist` relative to the server package; overridable via `CLIENT_DIST_PATH`).
+Production SPA hosting is registered in `packages/server/src/registerProductionSpa.ts`. It is only active when `NODE_ENV=production`, and only when the client `dist` directory is resolvable (default: `packages/client/dist` relative to the server package; overridable via `CLIENT_DIST_PATH`).
 
-The registration happens inside a nested `app.register(async instance => ...)` plugin so cache headers and the 404 handler stay encapsulated from the API context. Three key configuration choices:
+The registration happens inside a nested `app.register(async instance => ...)` plugin so cache headers and the 404 handler stay encapsulated from the API context. Three configuration choices:
 
-1. **`wildcard: false`** on `@fastify/static` — the default catch-all `GET /*` handler would conflict with `/api/*` routes and `@fastify/websocket`'s upgrade interception.
-2. **`index: false`** — disables auto-serving `index.html` on `/`; the `setNotFoundHandler` handles it centrally so the SPA fallback logic is in one place.
-3. **`setNotFoundHandler`** in the nested scope — for unknown paths:
-   - If URL starts with `/api` or `/api/`, return **JSON 404** (so client-side API error handling is predictable).
-   - If method is not GET/HEAD, return JSON 404.
-   - Otherwise, serve `index.html` so the React Router / wouter router can handle the client-side route.
+1. **`wildcard: false`** on `@fastify/static`: the default catch-all `GET /*` handler would conflict with the API routes.
+2. **`index: false`**: disables auto-serving `index.html` on `/`; the `setNotFoundHandler` handles it centrally so the SPA fallback logic is in one place.
+3. **`setNotFoundHandler`** in the nested scope, for unknown paths:
+   - If the URL is under `/api`, `/public` or `/ingest`, return a **JSON 404** (so client-side API error handling is predictable).
+   - If the method is not GET/HEAD, return a JSON 404.
+   - Otherwise, serve `index.html` so the client-side router can handle the route.
 
 Cache headers:
 
-- `index.html` → `no-store, max-age=0` (SPA shell should always be fresh)
+- `index.html` → `no-store, max-age=0` (the SPA shell should always be fresh)
 - Hashed assets (`index-X3H2G8hJ.js` etc.) → `public, max-age=31536000, immutable`
 
 ### Security headers
@@ -262,34 +120,16 @@ Cache headers:
 
 The public stream hijacks its reply and writes its head itself, so hooks do not reach it: it copies the headers set on the reply before the hijack into its own `writeHead`. `tests/live/security-headers.test.ts` fails when the page, a hashed asset, a public read or the stream lacks a header.
 
-### Admin API safety in production
+### Master routes in production
 
-When `NODE_ENV=production`, the server **refuses to start** if `MASTER_PASSWORDS` is empty. This prevents accidentally deploying a public URL with an open admin endpoint — the master key must be configured before the first deploy. In development (`NODE_ENV` unset), an empty password list keeps the admin API open for local convenience.
+When `NODE_ENV=production`, the server **refuses to start** if `MASTER_PASSWORDS` is empty, so a public URL is never deployed without its master credential. In development an empty list leaves every master route answering `401`; events are then provisioned with the local CLI (`npm run live:provision -w @c123-live-mini/server`).
 
-### Dependencies between dev and prod modes
+The same app factory (`createApp` in `app.ts`) is used in both modes; in development `registerProductionSpa` is a no-op.
 
-The same Fastify app factory (`createApp` in `app.ts`) is used in both modes. The only difference is:
+## Testing
 
-- In dev, `registerProductionSpa` is a no-op (NODE_ENV check)
-- In prod, it registers the static + SPA fallback nested plugin at the end of route setup
+How the tiers of `TEST-ARCHITECTURE.md` are met here, the guards and the two local checks against a recording: [TESTING.md](TESTING.md).
 
-`createApp` remains **synchronous** — `registerProductionSpa` uses `app.register` which is fire-and-forget, so no async migration is needed in call sites. WebSocket routes and API routes are unchanged between dev and prod.
+## History
 
----
-
-## Integration Context
-
-This service is designed as a standalone component that will eventually integrate into a larger Czech Canoe Federation (CSK) registration portal system.
-
-### Future Integration Points
-
-- Event data may link to registration system
-- Results may feed into ranking/points databases
-- API design should anticipate these integrations
-
----
-
-## Related Documentation
-
-- [c123-protocol-docs](../c123-protocol-docs/) - XML formats, TCP protocol details
-- [c123-server](../c123-server/) - Local server, Admin client implementation
+The previous line (tag `legacy-2026`, branch `legacy/2026`) parsed Canoe123's XML itself, merged it with the TCP feed, ranked, judged the event's lifecycle and served a WebSocket under `/api/v1`. It was deleted from `main` in the rebuild (#300, #301). Its design is kept in `specs/` and in `docs/data-model.md` and `docs/api/client-api.md`, as history.

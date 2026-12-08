@@ -49,8 +49,6 @@ describe('clock/no-raw-time', () => {
   it.each([
     'src/clock.ts',
     'src/store/sample.test.ts',
-    'src/legacy/LegacyEventDetail.tsx',
-    'src/hooks/useEventWebSocket.ts',
   ])('does not apply to %s', async (file) => {
     expect(await errors('Date.now(); setTimeout(() => {}, 1);', file)).toEqual([]);
   });

@@ -64,17 +64,32 @@ export function createFixtureTransport(raws: unknown[], deps: { clock: Clock; st
   };
 }
 
-/** The calendar of the fixtures: each one's event, live, its date range spanning its Phases' dates. */
+/**
+ * The calendar of the fixtures: each one's event, live and receiving, its
+ * subtitle and place from the details, its date range spanning its Phases'
+ * dates, else the details' dates.
+ */
 export function fixtureCalendar(raws: unknown[]): PublicEventSummary[] {
   return raws.map((raw) => {
     const { hydration } = parseFixture(raw);
+    const { event } = hydration.event;
+    const details = event.details.state === 'known' ? event.details.value : null;
     const dates = hydration.event.phases.map((p) => p.date).sort();
     return {
-      eventId: hydration.event.event.eventId,
+      eventId: event.eventId,
       organiserName: 'Fixture',
-      name: hydration.event.event.name,
-      dateRange: dates.length > 0 ? { start: dates[0]!, end: dates[dates.length - 1]! } : null,
+      name: event.name,
+      subtitle: details?.subtitle ?? null,
+      venue: details?.venue ?? null,
+      dateRange:
+        dates.length > 0
+          ? { start: dates[0]!, end: dates[dates.length - 1]! }
+          : details
+            ? { start: details.startDate, end: details.endDate }
+            : null,
       status: 'live',
+      receiving: true,
+      imageUrl: null,
     };
   });
 }

@@ -1,6 +1,5 @@
 import { EmptyState, FavoritesToggle, ResultsPanel, SearchInput } from '@czechcanoe/rvp-design-system';
 import type { StartlistView } from '../view/types';
-import { shownCount } from '../utils/startlist';
 import { StartlistTable } from './StartlistTable';
 
 interface StartlistPanelProps {
@@ -64,7 +63,7 @@ export function StartlistPanel({
           />
         ) : undefined
       }
-      footer={filtered ? shownCount(view.rows.length, total) : undefined}
+      footer={filtered ? `Zobrazeno ${view.rows.length} z ${total}` : undefined}
     >
       {view.rows.length > 0 ? (
         <StartlistTable

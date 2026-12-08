@@ -242,6 +242,22 @@ describe('public reads', () => {
   })
 
   describe('GET /public/events/{eventId}', () => {
+    it('carries status, receiving and imageUrl as the calendar does', async () => {
+      const fresh = ok<PublicEventResponse>(await h.get(h.event.eventId))
+      expect({ status: fresh.status, receiving: fresh.receiving, imageUrl: fresh.imageUrl }).toEqual({
+        status: 'upcoming',
+        receiving: false,
+        imageUrl: null,
+      })
+      await race(h.event.key)
+      const body = ok<PublicEventResponse>(await h.get(h.event.eventId))
+      expect({ status: body.status, receiving: body.receiving, imageUrl: body.imageUrl }).toEqual({
+        status: 'live',
+        receiving: true,
+        imageUrl: null,
+      })
+    })
+
     it('serves the Event, Classes, Phases and Courses whole, with not-yet where nothing set them', async () => {
       await race(h.event.key)
       const body = ok<PublicEventResponse>(await h.get(h.event.eventId))
@@ -324,6 +340,12 @@ describe('public reads', () => {
   })
 
   describe('GET …/classes/{classId}/standings', () => {
+    it('serves a class named only by a Phase, before its Class and any Entry are pushed', async () => {
+      await pushed(h.put(h.event.key, 'phases/C1W_BR1', phaseBody({ classId: 'C1W' })))
+      expect(ok<PublicStandingsResponse>(await h.get(`${h.event.eventId}/classes/C1W/standings`)).standings).toEqual([])
+      expect(ok<PublicEntriesResponse>(await h.get(`${h.event.eventId}/classes/C1W/entries`)).entries).toEqual([])
+    })
+
     it('serves every standing without anomalies', async () => {
       await race(h.event.key)
       const body = ok<PublicStandingsResponse>(await h.get(`${h.event.eventId}/classes/K1M/standings`))

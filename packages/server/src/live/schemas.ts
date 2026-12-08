@@ -1,10 +1,14 @@
 import { z } from 'zod'
 import type {
+  AdminEventCreate,
+  AdminEventPatch,
   AttemptPut,
   ClassificationPut,
   ClassPut,
   CoursePut,
   EntryPut,
+  EventDetails,
+  EventPut,
   OnCoursePut,
   PhaseAttemptsPut,
   PhasePut,
@@ -32,10 +36,20 @@ export const classPutSchema = z.strictObject({
 
 const gate = z.strictObject({ number: z.number(), kind: z.enum(['downstream', 'upstream']) })
 
+const slot = z.strictObject({
+  slot: z.number(),
+  kind: z.enum(['gate', 'start-ramp', 'roll-zone']),
+  gateNumber: z.number().optional(),
+  caption: z.string().optional(),
+})
+
 export const coursePutSchema = z.strictObject({
   gates: z.array(gate),
   sectorEndsAfterGate: z.array(z.number()),
   splitsAfterGate: z.array(z.number()),
+  layout: z.string().optional(),
+  slots: z.array(slot).optional(),
+  captions: z.array(z.string()).optional(),
 })
 
 const pairRole = z.strictObject({
@@ -164,6 +178,47 @@ export const onCoursePutSchema = z.strictObject({
   featuredByUpstream: id.nullable(),
 })
 
+// The master routes' bodies (CONTRACTS §8.1). `details` is set whole, both dates required (§8.3).
+
+export const eventDetailsSchema = z.strictObject({
+  subtitle: z.string().optional(),
+  venue: z.string().optional(),
+  facility: z.string().optional(),
+  startDate: date,
+  endDate: date,
+})
+
+const birthDatePublication = z.enum(['none', 'year', 'full'])
+const eventStatus = z.enum(['upcoming', 'live', 'finished', 'official'])
+
+/** The event resource (§8.3): a non-empty subset; the key is the scope. */
+export const eventPutSchema = z
+  .strictObject({
+    name: z.string().optional(),
+    details: eventDetailsSchema.optional(),
+    status: eventStatus.optional(),
+  })
+  .refine((body) => Object.keys(body).length > 0, { message: 'empty' })
+
+export const adminEventCreateSchema = z.strictObject({
+  organiserName: z.string(),
+  name: z.string(),
+  details: eventDetailsSchema.optional(),
+  birthDatePublication: birthDatePublication.optional(),
+  organiserId: id.optional(),
+})
+
+/** A non-empty subset; `status` is a request of §8.3's state rule. */
+export const adminEventPatchSchema = z
+  .strictObject({
+    organiserName: z.string().optional(),
+    name: z.string().optional(),
+    details: eventDetailsSchema.optional(),
+    birthDatePublication: birthDatePublication.optional(),
+    status: eventStatus.optional(),
+  })
+  .refine((body) => Object.keys(body).length > 0, { message: 'empty' })
+
 // Compile-time: each schema accepts exactly the package's type.
 type Same<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false
 const schemasMatchPackage: [
@@ -175,7 +230,11 @@ const schemasMatchPackage: [
   Same<z.infer<typeof phaseAttemptsPutSchema>, PhaseAttemptsPut>,
   Same<z.infer<typeof classificationPutSchema>, ClassificationPut>,
   Same<z.infer<typeof onCoursePutSchema>, OnCoursePut>,
-] = [true, true, true, true, true, true, true, true]
+  Same<z.infer<typeof eventDetailsSchema>, EventDetails>,
+  Same<z.infer<typeof adminEventCreateSchema>, AdminEventCreate>,
+  Same<z.infer<typeof adminEventPatchSchema>, AdminEventPatch>,
+  Same<z.infer<typeof eventPutSchema>, EventPut>,
+] = [true, true, true, true, true, true, true, true, true, true, true, true]
 void schemasMatchPackage
 
 /** The legacy ingest's top-level keys: a JSON body carrying one is a vendor payload. */
@@ -207,10 +266,16 @@ function issues(error: z.ZodError): FieldIssue[] {
   })
 }
 
+/** Validates one body: the value, or the refused fields. */
+export function validateBody<T>(schema: z.ZodType<T>, body: unknown): { ok: true; value: T } | { ok: false; details: FieldIssue[] } {
+  const result = schema.safeParse(body, { reportInput: true })
+  if (result.success) return { ok: true, value: result.data }
+  return { ok: false, details: issues(result.error) }
+}
+
 /** Validates one §8.3 body: the value, or the error code and the refused fields. */
 export function parseBody<T>(schema: z.ZodType<T>, body: unknown): Parsed<T> {
   if (isVendorPayload(body)) return { ok: false, code: 'vendor-payload-rejected' }
-  const result = schema.safeParse(body, { reportInput: true })
-  if (result.success) return { ok: true, value: result.data }
-  return { ok: false, code: 'validation-failed', details: issues(result.error) }
+  const result = validateBody(schema, body)
+  return result.ok ? result : { ok: false, code: 'validation-failed', details: result.details }
 }

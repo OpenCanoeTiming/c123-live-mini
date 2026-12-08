@@ -16,6 +16,7 @@ const STATUS: Record<ErrorCode, number> = {
   'attempt-not-found': 404,
   'write-not-found': 404,
   'flag-not-found': 404,
+  'image-not-found': 404,
   'write-not-possible': 409,
   'validation-failed': 400,
   'vendor-payload-rejected': 400,

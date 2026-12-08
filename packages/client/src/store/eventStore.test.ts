@@ -269,4 +269,27 @@ describe('whole-resource messages', () => {
       asOf: '2026-09-19T09:00:05.000Z',
     });
   });
+
+  it('keeps the read and every oncourse.updated in their own order, never sorted by id (CO L108)', () => {
+    const h = createHarness(
+      fixture(
+        reads({
+          attempts: [attempt('R1', '3'), attempt('R1', '12'), attempt('R1', '5')],
+          onCourse: { attempts: [attempt('R1', '5'), attempt('R1', '3')], asOf: '2026-09-19T09:00:00.000Z' },
+        }),
+        [
+          {
+            seq: 101,
+            type: 'oncourse.updated',
+            attemptIds: ['R1:5', 'R1:12', 'R1:3'],
+            featuredByUpstream: 'R1:5',
+            asOf: '2026-09-19T09:00:05.000Z',
+          },
+        ],
+      ),
+    );
+    expect(h.store.getState().onCourse.attemptIds).toEqual(['R1:5', 'R1:3']);
+    h.runAll();
+    expect(h.store.getState().onCourse.attemptIds).toEqual(['R1:5', 'R1:12', 'R1:3']);
+  });
 });

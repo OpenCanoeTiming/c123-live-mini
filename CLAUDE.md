@@ -6,7 +6,7 @@ C123 Live Mini - minimalistic live results for canoe slalom races timed with Can
 
 **GitHub:** OpenCanoeTiming/c123-live-mini | **License:** MIT
 
-**Status:** Rebuild 2026/27, last in order (M5 Live); the running service is `legacy-2026` (v0.13.0)
+**Status:** Rebuild 2026/27: `main` is the new line (M5 Live); the production service still runs `legacy-2026` (v0.13.0)
 
 ---
 
@@ -29,21 +29,22 @@ C123 Live Mini - minimalistic live results for canoe slalom races timed with Can
 > **Full details:** [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
 
 ```
-┌──────────────┐     TCP/XML     ┌──────────────┐    HTTP/JSON    ┌──────────────────┐    WS/REST    ┌─────────────┐
-│  Canoe123    │ ──────────────► │  c123-server  │ ─────────────► │ live-mini-server  │ ───────────► │  live-mini   │
-│  (timing)    │                 │  (local)      │                │ (cloud/Railway)   │              │  (browser)   │
-└──────────────┘                 └──────────────┘                └──────────────────┘              └─────────────┘
+┌──────────────┐     TCP/XML     ┌──────────────┐  PUT /ingest/v2  ┌──────────────────┐  REST + SSE  ┌─────────────┐
+│  Canoe123    │ ──────────────► │  c123-server  │ ───────────────► │ live-mini-server  │ ───────────► │  live-mini   │
+│  (timing)    │                 │  (bridge)     │                  │ (cloud/Railway)   │              │  (browser)   │
+└──────────────┘                 └──────────────┘                  └──────────────────┘              └─────────────┘
 ```
 
-Today: ingest HTTP/JSON, client over REST + WebSocket. Target (M5): CONTRACTS §8 — resource-based ingest push (§8.3), public REST + SSE stream (§8.4); live-mini-server applies only the invariants §8.3 lists and recomputes nothing (ADR-005, ADR-012).
+CONTRACTS §8: the bridge pushes one resource at a time (§8.3) with the event's key; the client hydrates from `/public` and follows the event's SSE stream (§8.4). live-mini-server applies only the invariants §8.3 lists and recomputes nothing (ADR-005, ADR-012): it stores, assembles standings from pushed placements, moves the event's state by the three rules of §8.3, and serves. Events, keys, details, image and state: the master routes `/admin/v1` (`X-Master-Key`) and the event resource `/ingest/v2/event` (`X-API-Key`), §8.1.
 
 ### Tech Stack
 
 | Component | Technology |
 |-----------|------------|
-| Monorepo | npm workspaces (`packages/server`, `packages/client`, `packages/shared`) |
-| Backend | Node.js 20 LTS, TypeScript 5.x strict, Fastify, Kysely, better-sqlite3 |
-| Database | SQLite file-based (`packages/server/data/live-mini.db`), Repository Pattern |
+| Monorepo | npm workspaces (`packages/server`, `packages/client`) |
+| Contract | `@opencanoetiming/c123-contract`, pinned in both packages (types, schemas, tier-1 vectors) |
+| Backend | Node.js 20 LTS, TypeScript 5.x strict, Fastify, Kysely, better-sqlite3, zod; the live tier in `src/live` |
+| Database | SQLite file-based (`packages/server/data/live-mini.db`), `live_*` tables (the legacy tables stay, unread) |
 | Frontend | React 19, Vite, wouter |
 | Design System | @czechcanoe/rvp-design-system (public-facing) |
 | Deployment | Railway, `staging` and `production` environments — see `docs/RUNBOOK.md` |
@@ -55,20 +56,21 @@ Today: ingest HTTP/JSON, client over REST + WebSocket. Target (M5): CONTRACTS §
 | Purpose | Path |
 |---------|------|
 | **Definition of done (M5)** | `../c123-server/docs/arch/CLIENT-OBLIGATIONS.md` → Common + "live-mini-server" + "live-mini-client" |
-| **Architecture & data flows (legacy; target is CONTRACTS §8)** | `docs/ARCHITECTURE.md` |
-| **Deployment runbook** (staging URL, Railway access, smoke tests, troubleshooting) | `docs/RUNBOOK.md` |
+| **Architecture: server and client parts, credentials, the event's state** | `docs/ARCHITECTURE.md` |
+| **Tests, guards, the two local checks** | `docs/TESTING.md` |
+| **Runbook** (staging URL, Railway access, smoke tests, events, keys and bridges on the new line, troubleshooting) | `docs/RUNBOOK.md` |
 | **Post-mortems / lessons** | `DEVLOG.md` |
 | **C123 protocol (XML, TCP)** | `../c123-protocol-docs/` |
 | **c123-server (data source)** | `../c123-server/` |
 | **Design system** | [rvp-design-system](https://github.com/CzechCanoe/rvp-design-system/) |
-| **Historical specs** | `specs/` (read-only reference for features 001-010) |
+| **History of the legacy line** | `specs/` (features 001-010), `docs/data-model.md`, `docs/api/client-api.md`: read-only, not the new line |
 
 ---
 
 ## Important Rules
 
 1. **Design system only** — Frontend must strictly use `@czechcanoe/rvp-design-system`. No inline styles or local overrides.
-2. **Headless API** — no admin UI; event setup comes through c123-server. Organiser corrections (CONTRACTS §8.5) are an authenticated API on live-mini itself, accepted whether or not the bridge is online.
+2. **Events through live's own API** (§8.1): the master credential for everything about events and keys (the page `#/admin`, or `curl`), the event's key for its name, details, state and image. The venue's bridge sends race data only. Organiser corrections (CONTRACTS §8.5) are an authenticated API on live-mini itself, accepted whether or not the bridge is online.
 3. **Mobile-first** — Frontend optimized for spectators on phones at the venue.
 4. **Local installs need a token** — `@opencanoetiming/*` and `@czechcanoe/*` packages come from GitHub Packages. Run `gh auth refresh -s read:packages` once, then `NODE_AUTH_TOKEN=$(gh auth token) npm ci`. CI uses the repository secret `NODE_AUTH_TOKEN`.
 
@@ -77,11 +79,12 @@ Today: ingest HTTP/JSON, client over REST + WebSocket. Target (M5): CONTRACTS §
 ## Development
 
 ```bash
-npm run dev      # shared (watch) + server + client
+npm run dev      # server + client
 npm test         # vitest, all workspaces
+npm run lint -w @c123-live-mini/client   # the Clock rule
 ```
 
-The client reads `/public/...` and the event's SSE stream, same origin; it proxies `/public`, `/ingest` and the legacy `/api` → `localhost:3000`. It calls nothing under `/api/v1` and opens no WebSocket. To run the new line locally (provision an event, start, point a bridge at it, or a fixture): README "The new line locally".
+The client reads `/public/...` and the event's SSE stream, same origin; the dev server proxies `/public`, `/ingest` and `/api` → `localhost:3000`. It calls nothing under `/api` and opens no WebSocket. Tiers, guards and fixtures: `docs/TESTING.md`. To run the new line locally (provision an event, start, point a bridge at it, or a fixture): README "The new line locally".
 
 ### Check against a recording (`npm run check:live`)
 
@@ -91,12 +94,12 @@ POSIX shell:
 
 ```bash
 NODE_AUTH_TOKEN=$(gh auth token) npm ci
-npm run build -w @c123-live-mini/shared -w @c123-live-mini/server
+npm run build -w @c123-live-mini/server
 # 1. provision one event on a temporary database (prints eventId and key), then start the live service on it
 DATABASE_PATH=<tmp>/live.db npm run live:provision -w @c123-live-mini/server -- --organiser "Check" --name "Replay"
 DATABASE_PATH=<tmp>/live.db PORT=3911 node packages/server/dist/index.js
 # 2. replay a recording through the c123-server dev environment, the bridge pointed at that service and key
-(cd ../c123-server && node scripts/dev-env.mjs --recording <id> --speed 30 --state-dir <dir> --live-url http://127.0.0.1:3911 --live-key <key>)
+(cd ../c123-server && node scripts/dev-env.mjs --recording 2026-04-18-jarni-so-odp --speed 30 --state-dir <dir> --live-url http://127.0.0.1:3911 --live-key <key>)
 # 3. compare; --player is player.controlPort of <dir>/state.json
 npm run check:live -- --onsite http://127.0.0.1:<onsite port> --live http://127.0.0.1:3911 --event <eventId> --player http://127.0.0.1:<control port>
 ```
@@ -105,16 +108,16 @@ PowerShell:
 
 ```powershell
 $env:NODE_AUTH_TOKEN = (gh auth token); npm ci
-npm run build -w @c123-live-mini/shared -w @c123-live-mini/server
+npm run build -w @c123-live-mini/server
 $env:DATABASE_PATH = "<tmp>\live.db"; npm run live:provision -w @c123-live-mini/server -- --organiser "Check" --name "Replay"
 $env:DATABASE_PATH = "<tmp>\live.db"; $env:PORT = "3911"; node packages/server/dist/index.js     # in its own window
-node ..\c123-server\scripts\dev-env.mjs --recording <id> --speed 30 --state-dir <dir> --live-url http://127.0.0.1:3911 --live-key <key>
+node ..\c123-server\scripts\dev-env.mjs --recording 2026-04-18-jarni-so-odp --speed 30 --state-dir <dir> --live-url http://127.0.0.1:3911 --live-key <key>
 npm run check:live -- --onsite http://127.0.0.1:<onsite port> --live http://127.0.0.1:3911 --event <eventId> --player http://127.0.0.1:<control port>
 ```
 
 The recipe passes `--player`: the wait then also requires the player to report the end of the recording. Without it the script waits for quiet only. An on-site server with no classes fails the run.
 
-Exit 0: no difference; 1: differences printed; 2: usage or an unreachable address. A difference is never waived in the script; it compares by the contract's rules: nullable bare Phase fields (CONTRACTS 8.3: on-site non-`known` equals live `unavailable`/`not-applicable`), courses whose gates are known (2.12), no `asOf` of a Standing. The quiet signal is the live service's `asOfSeq` (the on-site one never rests: its heartbeat takes a sequence number every 10 s of its clock).
+Exit 0: no difference; 1: differences printed; 2: usage or an unreachable address. A difference is never waived in the script; it compares by the contract's rules: nullable bare Phase fields (CONTRACTS 8.3: on-site non-`known` equals live `unavailable`/`not-applicable`), courses whose gates are known (2.12), each compared whole with `layout`, `slots` and `captions` (8.3: an on-site value that is not `known` equals live `not-yet`, since the bridge leaves it out), each Entry whole (`displayName`, `club`, `nation`, `eventBib`, `members`; the three nullable ones as a Phase's), no `asOf` of a Standing. While it waits it compares the order of the on-course set every second, at a moment the on-site set is steady and the bridge has nothing pending; with `--player` at least one such sample with two or more riders on course is required, so start it while the replay runs (step 3 right after step 2). Run it with a c123-server that pushes a Course's layout (c123-server#496 or later); an older one fails on the Course compare. The quiet signal is the live service's `asOfSeq` (the on-site one never rests: its heartbeat takes a sequence number every 10 s of its clock).
 
 ### Check on a recording with the client open (`npm run check:race`)
 
@@ -142,7 +145,7 @@ npm run check:race -- --live http://127.0.0.1:3921 --event <eventId> --state-dir
 node ..\c123-server\scripts\dev-env.mjs --recording 2026-04-18-jarni-so-odp --speed 15 --state-dir <tmp>\state --live-url http://127.0.0.1:3921 --live-key <key>
 ```
 
-Flags: `--late` opens the first tab after the replay (must pass too); `--self-test` drops one stream frame on its way to the first tab, which must then differ from the on-site tables while the fresh tab agrees; `--headed` shows the browser. Exit 0: no difference; 1: differences printed; 2: usage or an unreachable address. A difference is never waived in the script. The calendar tab is checked right after the end of the replay: an event is `live` only while its last push is younger than 5 min (CONTRACTS 8.4).
+Flags: `--late` opens the first tab after the replay (must pass too); `--self-test` drops one stream frame on its way to the first tab, which must then differ from the on-site tables while the fresh tab agrees; `--headed` shows the browser. Exit 0: no difference; 1: differences printed; 2: usage or an unreachable address. A difference is never waived in the script. The event must be `upcoming` before the replay and `live` at some sample during it (both logged); the calendar tab is checked right after the end, under the group of the state the event read serves (CONTRACTS 8.3, 8.4).
 
 ### Railway access
 
@@ -241,13 +244,13 @@ This project uses **Release Please** (commit-based) for automatic versioning of 
 
 1. Every push to `main` runs `.github/workflows/release-please.yml`.
 2. Release Please keeps a rolling **release PR** open (label `autorelease: pending`) that aggregates pending changes and proposes the next version.
-3. release-please tracks **only the root** `c123-live-mini` package. The three workspace `package.json` files (`packages/client`, `packages/server`, `packages/shared`) and their `package-lock.json` workspace entries are bumped via `extra-files`, so all four stay on the **same version** automatically. There is one root `CHANGELOG.md` for the whole repo (per-package CHANGELOG files in `packages/*/` are frozen historical records from the pre-2026-04-29 multi-package config — not updated anymore).
+3. release-please tracks **only the root** `c123-live-mini` package. The two workspace `package.json` files (`packages/client`, `packages/server`) and their `package-lock.json` workspace entries are bumped via `extra-files`, so all three stay on the **same version** automatically. There is one root `CHANGELOG.md` for the whole repo (per-package CHANGELOG files in `packages/*/` are frozen historical records from the pre-2026-04-29 multi-package config — not updated anymore).
 4. Merging the release PR creates:
-   - A commit `chore(main): release X.Y.Z` on `main` that bumps all four `package.json` files plus the matching `package-lock.json` entries
+   - A commit `chore(main): release X.Y.Z` on `main` that bumps all three `package.json` files plus the matching `package-lock.json` entries
    - A single git tag `vX.Y.Z` (no per-package tag because `include-component-in-tag: false`)
    - A GitHub Release with generated CHANGELOG
 5. A merge to `main` deploys nothing: Railway `staging` deploys the `staging` branch, `production` the `production` branch (see `docs/RUNBOOK.md`). Promoting `main` → `production` is a separate manual fast-forward.
-6. `SHARED_VERSION` (shown in the client footer) reads dynamically from `packages/shared/package.json`, so it stays in sync automatically.
+6. The client footer shows `__APP_VERSION__`, which `packages/client/vite.config.ts` reads from `packages/client/package.json` at build time, so it stays in sync automatically.
 
 ### Commit types and bump rules
 
@@ -267,11 +270,11 @@ This project uses **Release Please** (commit-based) for automatic versioning of 
 
 1. **Always use conventional commits** (`feat:`, `fix:`, `chore:`...). Release Please reads commit prefixes to decide bumps.
 2. **Don't edit any `package.json` version or `CHANGELOG.md`** in regular PRs — Release Please owns those.
-3. **Use scopes sparingly and consistently.** `feat(client):`, `feat(server):`, `feat(shared):` are OK (they just show up in the changelog section header). Scopes don't change the bump rule — whole monorepo still bumps together.
+3. **Use scopes sparingly and consistently.** `feat(client):` and `feat(server):` are OK (they just show up in the changelog section header). Scopes don't change the bump rule — whole monorepo still bumps together.
 4. **Don't merge the release PR together with feature PRs** — it must be the last to merge in a release cycle.
 5. **PR title should keep the commit prefix** (squash merges — ensure the final merged commit stays conventional).
 6. **Never commit skill state** — `.superpowers/` and `.claude/` are already in `.gitignore`. Still prefer `git add <file>` over `git add -A`.
-7. **Contract types come from `@opencanoetiming/c123-contract`** (pinned) once it exists; `packages/shared` holds only live-mini's own non-contract types and never restates the contract (CLIENT-OBLIGATIONS, Common).
+7. **Contract types come from `@opencanoetiming/c123-contract`** (pinned in both packages); nothing restates the contract, and nothing is imported from another repository (CLIENT-OBLIGATIONS, Common; `repoGuards.test.ts` in each package).
 
 ### Graduating to 1.0.0
 

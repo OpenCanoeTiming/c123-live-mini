@@ -3,10 +3,19 @@
 //   node scripts/live-check.mjs --onsite <url> --live <url> --event <eventId> [--settle <seconds>] [--timeout <minutes>]
 //     [--player <control url>]
 // Waits until the bridge reports nothing pending (SourceStatus.live.pendingResources 0) and asOfSeq of the live service has not
-// moved for --settle seconds (default 30), with --player, the player's Control API (GET /status) also reports the end of the recording; then compares resource by resource. Exit 0: no difference; 1: differences (printed);
+// moved for --settle seconds (default 30), with --player, the player's Control API (GET /status) also reports the end of the recording; then compares resource by resource.
+// While it waits, it compares the order of the on-course set every second at a moment the on-site set is steady and the bridge has
+// nothing pending; with --player at least one such sample with two or more riders is required, so start it while the replay runs. Exit 0: no difference; 1: differences (printed);
 // 2: usage or an unreachable address. LIVE_CHECK_MAX (default 40) caps the printed differences. The on-site asOfSeq cannot serve as the quiet signal: its heartbeat (sources.updated, section
 // 7.2) takes a sequence number every 10 s of its clock, so it moves while nothing else happens. Compared by the contract's rules:
-// nullable bare fields of a Phase (8.3), only courses whose gates and splits are known (2.12), no `asOf` of a Standing. Imports nothing from either server; starts no child process.
+// nullable bare fields of a Phase (8.3), only courses whose gates and splits are known (2.12), each Course whole with its layout,
+// slots and captions (an on-site value that is not known equals live not-yet, 8.3), each Entry whole (displayName, club, nation,
+// eventBib, members; club, nation and eventBib nullable as a Phase's, 8.3), no `asOf` of a Standing. Imports nothing from either server; starts no child process.
+import {
+  COURSE_FIELDS, NULLABLE_PHASE_FIELDS, compareEntries, compareSets, diff, liveLayout, liveNullable, omit, onCourseOrderSample, onsiteLayout,
+  onsiteNullable, pick,
+} from './live-compare.mjs'
+
 const MAX_PRINTED = Number(process.env.LIVE_CHECK_MAX ?? 40)
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 
@@ -34,75 +43,6 @@ function parseArgs(argv) {
   o.onsite = o.onsite.replace(/\/+$/, '')
   o.live = o.live.replace(/\/+$/, '')
   return o
-}
-
-// ---- comparison -----------------------------------------------------------------------------------------------------------------
-
-// An observation envelope is compared by `state`, `value` and `reason`; `source`, `observedAt`, `confidence` and `provisional`
-// differ by rule for fields the bridge wraps itself.
-const isEnvelope = (o) =>
-  o !== null && typeof o === 'object' && !Array.isArray(o) && typeof o.state === 'string' &&
-  ('observedAt' in o || 'value' in o || 'reason' in o || o.state === 'not-yet')
-
-function normalise(v) {
-  if (Array.isArray(v)) return v.map(normalise)
-  if (v === null || typeof v !== 'object') return v
-  if (isEnvelope(v)) {
-    const out = { state: v.state }
-    if ('value' in v) out.value = normalise(v.value)
-    if ('reason' in v) out.reason = v.reason
-    return out
-  }
-  const out = {}
-  for (const k of Object.keys(v)) out[k] = normalise(v[k])
-  return out
-}
-
-const show = (v) => (v === undefined ? '<absent>' : JSON.stringify(v))
-
-// Differences between two JSON values as `path: onsite != live` lines.
-function diff(a, b, path = '') {
-  if (Object.is(a, b)) return []
-  const aObj = a !== null && typeof a === 'object'
-  const bObj = b !== null && typeof b === 'object'
-  if (!aObj || !bObj || Array.isArray(a) !== Array.isArray(b)) return [`${path || '.'}: ${show(a)} != ${show(b)}`]
-  if (Array.isArray(a)) {
-    const out = []
-    if (a.length !== b.length) out.push(`${path || '.'}: ${a.length} items != ${b.length} items`)
-    for (let i = 0; i < Math.min(a.length, b.length); i++) out.push(...diff(a[i], b[i], `${path}[${i}]`))
-    return out
-  }
-  const out = []
-  for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) {
-    const p = path ? `${path}.${k}` : k
-    if (!(k in a)) out.push(`${p}: <absent> != ${show(b[k])}`)
-    else if (!(k in b)) out.push(`${p}: ${show(a[k])} != <absent>`)
-    else out.push(...diff(a[k], b[k], p))
-  }
-  return out
-}
-
-// CONTRACTS 8.3, bare values are wrapped by the store: the bridge sends null for every on-site state that is not `known`, and live
-// serves it as unavailable/not-applicable. In these nullable body fields both sides count as "none" then; `known` must be equal.
-const NULLABLE_PHASE_FIELDS = ['courseId', 'scheduledStart', 'programmeOrder', 'title']
-const NONE = { state: 'none' }
-const onsiteNullable = (o, keys) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, keys.includes(k) && v?.state !== 'known' ? NONE : v]))
-const liveNullable = (o, keys) => Object.fromEntries(Object.entries(o).map(([k, v]) =>
-  [k, keys.includes(k) && v?.state === 'unavailable' && v.reason === 'not-applicable' ? NONE : v]))
-
-const omit = (o, keys) => Object.fromEntries(Object.entries(o).filter(([k]) => !keys.includes(k)))
-const pick = (o, keys) => Object.fromEntries(keys.filter((k) => k in o).map((k) => [k, o[k]]))
-const byId = (list, key) => new Map(list.map((x) => [x[key], x]))
-
-// Compare two id-keyed collections: a missing item, an extra one or a different one is a difference.
-function compareSets(label, onsite, live, key, view = (x) => x, liveView = view) {
-  const out = []
-  const a = byId(onsite, key)
-  const b = byId(live, key)
-  for (const id of a.keys()) if (!b.has(id)) out.push(`${label} ${id}: missing from live`)
-  for (const id of b.keys()) if (!a.has(id)) out.push(`${label} ${id}: extra in live`)
-  for (const [id, x] of a) if (b.has(id)) for (const d of diff(normalise(view(x)), normalise(liveView(b.get(id))))) out.push(`${label} ${id}: ${d}`)
-  return out
 }
 
 // ---- reads ----------------------------------------------------------------------------------------------------------------------
@@ -149,10 +89,36 @@ async function waitSettled(o) {
   }
 }
 
+// The order of the on-course set while riders are on course (CONTRACTS 7.1, 8.3): sampled every second until the end is settled.
+// The final compare comes when nobody is on course, so the order is compared here. A sample is judged by onCourseOrderSample.
+function sampleOnCourseOrder(o) {
+  const out = { samples: 0, differences: [], stop: false }
+  out.done = (async () => {
+    while (!out.stop) {
+      const before = await get(o.onsite, '/api/oncourse')
+      const sources = await get(o.onsite, '/api/sources')
+      const live = await get(o.live, `/public/events/${encodeURIComponent(o.event)}/oncourse`)
+      const after = await get(o.onsite, '/api/oncourse')
+      if (before.body && sources.body && live.body && after.body) {
+        const r = onCourseOrderSample({ before: before.body, pending: sources.body.live?.pendingResources, live: live.body, after: after.body })
+        if (r) {
+          out.samples++
+          if (r.difference) out.differences.push(`sample ${out.samples} (${r.riders} on course): ${r.difference}`)
+        }
+      }
+      await sleep(1000)
+    }
+  })()
+  return out
+}
+
 async function main() {
   const o = parseArgs(process.argv.slice(2))
   console.log(`live-check: on-site ${o.onsite}, live ${o.live}, event ${o.event}`)
+  const order = sampleOnCourseOrder(o)
   const settled = await waitSettled(o)
+  order.stop = true
+  await order.done
   console.log(`settled: live asOfSeq ${settled.seq}, pendingResources ${settled.pending}`)
 
   const pub = (p) => get(o.live, `/public/events/${encodeURIComponent(o.event)}${p}`)
@@ -161,6 +127,12 @@ async function main() {
     console.log(`${diffs.length === 0 ? 'ok  ' : 'DIFF'} ${name}${diffs.length ? ` (${diffs.length})` : ''}`)
     for (const d of diffs) problems.push(`${name}: ${d}`)
   }
+  // With --player the run covers the replay, so the order must have been compared at least once; without it, the wait may start
+  // after the recording and the samples are reported only.
+  section(`oncourse order during the replay (${order.samples} samples with two or more on course)`, [
+    ...order.differences,
+    ...(o.player && order.samples === 0 ? ['the order was never compared while two or more riders were on course'] : []),
+  ])
   const need = (r) => {
     if (r.error) problems.push(r.error)
     return r.body
@@ -179,8 +151,10 @@ async function main() {
   // course on-site lacks still fails.
   const pushedCourses = current.courses.filter((c) =>
     ['gates', 'sectorEndsAfterGate', 'splitsAfterGate'].every((k) => c[k]?.state === 'known'))
+  // The Course whole (CONTRACTS 2.12, 8.3): layout, slots and captions are pushed while on-site presents them known and left out
+  // otherwise; live stores an absent one not-yet. A non-known on-site value equals live not-yet; known must be equal.
   section('courses', compareSets('course', pushedCourses, event.courses, 'courseId',
-    (c) => pick(c, ['courseId', 'gates', 'sectorEndsAfterGate', 'splitsAfterGate'])))
+    (c) => onsiteLayout(pick(c, COURSE_FIELDS)), (c) => liveLayout(pick(c, COURSE_FIELDS))))
 
   const onsitePhases = []
   for (const c of current.classes) {
@@ -197,8 +171,7 @@ async function main() {
     const a = need(await get(o.onsite, `/api/classes/${id}/entries`))
     const b = need(await pub(`/classes/${id}/entries`))
     if (a && b) {
-      entriesDiffs.push(...compareSets(`entries ${c.classId}: entry`, a.entries, b.entries, 'entryId',
-        (e) => ({ members: ((e.members.value ?? []).map((m) => pick(m, ['givenName', 'familyName', 'birthYear', 'externalId']))) })))
+      entriesDiffs.push(...compareEntries(c.classId, a.entries, b.entries))
     }
     const sa = need(await get(o.onsite, `/api/classes/${id}/standings`))
     const sb = need(await pub(`/classes/${id}/standings`))

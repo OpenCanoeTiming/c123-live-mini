@@ -10,7 +10,9 @@ import type { ConnectionState } from '../transport/handshake';
 import { createHarness } from '../fixture/harness';
 import twoDay from '../fixture/fixtures/slalom-two-day-two-classes.json';
 import final from '../fixture/fixtures/slalom-final-categories-retraction.json';
+import splitHold from '../fixture/fixtures/slalom-on-course-split-hold.json';
 import { attempt, fixture, known, notYet, phase, reads } from '../test/builders';
+import { createReceiptBook } from './runningTime';
 import { selectEventView, type EventViewInput } from './selectEventView';
 
 const EVENT = 'evt_twoday';
@@ -39,12 +41,42 @@ describe('header', () => {
     });
   });
 
+  it("takes the header's image from the calendar entry, a same-origin path only", () => {
+    const entry = (imageUrl: string | null) => ({ status: 'live' as const, receiving: true, imageUrl });
+    expect(selectEventView(input({ calendarEntry: entry('/public/events/evt_twoday/image?v=2') })).header?.imageUrl).toBe(
+      '/public/events/evt_twoday/image?v=2',
+    );
+    expect(selectEventView(input({ calendarEntry: entry(null) })).header?.imageUrl).toBeNull();
+    expect(selectEventView(input()).header?.imageUrl).toBeNull();
+    for (const foreign of ['https://example.org/a.png', '//example.org/a.png', 'data:image/png;base64,AAAA', 'image.png', '/\\example.org/a.png']) {
+      expect(selectEventView(input({ calendarEntry: entry(foreign) })).header?.imageUrl, foreign).toBeNull();
+    }
+  });
+
   it('leaves the details out unless they are known', () => {
     const f = fixture(reads({ phases: [phase('x-1')] })) as { steps: { responses: Record<string, { event?: { details: unknown } }> }[] };
     f.steps[0]!.responses['/public/events/evt_test']!.event!.details = notYet;
     const state = createHarness(f).store.getState();
     const view = selectEventView(input({ eventId: 'evt_test', state, connection: { ...live, eventId: 'evt_test' } }));
     expect(view.header?.subtitle).toBe('19. září 2026');
+  });
+
+  it('takes the dates from the details while the event has no Phases', () => {
+    const f = fixture(reads({ phases: [] })) as { steps: { responses: Record<string, { event?: { details: unknown } }> }[] };
+    f.steps[0]!.responses['/public/events/evt_test']!.event!.details = known({ startDate: '2026-09-18', endDate: '2026-09-20' });
+    const state = createHarness(f).store.getState();
+    const view = selectEventView(input({ eventId: 'evt_test', state, connection: { ...live, eventId: 'evt_test' } }));
+    expect(view.header?.subtitle).toBe('18. září – 20. září 2026');
+  });
+
+  it.each([
+    { status: 'live', badge: 'running' },
+    { status: 'upcoming', badge: 'startlist' },
+    { status: 'finished', badge: 'finished' },
+    { status: 'official', badge: 'official' },
+  ] as const)('gives the header badge $badge to an event $status', ({ status, badge }) => {
+    const view = selectEventView(input({ calendarEntry: { status, receiving: false, imageUrl: null } }));
+    expect(view.header?.status).toBe(badge);
   });
 
   it("shows the connection and the data age from the transport's state", () => {
@@ -165,5 +197,34 @@ describe('the table area', () => {
       input({ eventId: 'evt_test', addressPhaseId: 'r-2', state, connection: { ...live, eventId: 'evt_test' }, dataView: 'schedule' }),
     );
     expect(view.programme.flatMap((d) => d.items).find((i) => i.id === 'r-2')?.progress).toEqual({ done: 1, total: 3 });
+  });
+});
+
+describe('the on-course panel and the connection (CO L66)', () => {
+  function onCourseInput(connection: ConnectionState): EventViewInput {
+    const h = createHarness(splitHold);
+    const book = createReceiptBook(h.clock);
+    return {
+      eventId: 'evt_oncourse',
+      addressPhaseId: null,
+      state: h.store.getState(),
+      connection,
+      dataView: 'results',
+      onCourseOpen: true,
+      live: { receipts: book.observe(h.store.getState()), now: h.clock.now() },
+      calendarEntry: { status: 'live', receiving: true, imageUrl: null },
+    };
+  }
+
+  it('marks the panel stale when the connection is stale, keeping the riders', () => {
+    const view = selectEventView(onCourseInput({ status: 'stale', eventId: 'evt_oncourse', lastFrameAt: 900 }));
+    expect(view.onCourse.stale).toBe(true);
+    expect(view.onCourse.riders.map((r) => r.bib)).toEqual([2, 3, 1]);
+  });
+
+  it('leaves the panel live while the connection is live', () => {
+    const view = selectEventView(onCourseInput({ status: 'live', eventId: 'evt_oncourse', lastFrameAt: 900 }));
+    expect(view.onCourse.stale).toBe(false);
+    expect(view.onCourse.riders.map((r) => r.bib)).toEqual([2, 3, 1]);
   });
 });

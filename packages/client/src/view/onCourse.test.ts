@@ -3,7 +3,7 @@
  *
  * Tier 3: the on-course view and its running time on the test Clock
  * (TEST-ARCHITECTURE §3.3, §5; CO L40, L62-L65, L67, L96, L121, L129,
- * L308, L313-L317; RULINGS R-27, R-29; #277 choice 6). Every fixture's
+ * L308, L313-L317; RULINGS R-27, R-29, R-31; #277 choice 6). Every fixture's
  * `observedAt` is an hour off the test Clock, so an age computed from it
  * cannot pass; time-based rules are asserted after advancing the Clock with
  * no step, at the deadline plus the stated tick period.
@@ -85,15 +85,36 @@ describe('what a rider shows', () => {
 });
 
 describe('the tick', () => {
-  it('advances between two pushes on the Clock and snaps to each new running value', () => {
+  // RULINGS R-31; CONTRACTS §2.6 "On live, a read is not a receipt".
+  it('shows a running value from the hydration frozen and stale at once, without an age, and still at its value one tick later', () => {
+    const { h, rider, shown } = play(splitHold);
+    expect(rider(2)).toMatchObject({ running: true, time: 80, receivedAt: null });
+    expect(shown(2)).toEqual({ seconds: 80, ticking: false, stale: true, ageMs: null });
+    h.clock.advance(TICK_MS);
+    expect(shown(2)).toEqual({ seconds: 80, ticking: false, stale: true, ageMs: null });
+  });
+
+  it('ticks a running value from a stream message after the hydration and stops 3 s past its receipt', () => {
     const { h, shown } = play(splitHold);
-    expect(shown(2)).toMatchObject({ seconds: 80, ticking: true, stale: false, ageMs: 0 });
-    h.clock.advance(500);
-    expect(shown(2).seconds).toBeCloseTo(80.5, 5);
-    h.next(); // 81, received now
-    expect(shown(2)).toMatchObject({ seconds: 81, ageMs: 0 });
+    h.next(); // 81 in attempt.updated, received now
+    const received = h.clock.now();
+    expect(shown(2)).toEqual({ seconds: 81, ticking: true, stale: false, ageMs: 0 });
     h.clock.advance(TICK_MS);
     expect(shown(2).seconds).toBeCloseTo(81 + TICK_MS / 1000, 5);
+    h.clock.advance(RUNNING_STALE_AFTER_MS); // deadline + one tick, no step
+    expect(h.clock.now() - received).toBe(RUNNING_STALE_AFTER_MS + TICK_MS);
+    expect(shown(2)).toEqual({ seconds: 81, ticking: false, stale: true, ageMs: RUNNING_STALE_AFTER_MS + TICK_MS });
+  });
+
+  it('advances between two pushes on the Clock and snaps to each new running value', () => {
+    const { h, shown } = play(splitHold);
+    h.next(); // 81, received now
+    h.clock.advance(500);
+    expect(shown(2).seconds).toBeCloseTo(81.5, 5);
+    h.next(); // 82.37, received now
+    expect(shown(2)).toMatchObject({ seconds: 82.37, ageMs: 0 });
+    h.clock.advance(TICK_MS);
+    expect(shown(2).seconds).toBeCloseTo(82.37 + TICK_MS / 1000, 5);
   });
 
   it('stops the instant status leaves on-course, before any finish time arrives', () => {
@@ -118,6 +139,17 @@ describe('the tick', () => {
     expect(shown(5)).toEqual({ seconds: 61, ticking: false, stale: true, ageMs: RUNNING_STALE_AFTER_MS + TICK_MS });
     h.clock.advance(10 * TICK_MS);
     expect(shown(5)).toMatchObject({ seconds: 61, stale: true, ageMs: RUNNING_STALE_AFTER_MS + 11 * TICK_MS });
+  });
+
+  it('ages a running value from its own receipt: a judged gate after it stamps nothing (CO L65)', () => {
+    const { h, shown } = play(splitHold);
+    h.next();
+    h.next(); // 82.37, received now
+    const received = h.clock.now();
+    h.next(); // a judged gate on the same Attempt, 1 s later: no new running value
+    h.clock.advance(RUNNING_STALE_AFTER_MS); // no step
+    expect(h.clock.now() - received).toBe(RUNNING_STALE_AFTER_MS + TICK_MS);
+    expect(shown(2)).toEqual({ seconds: 82.37, ticking: false, stale: true, ageMs: RUNNING_STALE_AFTER_MS + TICK_MS });
   });
 
   it('stays frozen through heartbeats that carry no running value', () => {

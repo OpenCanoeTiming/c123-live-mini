@@ -3,10 +3,11 @@ import {
   type OnCourseRiderData,
 } from '@czechcanoe/rvp-design-system';
 import type { OnCourseRiderView } from '../view/types';
+import { RUNNING_STALE_AFTER_MS } from '../view/livePolicy';
 
 interface OnCoursePanelProps {
   riders: OnCourseRiderView[];
-  /** Race of the riders, e.g. "K1 muži · 2. jízda" (utils/onCourse). */
+  /** Race of the riders, e.g. "K1 muži · 2. jízda". */
   phaseLabel?: string;
   isOpen: boolean;
   onToggle: () => void;
@@ -18,7 +19,7 @@ interface OnCoursePanelProps {
 
 /**
  * A rider of the view as the DS draws it: on the water the time and the total tick from
- * the receipt; after the finish they stand until the result arrives. The total and the
+ * the receipt and freeze `RUNNING_STALE_AFTER_MS` after it (livePolicy); after the finish they stand until the result arrives. The total and the
  * live rank are passed as delivered (G1 "time +pen = total", G2 "#N").
  */
 function toRiderData(rider: OnCourseRiderView, receivedAt: number | null): OnCourseRiderData {
@@ -36,10 +37,20 @@ function toRiderData(rider: OnCourseRiderView, receivedAt: number | null): OnCou
   // The rider's own receipt of its running value when the view carries one.
   const received = rider.receivedAt !== undefined ? rider.receivedAt : receivedAt;
   if (rider.running) {
+    // A value from a read is frozen and stale from the first frame (RULINGS R-31).
+    const fromRead = rider.receivedAt === null && rider.shown !== undefined;
+    const time =
+      rider.time === null
+        ? undefined
+        : fromRead && receivedAt !== null
+          ? { elapsedSeconds: rider.time, receivedAt, staleAfterSeconds: 0, showAge: false }
+          : received !== null
+            ? { elapsedSeconds: rider.time, receivedAt: received, staleAfterSeconds: RUNNING_STALE_AFTER_MS / 1000 }
+            : undefined;
     return {
       ...base,
       status: 'running',
-      time: rider.time !== null && received !== null ? { elapsedSeconds: rider.time, receivedAt: received } : undefined,
+      time,
       penalty: rider.penalty,
     };
   }

@@ -10,10 +10,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { SHARED_VERSION } from '@c123-live-mini/shared';
 import { ClockProvider, createTestClock } from '@czechcanoe/rvp-design-system';
 import type { PublicEventSummary } from '@opencanoetiming/c123-contract';
 import App from './App';
+import pkg from '../package.json';
 import { parseFixture } from './fixture/fixture';
 import twoDay from './fixture/fixtures/slalom-two-day-two-classes.json';
 import { TICK_MS } from './view/livePolicy';
@@ -29,8 +29,12 @@ function summary(status: PublicEventSummary['status'], over: Partial<PublicEvent
     eventId: EVENT_ID,
     organiserName: 'TJ Synthetic',
     name: EVENT_NAME,
+    subtitle: null,
+    venue: null,
     dateRange: { start: '2026-09-19', end: '2026-09-20' },
     status,
+    receiving: status === 'live',
+    imageUrl: null,
     ...over,
   };
 }
@@ -129,9 +133,9 @@ describe('App shell', () => {
     expect(screen.getByRole('link', { name: 'Zpět na kanoe.cz' })).toHaveAttribute('href', 'https://kanoe.cz');
   });
 
-  it('shows the shared package version in the footer', () => {
+  it('shows the version from the build in the footer', () => {
     render(<App />);
-    expect(screen.getByRole('contentinfo')).toHaveTextContent(`Powered by c123-live-mini (shared v${SHARED_VERSION})`);
+    expect(screen.getByRole('contentinfo')).toHaveTextContent(`Powered by c123-live-mini v${pkg.version}`);
   });
 
   it('uses the branding subtitle as the page heading', () => {
@@ -148,10 +152,22 @@ describe('the calendar from GET /public/events', () => {
   });
 
   it('groups events by the delivered status', async () => {
-    calendar = [summary('live'), summary('past', { eventId: 'evt_past', name: 'Old slalom' })];
+    calendar = [summary('live'), summary('finished', { eventId: 'evt_past', name: 'Old slalom' })];
     render(<App />);
     expect(await screen.findByRole('heading', { name: 'Probíhá živě' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Skončené' })).toBeInTheDocument();
+  });
+
+  it('puts a finished and an official event both under "Skončené"', async () => {
+    calendar = [
+      summary('finished', { eventId: 'evt_finished', name: 'Finished slalom' }),
+      summary('official', { eventId: 'evt_official', name: 'Official slalom' }),
+    ];
+    render(<App />);
+    const section = await screen.findByRole('region', { name: 'Skončené' });
+    expect(within(section).getByRole('link', { name: /Finished slalom/ })).toBeInTheDocument();
+    expect(within(section).getByRole('link', { name: /Official slalom/ })).toBeInTheDocument();
+    expect(screen.getAllByRole('region').map((r) => r.getAttribute('aria-label'))).toEqual(['Skončené']);
   });
 
   it('shows the server status on an HTTP error', async () => {
@@ -160,6 +176,12 @@ describe('the calendar from GET /public/events', () => {
     expect(await screen.findByText(/Chyba serveru \(500\)/)).toBeInTheDocument();
   });
 });
+
+/** The event header: the start list's own heading is on the page too. */
+async function headerOf(): Promise<HTMLElement> {
+  const h1 = await screen.findByRole('heading', { level: 1, name: EVENT_NAME });
+  return (h1.closest('header') ?? document.body) as HTMLElement;
+}
 
 describe('the event page on the public reads and the stream', () => {
   it('hydrates from the reads once the stream is open, same origin, with no legacy request', async () => {
@@ -170,8 +192,21 @@ describe('the event page on the public reads and the stream', () => {
     expect(requests.every((u) => u.startsWith('/public/'))).toBe(true);
   });
 
+  it.each([
+    { status: 'live', badge: 'Live' },
+    { status: 'finished', badge: 'Dokončeno' },
+    { status: 'official', badge: 'Oficiální výsledky' },
+  ] as const)('gives an event $status the header badge "$badge"', async ({ status, badge }) => {
+    calendar = [summary(status)];
+    window.location.hash = `#/events/${EVENT_ID}`;
+    render(<App />);
+    await openStream();
+    const banner = screen.getByRole('heading', { level: 1, name: EVENT_NAME }).closest('header') ?? document.body;
+    await waitFor(() => expect(within(banner as HTMLElement).getByText(badge)).toBeInTheDocument());
+  });
+
   it("takes the header's badge from the calendar entry when the page is opened directly", async () => {
-    calendar = [summary('past')];
+    calendar = [summary('finished')];
     window.location.hash = `#/events/${EVENT_ID}`;
     render(<App />);
     await openStream();
@@ -186,7 +221,7 @@ describe('the event page on the public reads and the stream', () => {
     render(<App />);
     await userEvent.click(await screen.findByRole('link', { name: new RegExp(EVENT_NAME) }));
     await openStream();
-    expect(await screen.findByText('Startovní listina')).toBeInTheDocument();
+    expect(await within(await headerOf()).findByText('Startovní listina')).toBeInTheDocument();
     expect(screen.queryByText('Live')).not.toBeInTheDocument();
     expect(calendarReads()).toBe(1);
   });
@@ -211,7 +246,7 @@ describe('the event page on the public reads and the stream', () => {
 
 /** The period of the calendar re-read, as ruled for #297 (review of PR #323). */
 const CALENDAR_PERIOD_MS = 60_000;
-const PAST = summary('past', { eventId: 'evt_past', name: 'Old slalom' });
+const PAST = summary('finished', { eventId: 'evt_past', name: 'Old slalom' });
 
 describe('the calendar status, re-read on the Clock while mounted', () => {
   it('moves an upcoming event of an open calendar under "live" one period after the server does', async () => {
@@ -242,7 +277,7 @@ describe('the calendar status, re-read on the Clock while mounted', () => {
       </ClockProvider>,
     );
     await openStream();
-    expect(await screen.findByText('Startovní listina')).toBeInTheDocument();
+    expect(await within(await headerOf()).findByText('Startovní listina')).toBeInTheDocument();
     calendar = [summary('live')];
     // The stream stays live meanwhile: a heartbeat every 10 s.
     for (let t = 0; t < CALENDAR_PERIOD_MS + TICK_MS; t += 10_000) {
@@ -252,7 +287,7 @@ describe('the calendar status, re-read on the Clock while mounted', () => {
       });
     }
     expect(await screen.findByText('Live')).toBeInTheDocument();
-    expect(screen.queryByText('Startovní listina')).not.toBeInTheDocument();
+    expect(within(await headerOf()).queryByText('Startovní listina')).not.toBeInTheDocument();
     expect(streams).toHaveLength(1);
   });
 });

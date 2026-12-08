@@ -6,7 +6,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { cleanup, render, screen } from '@testing-library/react';
 import App from '../App';
-import { fixtureName } from './fixtureMode';
+import { fixtureName, loadFixture } from './fixtureMode';
 
 afterEach(() => {
   cleanup();
@@ -23,6 +23,8 @@ describe('fixture mode', () => {
 
   it("mounts the new calendar holding the fixture's event", async () => {
     window.history.replaceState({}, '', '/?source=fixture&fixture=slalom-two-day-two-classes#/');
+    // The calendar waits for the fixture's content, then for its entry to render.
+    expect(await loadFixture('slalom-two-day-two-classes')).not.toBeNull();
     render(<App />);
     expect(await screen.findByRole('link', { name: /Synthetic two-day slalom/ })).toHaveAttribute(
       'href',

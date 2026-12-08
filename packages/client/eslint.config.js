@@ -3,8 +3,7 @@ import noRawTime from './eslint/no-raw-time.js';
 
 /**
  * The client's lint: the Clock rule only (c123 TEST-ARCHITECTURE §5).
- * Outside it: the Clock module itself, tests, and the frozen legacy files
- * that still run their own timers until they are deleted.
+ * Outside it: the Clock module itself and tests.
  */
 export default [
   {
@@ -12,8 +11,6 @@ export default [
       'src/clock.ts',
       'src/**/*.test.ts',
       'src/**/*.test.tsx',
-      'src/legacy/LegacyEventDetail.tsx',
-      'src/hooks/useEventWebSocket.ts',
     ],
   },
   {

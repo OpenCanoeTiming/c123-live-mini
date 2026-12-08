@@ -1,4 +1,3 @@
-import { SHARED_VERSION } from '@c123-live-mini/shared';
 import { createDatabase, runMigrations } from './db/database.js';
 import { createApp } from './app.js';
 
@@ -38,9 +37,8 @@ const start = async () => {
     await app.listen({ port, host: '0.0.0.0' });
 
     console.log(`Server running on http://localhost:${port}`);
-    console.log(`Using shared package version: ${SHARED_VERSION}`);
     console.log(`Database path: ${dbPath}`);
-    console.log(`Master passwords configured: ${masterPasswords.length > 0 ? masterPasswords.length : 'none (open admin)'}`);
+    console.log(`Master passwords configured: ${masterPasswords.length > 0 ? masterPasswords.length : 'none (the master routes are closed)'}`);
   } catch (err) {
     console.error('Failed to start server:', err);
     process.exit(1);

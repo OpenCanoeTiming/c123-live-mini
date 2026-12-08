@@ -1,0 +1,83 @@
+/* The admin page's layout: the app's own elements around the design system's components, tokens only. */
+
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--csk-space-4);
+  max-width: 64rem;
+  margin: 0 auto;
+  padding: var(--csk-space-4);
+}
+
+.bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--csk-space-3);
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--csk-space-3);
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  gap: var(--csk-space-3);
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--csk-space-3);
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: var(--csk-space-3);
+  flex-wrap: wrap;
+}
+
+.title {
+  font-size: var(--csk-text-lg);
+  font-weight: var(--csk-font-weight-bold);
+  overflow-wrap: anywhere;
+}
+
+.meta {
+  color: var(--csk-color-text-secondary);
+  font-size: var(--csk-text-sm);
+}
+
+.keys {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--csk-space-2);
+}
+
+.key {
+  display: flex;
+  align-items: center;
+  gap: var(--csk-space-3);
+  flex-wrap: wrap;
+}
+
+.image {
+  max-width: 12rem;
+  max-height: 8rem;
+  object-fit: contain;
+}
+
+.token {
+  display: block;
+  padding: var(--csk-space-3);
+  overflow-wrap: anywhere;
+  user-select: all;
+}

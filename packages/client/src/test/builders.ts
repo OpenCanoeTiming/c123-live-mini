@@ -159,7 +159,7 @@ export function reads(r: Reads = {}): Record<string, unknown> {
   const classes = r.classes ?? [klass()];
   const phases = r.phases ?? [];
   const out: Record<string, unknown> = {
-    [base]: { asOfSeq, event: event(r.eventId), classes, phases, courses: r.courses ?? [] },
+    [base]: { asOfSeq, event: event(r.eventId), status: 'live', receiving: true, imageUrl: null, classes, phases, courses: r.courses ?? [] },
   };
   for (const c of classes) {
     out[`${base}/classes/${c.classId}/entries`] = {

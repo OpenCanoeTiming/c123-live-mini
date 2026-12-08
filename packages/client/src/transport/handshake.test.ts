@@ -25,6 +25,8 @@ import type { FetchLike, FetchResponse } from './api';
 import type { EventSourceLike } from './stream';
 import { createTransport, type Transport } from './handshake';
 import { HEARTBEAT_INTERVAL_MS, RECONNECT_BACKOFF_MS, STALE_AFTER_MS } from './liveness';
+import { createReceiptBook, shownRunning } from '../view/runningTime';
+import { TICK_MS } from '../view/livePolicy';
 
 // ---------------------------------------------------------------- fakes
 
@@ -402,7 +404,7 @@ describe('liveness: two missed heartbeat intervals make the connection stale (§
     transport.open(A);
     last().open();
     await settle();
-    expect(transport.getState()).toEqual({ status: 'connecting', eventId: A });
+    expect(transport.getState()).toEqual({ status: 'unavailable', eventId: A });
     expect(last().closed).toBe(true);
     clock.advance(RECONNECT_BACKOFF_MS[0]);
     expect(streams).toHaveLength(2);
@@ -549,8 +551,48 @@ describe('errors: only error.code is read; not-found codes are typed results (§
     transport.open(A);
     last().fail();
     await settle();
-    expect(transport.getState()).toEqual({ status: 'connecting', eventId: A });
+    expect(transport.getState()).toEqual({ status: 'unavailable', eventId: A });
     clock.advance(RECONNECT_BACKOFF_MS[0]);
     expect(streams).toHaveLength(2);
+  });
+});
+
+describe('a running value from a read (RULINGS R-31; CONTRACTS §2.6 "On live, a read is not a receipt")', () => {
+  it('a re-read after a stream failure starts frozen again, without an age', async () => {
+    let routes: Record<string, Route> = {};
+    setup(routesOf(A, (r) => (routes = r)));
+    const book = createReceiptBook(clock);
+    store.subscribe(() => book.observe(store.getState()));
+    const shown = () => {
+      const receipt = book.receipts().get('K1M_BR1:1');
+      if (!receipt) throw new Error('K1M_BR1:1 has no running value');
+      return shownRunning(receipt, true, clock.now());
+    };
+
+    await openLive();
+    for (const seq of [41, 42, 43]) last().send(update(seq)); // on course, running 0, in the set
+    expect(shown()).toEqual({ seconds: 0, ticking: true, stale: false, ageMs: 0 });
+
+    // Meanwhile the server's reads carry a later running value of the athlete.
+    const held = JSON.parse(JSON.stringify(store.getState().attempts.get('K1M_BR1:1'))) as PublicAttemptsResponse['attempts'][number];
+    held.outcome = { ...held.outcome, state: 'known', value: { kind: 'running', elapsedSeconds: 15, penaltySeconds: 0 } } as typeof held.outcome;
+    const attemptsPath = `${EVENT}/phases/K1M_BR1/attempts`;
+    const attempts = routes[attemptsPath]!.body as PublicAttemptsResponse;
+    routes[attemptsPath] = {
+      status: 200,
+      body: { ...attempts, asOfSeq: 43, attempts: attempts.attempts.map((a) => (a.attemptId === held.attemptId ? held : a)) },
+    };
+    const onCourse = routes[`${EVENT}/oncourse`]!.body as PublicOnCourseResponse;
+    routes[`${EVENT}/oncourse`] = { status: 200, body: { ...onCourse, asOfSeq: 43, attempts: [held], asOf: '2026-09-19T10:00:10.000Z' } };
+
+    last().fail();
+    await settle();
+    clock.advance(RECONNECT_BACKOFF_MS[0]);
+    last().open();
+    await settle();
+    expect(calls.filter((c) => c.startsWith('hydrate'))).toHaveLength(2);
+    expect(shown()).toEqual({ seconds: 15, ticking: false, stale: true, ageMs: null });
+    clock.advance(TICK_MS);
+    expect(shown()).toEqual({ seconds: 15, ticking: false, stale: true, ageMs: null });
   });
 });

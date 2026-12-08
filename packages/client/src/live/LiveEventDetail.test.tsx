@@ -18,6 +18,7 @@ import { createFixtureTransport } from '../fixture/fixtureTransport';
 import twoDay from '../fixture/fixtures/slalom-two-day-two-classes.json';
 import { fixture, klass, known, phase, reads } from '../test/builders';
 import { LiveEventDetail } from './LiveEventDetail';
+import type { CalendarEntry } from '../view/selectEventView';
 
 afterEach(cleanup);
 
@@ -34,17 +35,17 @@ function eventB() {
   return f;
 }
 
-function mount(h: Harness, transport: Transport, path: string) {
+function mount(h: Harness, transport: Transport, path: string, calendarEntry: CalendarEntry | null = null) {
   const location = memoryLocation({ path });
   render(
     <ClockProvider clock={h.clock}>
       <Router hook={location.hook}>
         <Switch>
           <Route path="/events/:eventId/race/:raceId">
-            {(p) => <LiveEventDetail eventId={p.eventId} raceId={p.raceId} store={h.store} transport={transport} />}
+            {(p) => <LiveEventDetail eventId={p.eventId} raceId={p.raceId} store={h.store} transport={transport} calendarEntry={calendarEntry} />}
           </Route>
           <Route path="/events/:eventId">
-            {(p) => <LiveEventDetail eventId={p.eventId} store={h.store} transport={transport} />}
+            {(p) => <LiveEventDetail eventId={p.eventId} store={h.store} transport={transport} calendarEntry={calendarEntry} />}
           </Route>
         </Switch>
       </Router>
@@ -66,6 +67,25 @@ const raceLinks = () =>
   screen.getAllByRole('link').map((a) => a.getAttribute('href') ?? '').filter((href) => href.includes('/race/'));
 
 describe('the event page from a fixture', () => {
+  it("shows the calendar entry's image in the header and the initials without one", () => {
+    const withImage = harnessed();
+    const first = mount(withImage.h, withImage.transport, '/events/evt_twoday', {
+      status: 'live',
+      receiving: true,
+      imageUrl: '/public/events/evt_twoday/image?v=3',
+    });
+    const img = document.querySelector('header img');
+    expect(img).not.toBeNull();
+    expect(img).toHaveAttribute('src', '/public/events/evt_twoday/image?v=3');
+    cleanup();
+    void first;
+
+    const without = harnessed();
+    mount(without.h, without.transport, '/events/evt_twoday', { status: 'live', receiving: true, imageUrl: null });
+    expect(document.querySelector('header img')).toBeNull();
+    expect(screen.getByText('ST')).toBeInTheDocument();
+  });
+
   it('shows the name, the details and the date range of the Phases', () => {
     const { h, transport } = harnessed();
     mount(h, transport, '/events/evt_twoday');
@@ -106,13 +126,17 @@ describe('the event page from a fixture', () => {
     mount(h, transport, '/events/evt_twoday');
     await showProgramme();
     expect(raceLinks()).toEqual([
+      '#/events/evt_twoday/race/p-a21',
       '#/events/evt_twoday/race/p-c90',
       '#/events/evt_twoday/race/p-a21',
       '#/events/evt_twoday/race/p-e44',
       '#/events/evt_twoday/race/p-b18',
     ]);
     act(() => h.runAll());
+    // Each pair keeps one row per run, both linking to the round.
     expect(raceLinks()).toEqual([
+      '#/events/evt_twoday/race/p-a21',
+      '#/events/evt_twoday/race/p-f55',
       '#/events/evt_twoday/race/p-a21',
       '#/events/evt_twoday/race/p-f55',
       '#/events/evt_twoday/race/p-e44',

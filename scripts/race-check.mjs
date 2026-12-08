@@ -17,7 +17,9 @@
 //     Samples taken before the bridge first reports pendingResources 0 (its initial push burst, #295) are not judged for membership.
 //  3. When the player has ended, the bridge has nothing pending and asOfSeq of the live service has not moved for --settle seconds
 //     (default 30): walks every day, class and round in the first tab by clicks, and compares each result table with the on-site
-//     standings and each start list with the on-site attempts. The calendar tab must show the event under "live".
+//     standings and each start list with the on-site attempts. The calendar tab must show the event under the group of the state
+//     the event read serves (CONTRACTS section 8.3: live, or finished once every race is over). The event's state is logged before
+//     the replay (it must be upcoming) and at every sample (it must be live at least once).
 //  4. Opens a second, fresh tab on the event and requires the same tables.
 // --late opens the first tab after the replay (steps 1 and 2 are skipped); it must pass too.
 // --self-test drops one stream message on its way to the first tab: that tab must then differ from the on-site tables (a difference is
@@ -30,6 +32,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { chromium } from '@playwright/test'
+import { eventIsEmpty } from './event-empty.mjs'
 
 /** The speed the recording is replayed at; the script refuses another, so that two runs are comparable. */
 const SPEED = 15
@@ -383,7 +386,7 @@ async function main() {
   const start = await need(o.live, eventPath)
   if (!o.late) {
     if (fs.existsSync(statePath)) usage(`${statePath} exists: a replay is already running or was; use a fresh --state-dir`)
-    if (start.classes.length > 0 || start.asOfSeq !== 0) usage('the event is not empty: provision a fresh one')
+    if (!eventIsEmpty(start)) usage('the event is not empty: provision a fresh one')
   }
 
   const browser = await chromium.launch({ headless: !o.headed })
@@ -427,6 +430,9 @@ async function main() {
     await first.page.locator('.csk-event-header__title').waitFor({ timeout: 15000 }).catch(() => fail('step 1', 'the event page did not show the event'))
     // The on-course view while the replay runs (a click, not a reload); the walk leaves it for the tables.
     await first.page.getByRole('radiogroup', { name: 'Zobrazení dat' }).getByRole('radio', { name: 'Na trati' }).click().catch(() => fail('step 1', 'the event page has no on-course view'))
+    const before = await need(o.live, eventPath)
+    log(`${before.status === 'upcoming' ? 'ok  ' : 'DIFF'} step 1: the event is ${before.status} before the replay (receiving ${before.receiving})`)
+    if (before.status !== 'upcoming') fail('step 1', `the event is ${before.status} before the replay, not upcoming`)
     log('step 1: the event page and the calendar are open; start the replay now (dev-env with this --state-dir, speed ' + SPEED + ')')
   }
 
@@ -456,6 +462,7 @@ async function main() {
   const sampleProblems = []
   let moved = 0
   let samples = 0
+  const statesSeen = new Set()
   const polls = []
   const classOfPhase = new Map()
   const names = new Map()
@@ -532,7 +539,9 @@ async function main() {
         const before = previous?.find((p) => p.bib === r.bib && p.name === r.name && p.status === 'running')
         if (r.status === 'running' && before && parseFloat(r.time) > parseFloat(before.time)) moved++
       }
-      log(`sample ${samples} (read ${t1 - t0} ms): ${riders.length ? riders.map((r) => `${r.bib} ${r.status} ${r.time}`).join(', ') : 'nobody on course'}`)
+      const ev = await get(o.live, eventPath)
+      if (ev.body) statesSeen.add(ev.body.status)
+      log(`sample ${samples} (read ${t1 - t0} ms) [event ${ev.body ? `${ev.body.status}, receiving ${ev.body.receiving}` : ev.error}]: ${riders.length ? riders.map((r) => `${r.bib} ${r.status} ${r.time}`).join(', ') : 'nobody on course'}`)
       previous = riders
       while (queue.length > 0 && Date.now() > queue[0].t1 + o.tolerance * 1000 + 1000) judge(queue.shift())
       await sleep(Math.max(0, o.sample * 1000 - (Date.now() - t1)))
@@ -542,6 +551,8 @@ async function main() {
     log(drainedAt === null ? 'step 2: the bridge never reported pendingResources 0 after a burst: no sample judged' : `step 2: the bridge first drained ${Math.round((drainedAt - replayStart) / 1000)} s after the start of the replay; ${skipped} of ${samples} samples taken before it were not judged for membership`)
     if (drainedAt === null) fail('step 2', 'no drain of the bridge was seen, so no sample could be judged')
     for (const p of sampleProblems) fail('step 2', p)
+    log(`${statesSeen.has('live') ? 'ok  ' : 'DIFF'} step 2: event states seen during the replay: ${[...statesSeen].join(', ') || 'none'}`)
+    if (!statesSeen.has('live')) fail('step 2', 'the event was never live during the replay')
     if (samples === 0 || moved === 0) fail('step 2', `no running time moved between two samples (${samples} samples)`)
     log(`${sampleProblems.length === 0 && moved > 0 ? 'ok  ' : 'DIFF'} step 2: ${samples} samples, ${moved} running times moved, ${sampleProblems.length} riders outside the on-site set`)
   }
@@ -579,13 +590,15 @@ async function main() {
     calendar = await open(`${o.live}/`, false)
   }
 
-  // The calendar tab, right after the end: an event is live while its last push is younger than 5 min (CONTRACTS 8.4).
-  const eventName = (await need(o.live, eventPath)).event?.name
-  const card = calendar.page.locator('section[aria-label="Probíhá živě"]').getByText(eventName ?? '', { exact: true })
+  // The calendar tab, right after the end: the event under the group of its stored state (CONTRACTS 8.3, 8.4).
+  const after = await need(o.live, eventPath)
+  const eventName = after.event?.name
+  const group = { live: 'Probíhá živě', upcoming: 'Nadcházející', finished: 'Skončené', official: 'Skončené' }[after.status] ?? after.status
+  const card = calendar.page.locator(`section[aria-label="${group}"]`).getByText(eventName ?? '', { exact: true })
   const onCalendar = await card.waitFor({ timeout: 90_000 }).then(() => true, () => false)
   await intact(calendar, 'calendar tab')
-  log(`${onCalendar ? 'ok  ' : 'DIFF'} step 3: the calendar tab shows "${eventName}" under "live"`)
-  if (!onCalendar) fail('step 3', `the calendar tab does not show "${eventName}" under "live" (not touched since it was opened)`)
+  log(`${onCalendar ? 'ok  ' : 'DIFF'} step 3: the event is ${after.status} after the replay; the calendar tab shows "${eventName}" under "${group}"`)
+  if (!onCalendar) fail('step 3', `the calendar tab does not show "${eventName}" under "${group}" (not touched since it was opened)`)
 
 
   // Step 3: the first tab, every day, class and round; the calendar tab.

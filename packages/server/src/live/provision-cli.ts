@@ -33,6 +33,7 @@ async function main(): Promise<void> {
     console.log(`eventId: ${provisioned.eventId}`)
     console.log(`organiserId: ${provisioned.organiserId}`)
     console.log(`key: ${provisioned.key}`)
+    console.log(`keyId: ${provisioned.keyId}`)
   } finally {
     await db.destroy()
   }

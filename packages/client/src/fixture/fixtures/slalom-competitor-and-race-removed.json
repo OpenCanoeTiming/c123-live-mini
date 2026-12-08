@@ -5,7 +5,7 @@
     "reason": "Synthetic fixture of the client store (c123-live-mini#286): run 1 of a two-run race with bibs 1 and 2 finished and bib 3 on course. Bib 2 is removed upstream (attempt.deleted, then the standing that held it), later run 2 is removed from the schedule (phase.deleted, then run 1's phase.updated with its pair derived again). Evidence for the client's removal rules only (CONTRACTS 7.2, 8.4; CLIENT-OBLIGATIONS 'attempt.deleted', 'phase.deleted'; RULINGS R-27), nothing about upstream behaviour."
   },
   "domainLayerVersion": {
-    "contract": "0.2.0",
+    "contract": "0.4.0",
     "generator": "hand-authored"
   },
   "asOfSeq": 0,
@@ -34,6 +34,9 @@
               "provisional": false
             }
           },
+          "status": "live",
+          "receiving": true,
+          "imageUrl": null,
           "classes": [
             {
               "classId": "K1M",

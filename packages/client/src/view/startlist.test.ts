@@ -59,7 +59,7 @@ describe('start list', () => {
     ]);
   });
 
-  it('shows birth data only as served: the year, the date, or neither, never one derived from the other', () => {
+  it('carries no birth data: no screen shows it (CO L336)', () => {
     const s = createHarness(
       fixture(
         reads({
@@ -67,14 +67,13 @@ describe('start list', () => {
           entries: [
             entry('e1', { members: known([{ givenName: 'A', familyName: 'One', birthYear: 2004, externalId: null }]) }),
             entry('e2', { members: known([{ givenName: 'B', familyName: 'Two', birthDate: '2003-05-17', externalId: null }]) }),
-            entry('e3', { members: known([{ givenName: 'C', familyName: 'Three', externalId: { scheme: 'icf', value: '123' } }]) }),
           ],
-          attempts: [attempt('x-1', '1'), attempt('x-1', '2'), attempt('x-1', '3')],
+          attempts: [attempt('x-1', '1'), attempt('x-1', '2')],
         }),
       ),
     ).store.getState();
     const rows = selectStartlist(s, 'x-1', NONE)!.view.rows;
-    expect(rows.map((r) => r.birth ?? null)).toEqual(['2004', '2003-05-17', null]);
+    for (const r of rows) expect(r).not.toHaveProperty('birth');
   });
 
   it('drops a removed Attempt', () => {
@@ -106,7 +105,7 @@ describe('start list', () => {
   it('is the list of the run that is open or next for a pair', () => {
     // b-1 is unofficial, b-2 running: the second run's list.
     const s = createHarness(twoRuns).store.getState();
-    expect(selectStartlist(s, 'b-2', NONE)!.view.rows[0]!.starts).toEqual([hhmm('2026-10-11T11:00:00+02:00')]);
+    expect(selectStartlist(s, 'b-2', NONE)!.view.rows[0]!.starts).toHaveLength(2);
 
     const pair = (firstStatus: 'running' | 'official', secondStatus: 'scheduled' | 'running') =>
       createHarness(
@@ -123,7 +122,37 @@ describe('start list', () => {
       ).store.getState();
     expect(selectStartlist(pair('running', 'scheduled'), 'r-2', NONE)!.view.rows.map((r) => r.bib)).toEqual([1, 2]);
     expect(selectStartlist(pair('official', 'scheduled'), 'r-2', NONE)!.view.rows.map((r) => r.bib)).toEqual([2]);
-    expect(selectStartlist(pair('official', 'running'), 'r-2', NONE)!.view.start).toBe('none');
+    expect(selectStartlist(pair('official', 'running'), 'r-2', NONE)!.view.start).toBe('pair');
+  });
+
+  it('carries both start times of a two-run round on every row, as before M5', () => {
+    const run1 = '2026-09-19T08:30:00+02:00';
+    const run2 = '2026-09-19T10:27:20+02:00';
+    const s = createHarness(
+      fixture(
+        reads({
+          phases: [
+            phase('r-1', { pair: { role: 'first', siblingPhaseId: 'r-2', combination: 'best' }, scheduledStart: known(run1) }),
+            phase('r-2', { pair: { role: 'second', siblingPhaseId: 'r-1', combination: 'best' }, scheduledStart: known(run2) }),
+          ],
+          entries: [entry('e1'), entry('e2')],
+          attempts: [
+            attempt('r-1', '1', { scheduledStart: known(run1) }),
+            attempt('r-1', '2', { scheduledStart: known(run1) }),
+            attempt('r-2', '1', { scheduledStart: known(run2) }),
+            attempt('r-2', '2', { scheduledStart: known(run2) }),
+          ],
+        }),
+      ),
+    ).store.getState();
+    for (const open of ['r-2', 'r-1']) {
+      const list = selectStartlist(s, open, NONE)!;
+      expect(list.view.start).toBe('pair');
+      expect(list.view.rows.map((r) => r.starts)).toEqual([
+        [hhmm(run1), hhmm(run2)],
+        [hhmm(run1), hhmm(run2)],
+      ]);
+    }
   });
 
   it('filters by search and favourites as today; null when the race has no Attempts', () => {

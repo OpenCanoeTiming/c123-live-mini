@@ -1,4 +1,5 @@
-import type { Generated, ColumnType } from 'kysely';
+import type { Generated, ColumnType, RawBuilder } from 'kysely';
+import type { EventStatus } from '@opencanoetiming/c123-contract';
 
 export interface EventsTable {
   id: Generated<number>;
@@ -131,6 +132,7 @@ export interface Database {
   courses: CoursesTable;
   ingest_records: IngestRecordsTable;
   live_events: LiveEventsTable;
+  live_event_images: LiveEventImagesTable;
   live_keys: LiveKeysTable;
   live_classes: LiveClassesTable;
   live_courses: LiveCoursesTable;
@@ -158,11 +160,26 @@ export interface LiveEventsTable {
   created_at: DefaultedText;
   /** ISO time of the last accepted push, null before the first */
   last_push_at: ColumnType<string | null, string | null | undefined, string | null>;
+  /** CONTRACTS §8.3: the event's state, `upcoming` by default */
+  status: ColumnType<EventStatus, EventStatus | undefined, EventStatus>;
+  /** ISO time the state last changed; null before the first change (then `created_at`) */
+  status_changed_at: ColumnType<string | null, string | null | undefined, string | null>;
+  /** CONTRACTS §8.3: the image's media type, null without an image */
+  image_type: ColumnType<string | null, string | null | undefined, string | null>;
+  /** Counts the uploads; never falls, so `imageUrl`'s version is new on every upload */
+  image_version: ColumnType<number, number | undefined, number | RawBuilder<number>>;
+}
+
+export interface LiveEventImagesTable {
+  event_id: string;
+  data: Buffer;
 }
 
 export interface LiveKeysTable {
   /** sha256 of the key, hex; the key itself is never stored */
   key_hash: string;
+  /** CONTRACTS §8.1: the key's opaque name in the master routes */
+  key_id: string;
   event_id: string;
   revoked_at: string | null;
   created_at: DefaultedText;

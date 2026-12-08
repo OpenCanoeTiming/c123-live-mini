@@ -303,6 +303,55 @@ describe('ingest v2 entity resources', () => {
       const { course } = res.json() as CoursePutResponse
       expect(course).toMatchObject({ courseId: 'C1', eventId: h.a.eventId, gates: { state: 'known', value: courseBody().gates } })
     })
+
+    // CONTRACTS §2.12, §8.3 "A Course is results data": present layout keys are known, absent ones not-yet.
+    const layoutFields = (): Pick<CoursePut, 'layout' | 'slots' | 'captions'> => ({
+      layout: 'NRSD',
+      slots: [
+        { slot: 1, kind: 'gate', gateNumber: 1, caption: 'Kámen' },
+        { slot: 2, kind: 'gate', gateNumber: 2 },
+        { slot: 3, kind: 'start-ramp' },
+      ],
+      captions: ['Kámen', '', ''],
+    })
+
+    it('stores a Course pushed with layout, slots and captions known, in the answer, the public read and course.updated', async () => {
+      const res = await h.put(h.a.key, 'courses/C1', { ...courseBody(), ...layoutFields() })
+      expect(res.statusCode, res.body).toBe(200)
+      const fields = layoutFields()
+      const expected = {
+        layout: { state: 'known', value: fields.layout, source: 'bridge', confidence: 'authoritative', provisional: false },
+        slots: { state: 'known', value: fields.slots, source: 'bridge' },
+        captions: { state: 'known', value: fields.captions, source: 'bridge' },
+      }
+      const { course } = res.json() as CoursePutResponse
+      expect(course).toMatchObject(expected)
+      for (const field of ['layout', 'slots', 'captions'] as const) {
+        expect(validateObserved(course[field]), `${field}: ${JSON.stringify(validateObserved.errors)}`).toBe(true)
+      }
+
+      const read = await h.app.inject({ method: 'GET', url: `/public/events/${h.a.eventId}` })
+      expect(read.statusCode, read.body).toBe(200)
+      expect((read.json() as { courses: unknown[] }).courses).toEqual([course])
+
+      const message = h.published.get(h.a.eventId)?.find((m) => m.type === 'course.updated')
+      expect(message?.type === 'course.updated' && message.course).toEqual(course)
+    })
+
+    it('serves layout, slots and captions not-yet after a later push of the same Course that leaves them out', async () => {
+      expect((await h.put(h.a.key, 'courses/C1', { ...courseBody(), ...layoutFields() })).statusCode).toBe(200)
+      const res = await h.put(h.a.key, 'courses/C1', courseBody())
+      expect(res.statusCode, res.body).toBe(200)
+      const notYet = { layout: { state: 'not-yet' }, slots: { state: 'not-yet' }, captions: { state: 'not-yet' } }
+      expect((res.json() as CoursePutResponse).course).toMatchObject(notYet)
+
+      const read = await h.app.inject({ method: 'GET', url: `/public/events/${h.a.eventId}` })
+      expect((read.json() as { courses: unknown[] }).courses).toEqual([(res.json() as CoursePutResponse).course])
+
+      const messages = h.published.get(h.a.eventId)?.filter((m) => m.type === 'course.updated') ?? []
+      expect(messages).toHaveLength(2)
+      expect(messages[1].type === 'course.updated' && messages[1].course).toMatchObject(notYet)
+    })
   })
 
   describe('forward references', () => {

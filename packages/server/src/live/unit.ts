@@ -2,6 +2,7 @@ import type {
   AttemptPut,
   ClassificationPut,
   ClassPut,
+  Course,
   CoursePut,
   EntryPut,
   OnCoursePut,
@@ -12,9 +13,10 @@ import type {
 } from '@opencanoetiming/c123-contract'
 import type { LiveBus, StampedMessage } from './bus.js'
 import type { Clock } from './clock.js'
+import { withEventStatus } from './event-status.js'
 import { emptyAttempt, mergeAttempt, mergeEntity, mergeOnCourse, replaceAttempt } from './merge.js'
 import { assembleStandings, emptied, namesPhase, ownerPhaseId, publishable, type StandingAttempt } from './standings.js'
-import type { CourseBody, LiveStore, LiveStoreWriter } from './store.js'
+import type { LiveStore, LiveStoreWriter } from './store.js'
 import { wrapClass, wrapCourse, wrapEntry, wrapPhase } from './wrap.js'
 
 // One ingest unit (CONTRACTS §1.6, §8.3): one change applied, its removals made, the standings it
@@ -45,6 +47,8 @@ export interface UnitResult {
   messages: StampedMessage[]
 }
 
+const NOT_YET = { state: 'not-yet' } as const
+
 type Unstamped = StampedMessage extends infer M ? (M extends StampedMessage ? Omit<M, 'seq'> : never) : never
 
 export async function ingest(deps: UnitDeps, eventId: string, change: LiveChange): Promise<UnitResult> {
@@ -52,7 +56,7 @@ export async function ingest(deps: UnitDeps, eventId: string, change: LiveChange
   const messages = await deps.store.transaction(async (tx) => {
     await tx.recordPush(eventId, ingestTime)
     const own: Unstamped[] = []
-    const phases = await apply(tx, eventId, change, ingestTime, own)
+    const phases = await withEventStatus(tx, eventId, change, ingestTime, () => apply(tx, eventId, change, ingestTime, own))
     const standings = await refresh(tx, eventId, phases, ingestTime)
     if (change.kind === 'phase-replace') {
       const scope = own.find((m) => m.type === 'scope.replaced')
@@ -87,8 +91,15 @@ async function apply(
     }
     case 'course': {
       const stored = await tx.getCourse(eventId, change.courseId)
-      const base: CourseBody | undefined = stored && { courseId: stored.courseId, eventId: stored.eventId, gates: stored.gates, sectorEndsAfterGate: stored.sectorEndsAfterGate, splitsAfterGate: stored.splitsAfterGate }
-      const { next, changed } = mergeEntity(base, { courseId: change.courseId, eventId, ...wrapCourse(change.body, ingestTime) })
+      // §8.3: the Course comes whole; a layout key it leaves out is `not-yet`.
+      const { next, changed } = mergeEntity<Course>(stored, {
+        courseId: change.courseId,
+        eventId,
+        layout: NOT_YET,
+        slots: NOT_YET,
+        captions: NOT_YET,
+        ...wrapCourse(change.body, ingestTime),
+      })
       if (stored !== undefined && changed.length === 0) return []
       await tx.putCourse(eventId, next)
       const course = await tx.getCourse(eventId, change.courseId)

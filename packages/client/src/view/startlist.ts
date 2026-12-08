@@ -2,10 +2,10 @@
  * The start list of the open race (CO L50, L52, L57, L322; #277 choice 10):
  * the Phase's Attempts in start order with bib, competitor (through the
  * Attempt's current entry pointer), club, category tag and scheduled start.
- * Birth data only as served: `birthDate`, `birthYear` or neither. For a pair
- * it is the list of the run that is open or next.
+ * No birth data: the site shows none. For a pair it is the list of the run
+ * that is open or next.
  */
-import type { LivePhase, PublicEntry } from '@opencanoetiming/c123-contract';
+import type { LivePhase } from '@opencanoetiming/c123-contract';
 import type { EventState } from '../store/eventStore';
 import type { EventDetailViewModel } from '../shell/EventDetailView';
 import type { StartlistRowView } from './types';
@@ -33,16 +33,22 @@ function timeOfDay(iso: string): string {
   return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 }
 
-/** Birth data as served: each member's date or year, never one made from the other. */
-function birth(e: PublicEntry | undefined): string | null {
-  if (e?.members.state !== 'known') return null;
-  const parts = e.members.value
-    .map((m) => m.birthDate ?? (m.birthYear != null ? String(m.birthYear) : null))
-    .filter((p): p is string => p !== null);
-  return parts.length > 0 ? parts.join(' / ') : null;
+const known = <T,>(o: { state: string; value?: T }): T | null => (o.state === 'known' ? (o.value as T) : null);
+
+/** The scheduled start of the rider's Attempt in `phaseId`, matched by bib, as a time of day. */
+function startIn(state: EventState, phaseId: string | null, bib: string): string {
+  if (phaseId === null) return '—';
+  const a = attemptsOf(state, phaseId).find((x) => x.bib === bib);
+  const start = a ? known<string>(a.scheduledStart) : null;
+  return start !== null ? timeOfDay(start) : '—';
 }
 
-const known = <T,>(o: { state: string; value?: T }): T | null => (o.state === 'known' ? (o.value as T) : null);
+/** The two runs of the pair a Phase belongs to, first then second; `null` for a Phase outside a linked pair. */
+function runsOf(state: EventState, phaseId: string): [string, string] | null {
+  const p = state.phases.get(phaseId);
+  if (!p?.pair || p.pair.siblingPhaseId === null || !state.phases.has(p.pair.siblingPhaseId)) return null;
+  return p.pair.role === 'first' ? [p.phaseId, p.pair.siblingPhaseId] : [p.pair.siblingPhaseId, p.phaseId];
+}
 
 export function selectStartlist(state: EventState, phaseId: string, choices: TableChoices): EventDetailViewModel['startlist'] {
   const listed = startlistPhase(state, phaseId);
@@ -53,6 +59,7 @@ export function selectStartlist(state: EventState, phaseId: string, choices: Tab
     .map(({ a }) => a);
   if (attempts.length === 0) return null;
 
+  const runs = runsOf(state, listed);
   const all = attempts.map((a, i) => {
     const e = entryOf(state, a);
     const start = known<string>(a.scheduledStart);
@@ -63,11 +70,10 @@ export function selectStartlist(state: EventState, phaseId: string, choices: Tab
       name: e ? (known<string>(e.displayName) ?? '—') : '—',
       club: e ? known<string>(e.club) : null,
       categoryTag: e ? known<string>(e.ageCategoryId) : null,
-      starts: [start !== null ? timeOfDay(start) : '—'],
-      birth: birth(e),
+      starts: runs ? runs.map((r) => startIn(state, r, a.bib)) : [start !== null ? timeOfDay(start) : '—'],
       ...(choices.isFavorite && e ? { favorite: choices.isFavorite(e.entryId) } : {}),
     };
-    return { row, entryId: e?.entryId ?? null, bib: a.bib, timed: start !== null };
+    return { row, entryId: e?.entryId ?? null, bib: a.bib, timed: row.starts.some((t) => t !== '—') };
   });
   const rows = all
     .filter((r) => matches(choices, r.entryId ?? '', { name: r.row.name, club: r.row.club, bib: r.bib }))
@@ -75,7 +81,7 @@ export function selectStartlist(state: EventState, phaseId: string, choices: Tab
   const hasStart = all.some((r) => r.timed);
 
   return {
-    view: { rows, start: hasStart ? 'single' : 'none' },
+    view: { rows, start: !hasStart ? 'none' : runs ? 'pair' : 'single' },
     total: all.length,
     filtered: choices.query.trim() !== '' || choices.showOnlyFavorites,
   };
