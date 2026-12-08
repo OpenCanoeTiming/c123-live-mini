@@ -18,8 +18,9 @@ describe('programme', () => {
     expect(days.map((d) => d.label)).toEqual(['Sobota 19.9.', 'Neděle 20.9.']);
     expect(days.map((d) => d.items.map((i) => [i.id, i.title, i.subtitle]))).toEqual([
       [
+        ['p-7f3', 'K1 muži', '1. jízda'],
         ['p-c90', 'C1 ženy', '1. jízda'],
-        ['p-a21', 'K1 muži', 'Závod'],
+        ['p-a21', 'K1 muži', '2. jízda'],
       ],
       [
         ['p-e44', 'K1 muži', 'Finále A'],
@@ -61,5 +62,40 @@ describe('programme', () => {
     ).store.getState();
     expect(() => selectProgramme(s, null)).not.toThrow();
     expect(selectProgramme(s, null)[0]!.items).toHaveLength(1);
+  });
+
+  it('lists the two runs of a round as two rows, each with its own time, label and state, as before M5', () => {
+    const run1 = '2026-09-19T08:30:00+02:00';
+    const run2 = '2026-09-19T10:27:20+02:00';
+    const s = createHarness(
+      fixture(
+        reads({
+          phases: [
+            phase('r-1', {
+              pair: { role: 'first', siblingPhaseId: 'r-2', combination: 'best' },
+              scheduledStart: known(run1),
+              programmeOrder: known(1),
+              status: known('official'),
+            }),
+            phase('r-2', {
+              pair: { role: 'second', siblingPhaseId: 'r-1', combination: 'best' },
+              scheduledStart: known(run2),
+              programmeOrder: known(2),
+              status: known('running'),
+            }),
+          ],
+        }),
+      ),
+    ).store.getState();
+    const items = selectProgramme(s, 'r-2').flatMap((d) => d.items);
+    const hhmm = (iso: string) => {
+      const d = new Date(iso);
+      return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+    };
+    expect(items.map((i) => [i.time, i.subtitle, i.state, i.running])).toEqual([
+      [hhmm(run1), '1. jízda', 'official', undefined],
+      [hhmm(run2), '2. jízda', undefined, true],
+    ]);
+    expect(items.every((i) => i.href === '#/events/evt_test/race/r-2')).toBe(true);
   });
 });
