@@ -70,7 +70,7 @@ CONTRACTS §8: the bridge pushes one resource at a time (§8.3) with the event's
 ## Important Rules
 
 1. **Design system only** — Frontend must strictly use `@czechcanoe/rvp-design-system`. No inline styles or local overrides.
-2. **Headless API** — no admin UI; events are created and configured through live's own API (§8.1): the master credential for everything about events and keys, the event's key for its name, details, state and image. The venue's bridge sends race data only. Organiser corrections (CONTRACTS §8.5) are an authenticated API on live-mini itself, accepted whether or not the bridge is online.
+2. **Events through live's own API** (§8.1): the master credential for everything about events and keys (the page `#/admin`, or `curl`), the event's key for its name, details, state and image. The venue's bridge sends race data only. Organiser corrections (CONTRACTS §8.5) are an authenticated API on live-mini itself, accepted whether or not the bridge is online.
 3. **Mobile-first** — Frontend optimized for spectators on phones at the venue.
 4. **Local installs need a token** — `@opencanoetiming/*` and `@czechcanoe/*` packages come from GitHub Packages. Run `gh auth refresh -s read:packages` once, then `NODE_AUTH_TOKEN=$(gh auth token) npm ci`. CI uses the repository secret `NODE_AUTH_TOKEN`.
 
