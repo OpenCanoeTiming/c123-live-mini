@@ -141,6 +141,13 @@ describe('ingest unit', () => {
     expect(again).toEqual([])
   })
 
+  it('sends nothing for an identical re-delivery of the on-course set', async () => {
+    await h.push({ kind: 'attempt', phaseId: BR1, bib: '7', body: { entry: known({ entryId: 'e7' }), status: known('on-course') } })
+    const set = { attemptIds: [`${BR1}:7`], featuredByUpstream: `${BR1}:7` }
+    expect(types(await h.push({ kind: 'oncourse', body: set }))).toEqual(['oncourse.updated'])
+    expect(await h.push({ kind: 'oncourse', body: set })).toEqual([])
+  })
+
   it('sends standing.updated for every standing whose form changed, the age-category ones included', async () => {
     await h.push({ kind: 'class', classId: 'K1M', body: { code: 'K1M', name: 'Muži', discipline: 'slalom', ageCategories: [{ ageCategoryId: 'DM', name: 'Dorost' }] } })
     await h.push({
@@ -220,6 +227,24 @@ describe('ingest unit', () => {
     expect(replaced.type === 'scope.replaced' && replaced.attempts.map((a) => a.bib)).toEqual(['9'])
     expect((await h.store.listAttempts(h.eventId, BR1)).map((a) => a.bib)).toEqual(['9'])
     expect(messages.map((m) => m.seq)).toEqual([messages[0].seq, messages[0].seq + 1])
+  })
+
+  it('carries in scope.replaced every standing of the Phase as stored after the replace', async () => {
+    await h.push({ kind: 'class', classId: 'K1M', body: { code: 'K1M', name: 'Muži', discipline: 'slalom', ageCategories: [{ ageCategoryId: 'DM', name: 'Dorost' }] } })
+    await h.push({
+      kind: 'entry',
+      entryId: 'e9',
+      body: { classId: 'K1M', displayName: 'NOVAK Jan', isTeam: false, club: null, nation: null, ageCategoryId: 'DM', eventBib: null, members: [] },
+    })
+    await h.push({ kind: 'attempt', phaseId: BR1, bib: '9', body: finished('9', 1, 90) })
+    await h.push({ kind: 'attempt', phaseId: BR1, bib: '7', body: finished('7', 2, 91) })
+    const messages = await h.push({ kind: 'phase-replace', phaseId: BR1, body: { attempts: [{ bib: '9', ...finished('9', 1, 90) }] } })
+    const replaced = messages[0]
+    expect(replaced.type).toBe('scope.replaced')
+    const carried = replaced.type === 'scope.replaced' ? replaced.standings : []
+    const byKey = <T extends { standingKey: string }>(list: T[]) => [...list].sort((a, b) => a.standingKey.localeCompare(b.standingKey))
+    expect(carried.map((s) => s.standingKey).sort()).toEqual([`phase:${BR1}/DM`, `phase:${BR1}/all`])
+    expect(byKey(carried)).toEqual(byKey(await h.store.listStandings(h.eventId, 'K1M')))
   })
 
   it('publishes the pair standing only once siblingPhaseId is stated', async () => {
