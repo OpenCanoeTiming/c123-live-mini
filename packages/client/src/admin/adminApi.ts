@@ -2,7 +2,7 @@
  * The master routes of live-mini (CONTRACTS 8.1, 8.3) over an injected `fetch`.
  *
  * The password is asked for at each call: while there is none, nothing leaves (`no-password`).
- * Every call resolves to a result, never throws; of an error body only `error.code` is read.
+ * Every call resolves to a result, never throws; of an error body `error.code`, `message` and `details` are read.
  */
 import type {
   AdminEventCreate,
@@ -24,7 +24,7 @@ export type AdminResult<T> =
   /** A `401`: the password is not one of the service's. */
   | { kind: 'unauthorized' }
   | { kind: 'not-found' }
-  | { kind: 'failed'; status: number; code: ErrorCode | null }
+  | { kind: 'failed'; status: number; code: ErrorCode | null; reason: string | null }
   | { kind: 'network' }
   /** No password was entered; nothing was sent. */
   | { kind: 'no-password' };
@@ -38,6 +38,21 @@ export interface AdminApi {
   revokeKey(eventId: string, keyId: string): Promise<AdminResult<null>>;
   setImage(eventId: string, image: Blob): Promise<AdminResult<{ imageUrl: string }>>;
   removeImage(eventId: string): Promise<AdminResult<null>>;
+}
+
+/** The API's own words for a refusal: its message and the fields it names, as it answered them. */
+function errorReason(body: unknown): string | null {
+  const error = (body as { error?: { message?: unknown; details?: unknown } } | null)?.error;
+  if (!error) return null;
+  const parts: string[] = [];
+  if (typeof error.message === 'string' && error.message) parts.push(error.message);
+  if (Array.isArray(error.details)) {
+    const fields = error.details
+      .filter((d): d is { field: string; issue: string } => typeof d?.field === 'string' && typeof d?.issue === 'string')
+      .map((d) => `${d.field}: ${d.issue}`);
+    if (fields.length) parts.push(`(${fields.join(', ')})`);
+  }
+  return parts.length ? parts.join(' ') : null;
 }
 
 function errorCode(body: unknown): ErrorCode | null {
@@ -72,7 +87,7 @@ export function createAdminApi(options: { fetch: AdminFetch; password: () => str
     if (response.status === 401) return { kind: 'unauthorized' };
     const code = errorCode(answer);
     if (response.status === 404 && code === 'event-not-found') return { kind: 'not-found' };
-    return { kind: 'failed', status: response.status, code };
+    return { kind: 'failed', status: response.status, code, reason: errorReason(answer) };
   }
 
   const event = (eventId: string): string => `/admin/v1/events/${encodeURIComponent(eventId)}`;

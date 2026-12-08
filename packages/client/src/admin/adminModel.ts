@@ -74,24 +74,47 @@ function detailsOf(form: EventForm): EventDetails | undefined {
   return details;
 }
 
-export function createBody(form: EventForm): AdminEventCreate {
+/** An organiser of an existing event, as the list shows it. */
+export type OrganiserChoice = { organiserId: string; name: string };
+
+/** The organisers the list shows, once each, in the order of their first event. */
+export function organisersOf(events: readonly AdminEvent[]): OrganiserChoice[] {
+  const seen = new Map<string, OrganiserChoice>();
+  for (const e of events) if (!seen.has(e.organiserId)) seen.set(e.organiserId, { organiserId: e.organiserId, name: e.organiserName });
+  return [...seen.values()];
+}
+
+/**
+ * With an existing organiser the event joins it by `organiserId`; its name goes along unchanged,
+ * since the route takes one (CONTRACTS 8.1). Without one, the typed name makes a new organiser.
+ */
+export function createBody(form: EventForm, organiser?: OrganiserChoice): AdminEventCreate {
   const details = detailsOf(form);
   return {
-    organiserName: form.organiserName.trim(),
+    ...(organiser ? { organiserId: organiser.organiserId, organiserName: organiser.name } : { organiserName: form.organiserName.trim() }),
     name: form.name.trim(),
     ...(details ? { details } : {}),
     birthDatePublication: form.birthDatePublication,
   };
 }
 
-/** The change of an event: its name and its details; the details only when both dates are there. */
-export function patchBody(form: EventForm): AdminEventPatch {
+/**
+ * The change of an event: its name and its details (the details only when both dates are there),
+ * and the organiser's name and the birth-date setting only when they differ from what was served.
+ */
+export function patchBody(form: EventForm, served: EventForm): AdminEventPatch {
   const details = detailsOf(form);
-  return { name: form.name.trim(), ...(details ? { details } : {}) };
+  return {
+    name: form.name.trim(),
+    ...(details ? { details } : {}),
+    ...(form.organiserName.trim() !== served.organiserName ? { organiserName: form.organiserName.trim() } : {}),
+    ...(form.birthDatePublication !== served.birthDatePublication ? { birthDatePublication: form.birthDatePublication } : {}),
+  };
 }
 
-/** Whether the create form may be sent: an organiser and a name. */
-export const canCreate = (form: EventForm): boolean => form.organiserName.trim() !== '' && form.name.trim() !== '';
+/** Whether the create form may be sent: an organiser (existing or typed) and a name. */
+export const canCreate = (form: EventForm, organiser?: OrganiserChoice): boolean =>
+  (organiser !== undefined || form.organiserName.trim() !== '') && form.name.trim() !== '';
 
 /** Typed details that would not be sent: they need both dates (CONTRACTS 8.3). */
 export function detailsNeedDates(form: EventForm, served: EventForm): boolean {
