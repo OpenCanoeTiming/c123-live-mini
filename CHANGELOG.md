@@ -1,5 +1,55 @@
 # Changelog
 
+## [0.14.0](https://github.com/OpenCanoeTiming/c123-live-mini/compare/v0.13.0...v0.14.0) (2026-12-08)
+
+
+### ⚠ BREAKING CHANGES
+
+* **server:** the legacy /api/v1 routes and the WebSocket are gone; events are created and administered through /admin/v1.
+
+### Features
+
+* **client:** a running value from a read starts frozen; no on-course panel unless live ([#331](https://github.com/OpenCanoeTiming/c123-live-mini/issues/331)) ([5e495ef](https://github.com/OpenCanoeTiming/c123-live-mini/commit/5e495ef5b15315241f9d8d9d8143e1c9bf843b71))
+* **client:** admin page chooses an existing organiser, edits organiser name and birth-date setting ([#357](https://github.com/OpenCanoeTiming/c123-live-mini/issues/357)) ([89bd6ee](https://github.com/OpenCanoeTiming/c123-live-mini/commit/89bd6eeb3fe6bbb0355e39d4db473e75cba29221))
+* **client:** admin page for creating and configuring events ([#344](https://github.com/OpenCanoeTiming/c123-live-mini/issues/344)) ([e787724](https://github.com/OpenCanoeTiming/c123-live-mini/commit/e787724be78c2e5ff018f1323ad4c00bf767d489))
+* **client:** both start times in the start list and one programme row per run ([#355](https://github.com/OpenCanoeTiming/c123-live-mini/issues/355)) ([#358](https://github.com/OpenCanoeTiming/c123-live-mini/issues/358)) ([194d2ba](https://github.com/OpenCanoeTiming/c123-live-mini/commit/194d2ba1ad070bb731ee2a7a4180d3b05f40a99a))
+* **client:** delete the legacy client path ([#300](https://github.com/OpenCanoeTiming/c123-live-mini/issues/300)) ([#333](https://github.com/OpenCanoeTiming/c123-live-mini/issues/333)) ([ed566d4](https://github.com/OpenCanoeTiming/c123-live-mini/commit/ed566d45c91d20dfcc9b453ececaa8ba32e65eb0))
+* **client:** event store with per-field deltas, tier-3 harness and the first synthetic fixture ([#311](https://github.com/OpenCanoeTiming/c123-live-mini/issues/311)) ([85b7a46](https://github.com/OpenCanoeTiming/c123-live-mini/commit/85b7a4651b3dcdbf9864dac0ebfcec3f0ccf94f8))
+* **client:** live switch, the site runs on the new API ([#323](https://github.com/OpenCanoeTiming/c123-live-mini/issues/323)) ([71cdd3d](https://github.com/OpenCanoeTiming/c123-live-mini/commit/71cdd3d9be654cf469543c01aa121d578c6b7c70))
+* **client:** no age on a running value from a read ([#345](https://github.com/OpenCanoeTiming/c123-live-mini/issues/345)) ([e091abd](https://github.com/OpenCanoeTiming/c123-live-mini/commit/e091abdc2e4a80f7a7b37404a6c6d16b76440398))
+* **client:** on course, the running time and favourites from the store ([#321](https://github.com/OpenCanoeTiming/c123-live-mini/issues/321)) ([afbe6cc](https://github.com/OpenCanoeTiming/c123-live-mini/commit/afbe6ccfa1c19f2ad47de503e0cc9788ff085efb))
+* **client:** public transport with the stream handshake, liveness and error codes ([#315](https://github.com/OpenCanoeTiming/c123-live-mini/issues/315)) ([3eb5764](https://github.com/OpenCanoeTiming/c123-live-mini/commit/3eb576493761a9c2b0fb7e7c6af2d44f7e0a0379))
+* **client:** redesign on rvp-design-system 2.1, all features kept ([#273](https://github.com/OpenCanoeTiming/c123-live-mini/issues/273)) ([48e6254](https://github.com/OpenCanoeTiming/c123-live-mini/commit/48e62541f30eebb25b839466bae5a5b8c054a813))
+* **client:** restore what the site did before M5; the admin page says when details are not saved ([#349](https://github.com/OpenCanoeTiming/c123-live-mini/issues/349)) ([#353](https://github.com/OpenCanoeTiming/c123-live-mini/issues/353)) ([15b8eb0](https://github.com/OpenCanoeTiming/c123-live-mini/commit/15b8eb0a5ebcc6f3afabb78f4b4ad00180fa2ad6))
+* **client:** results, run detail and start list of the open race from the store ([#320](https://github.com/OpenCanoeTiming/c123-live-mini/issues/320)) ([0eddc93](https://github.com/OpenCanoeTiming/c123-live-mini/commit/0eddc93ca52776bbf5007b0d86591bb72101b6d1))
+* **client:** store removals, reset to another event and event-tagged input ([#312](https://github.com/OpenCanoeTiming/c123-live-mini/issues/312)) ([7f1e6c8](https://github.com/OpenCanoeTiming/c123-live-mini/commit/7f1e6c8484f2a58a13235cb7dcb0ea58d467fe43))
+* **client:** walking skeleton of the calendar and an event's navigation from a fixture ([#317](https://github.com/OpenCanoeTiming/c123-live-mini/issues/317)) ([f06dc7b](https://github.com/OpenCanoeTiming/c123-live-mini/commit/f06dc7beaeffd1ab79f87729576d55b2ccdf311f))
+* **server:** calendar GET /public/events on the injected Clock ([#319](https://github.com/OpenCanoeTiming/c123-live-mini/issues/319)) ([a3a746e](https://github.com/OpenCanoeTiming/c123-live-mini/commit/a3a746e7bf527017f95f69d23202fd936e02e2d1))
+* **server:** events and their keys over HTTP with the master credential ([#339](https://github.com/OpenCanoeTiming/c123-live-mini/issues/339)) ([b1ecff5](https://github.com/OpenCanoeTiming/c123-live-mini/commit/b1ecff59f73a28d2f753df4af88e7a4b475af703))
+* **server:** ingest v2 Attempts, deletes, Phase replace, on-course set and classification ([#314](https://github.com/OpenCanoeTiming/c123-live-mini/issues/314)) ([6413818](https://github.com/OpenCanoeTiming/c123-live-mini/commit/6413818a7bedc36b9a215dd592aa14e84737d54b))
+* **server:** ingest v2 authentication and the entity resources ([#313](https://github.com/OpenCanoeTiming/c123-live-mini/issues/313)) ([933e084](https://github.com/OpenCanoeTiming/c123-live-mini/commit/933e084540e8d1087028f1f3d347a8925e0e045d))
+* **server:** live store, keys, seq, provisioning and the empty route skeleton ([#307](https://github.com/OpenCanoeTiming/c123-live-mini/issues/307)) ([c379b4f](https://github.com/OpenCanoeTiming/c123-live-mini/commit/c379b4f1ed0334aff45ee3f77573325db8a0b950))
+* **server:** merge function of the live tier and the vector runner ([#309](https://github.com/OpenCanoeTiming/c123-live-mini/issues/309)) ([a82fd05](https://github.com/OpenCanoeTiming/c123-live-mini/commit/a82fd05959686396a741344d31a37a92276de095))
+* **server:** public reads of the live tier ([#316](https://github.com/OpenCanoeTiming/c123-live-mini/issues/316)) ([ce65c52](https://github.com/OpenCanoeTiming/c123-live-mini/commit/ce65c52cc8f20d9a18b511012cf4bf1b365d3b31))
+* **server:** public stream as Server-Sent Events with a heartbeat ([#318](https://github.com/OpenCanoeTiming/c123-live-mini/issues/318)) ([70eed90](https://github.com/OpenCanoeTiming/c123-live-mini/commit/70eed9043528e090154dd473c8929688bba3d961))
+* **server:** security headers through @fastify/helmet ([#122](https://github.com/OpenCanoeTiming/c123-live-mini/issues/122)) ([#330](https://github.com/OpenCanoeTiming/c123-live-mini/issues/330)) ([00ac9d0](https://github.com/OpenCanoeTiming/c123-live-mini/commit/00ac9d0ca0068b0636e3cd08c4edf324449922b9))
+* **server:** standing assembly on the live tier and the ingest unit ([#310](https://github.com/OpenCanoeTiming/c123-live-mini/issues/310)) ([4d3ac2e](https://github.com/OpenCanoeTiming/c123-live-mini/commit/4d3ac2ece6a053d2d54b496eccaa96c9be43ee28))
+* **server:** the event resource under the event's key; a Course's layout fields in ingest v2 ([#340](https://github.com/OpenCanoeTiming/c123-live-mini/issues/340)) ([4a9e8a2](https://github.com/OpenCanoeTiming/c123-live-mini/commit/4a9e8a275895407c361d2d2de1c933b55e165d9a))
+* the event image (server and client) ([#341](https://github.com/OpenCanoeTiming/c123-live-mini/issues/341)) ([d91ee3a](https://github.com/OpenCanoeTiming/c123-live-mini/commit/d91ee3ad2735b5f1c80f8e2c9cbedd3e8a4b5974))
+* the event's state, and the calendar entry that serves it ([#334](https://github.com/OpenCanoeTiming/c123-live-mini/issues/334)) ([#338](https://github.com/OpenCanoeTiming/c123-live-mini/issues/338)) ([d7e48d1](https://github.com/OpenCanoeTiming/c123-live-mini/commit/d7e48d1564a9d2510d421deb139fdae2bd5c1dce))
+
+
+### Bug Fixes
+
+* **server:** live age-category standings from the entries, not the class ([#325](https://github.com/OpenCanoeTiming/c123-live-mini/issues/325)) ([6a98d46](https://github.com/OpenCanoeTiming/c123-live-mini/commit/6a98d468321fc52f8e86ed6c164335d4c49cd99c))
+* **tooling:** check:live compares the whole Entry and the on-course order during the replay ([#354](https://github.com/OpenCanoeTiming/c123-live-mini/issues/354)) ([f6404ee](https://github.com/OpenCanoeTiming/c123-live-mini/commit/f6404ee614f8c4e853bc29fcf425930c4eac5c4a))
+* **tooling:** check:race decides an empty event from its own content ([#350](https://github.com/OpenCanoeTiming/c123-live-mini/issues/350)) ([fa54c63](https://github.com/OpenCanoeTiming/c123-live-mini/commit/fa54c63db069bb43a302b0d9d1e66efcf0542e44))
+
+
+### Code Refactoring
+
+* **server:** delete the legacy ingest, API, WebSocket and store code ([#342](https://github.com/OpenCanoeTiming/c123-live-mini/issues/342)) ([3a9f68d](https://github.com/OpenCanoeTiming/c123-live-mini/commit/3a9f68df5b8ff5574b597f1e3143de2ac813b636))
+
 ## [0.13.0](https://github.com/OpenCanoeTiming/c123-live-mini/compare/v0.12.4...v0.13.0) (2026-08-01)
 
 
