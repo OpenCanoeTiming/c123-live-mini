@@ -59,7 +59,7 @@ describe('start list', () => {
     ]);
   });
 
-  it('shows birth data only as served: the year, the date, or neither, never one derived from the other', () => {
+  it('carries no birth data: no screen shows it (CO L336)', () => {
     const s = createHarness(
       fixture(
         reads({
@@ -67,14 +67,13 @@ describe('start list', () => {
           entries: [
             entry('e1', { members: known([{ givenName: 'A', familyName: 'One', birthYear: 2004, externalId: null }]) }),
             entry('e2', { members: known([{ givenName: 'B', familyName: 'Two', birthDate: '2003-05-17', externalId: null }]) }),
-            entry('e3', { members: known([{ givenName: 'C', familyName: 'Three', externalId: { scheme: 'icf', value: '123' } }]) }),
           ],
-          attempts: [attempt('x-1', '1'), attempt('x-1', '2'), attempt('x-1', '3')],
+          attempts: [attempt('x-1', '1'), attempt('x-1', '2')],
         }),
       ),
     ).store.getState();
     const rows = selectStartlist(s, 'x-1', NONE)!.view.rows;
-    expect(rows.map((r) => r.birth ?? null)).toEqual(['2004', '2003-05-17', null]);
+    for (const r of rows) expect(r).not.toHaveProperty('birth');
   });
 
   it('drops a removed Attempt', () => {

@@ -114,6 +114,22 @@ describe('which race is open', () => {
     expect(openPhase(s, null)).toBe('p-a21');
   });
 
+  it('takes the round whose Standing changed last, by asOf, not the oldest (CO L73)', () => {
+    const later = (s: ReturnType<typeof standing>, asOf: string) => ({ ...s, asOf });
+    const h = createHarness(
+      fixture(
+        reads({
+          phases: [phase('r-1', { programmeOrder: known(1) }), phase('r-2', { programmeOrder: known(2) })],
+          standings: [standing('s1', 'r-1', []), later(standing('s2', 'r-2', []), '2026-09-19T09:01:00.000Z')],
+        }),
+        [{ seq: 101, type: 'standing.updated', standing: later(standing('s1', 'r-1', []), '2026-09-19T09:02:00.000Z') }],
+      ),
+    );
+    expect(openPhase(h.store.getState(), null)).toBe('r-2');
+    h.runAll();
+    expect(openPhase(h.store.getState(), null)).toBe('r-1');
+  });
+
   it('else the round of the first on-course Attempt, before any Standing', () => {
     const h = createHarness(twoDay);
     h.next();

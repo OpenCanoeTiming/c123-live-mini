@@ -3,6 +3,7 @@ import {
   type OnCourseRiderData,
 } from '@czechcanoe/rvp-design-system';
 import type { OnCourseRiderView } from '../view/types';
+import { RUNNING_STALE_AFTER_MS } from '../view/livePolicy';
 
 interface OnCoursePanelProps {
   riders: OnCourseRiderView[];
@@ -18,7 +19,7 @@ interface OnCoursePanelProps {
 
 /**
  * A rider of the view as the DS draws it: on the water the time and the total tick from
- * the receipt; after the finish they stand until the result arrives. The total and the
+ * the receipt and freeze `RUNNING_STALE_AFTER_MS` after it (livePolicy); after the finish they stand until the result arrives. The total and the
  * live rank are passed as delivered (G1 "time +pen = total", G2 "#N").
  */
 function toRiderData(rider: OnCourseRiderView, receivedAt: number | null): OnCourseRiderData {
@@ -44,7 +45,7 @@ function toRiderData(rider: OnCourseRiderView, receivedAt: number | null): OnCou
         : fromRead && receivedAt !== null
           ? { elapsedSeconds: rider.time, receivedAt, staleAfterSeconds: 0, showAge: false }
           : received !== null
-            ? { elapsedSeconds: rider.time, receivedAt: received }
+            ? { elapsedSeconds: rider.time, receivedAt: received, staleAfterSeconds: RUNNING_STALE_AFTER_MS / 1000 }
             : undefined;
     return {
       ...base,

@@ -2,10 +2,10 @@
  * The start list of the open race (CO L50, L52, L57, L322; #277 choice 10):
  * the Phase's Attempts in start order with bib, competitor (through the
  * Attempt's current entry pointer), club, category tag and scheduled start.
- * Birth data only as served: `birthDate`, `birthYear` or neither. For a pair
- * it is the list of the run that is open or next.
+ * No birth data: the site shows none. For a pair it is the list of the run
+ * that is open or next.
  */
-import type { LivePhase, PublicEntry } from '@opencanoetiming/c123-contract';
+import type { LivePhase } from '@opencanoetiming/c123-contract';
 import type { EventState } from '../store/eventStore';
 import type { EventDetailViewModel } from '../shell/EventDetailView';
 import type { StartlistRowView } from './types';
@@ -33,15 +33,6 @@ function timeOfDay(iso: string): string {
   return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 }
 
-/** Birth data as served: each member's date or year, never one made from the other. */
-function birth(e: PublicEntry | undefined): string | null {
-  if (e?.members.state !== 'known') return null;
-  const parts = e.members.value
-    .map((m) => m.birthDate ?? (m.birthYear != null ? String(m.birthYear) : null))
-    .filter((p): p is string => p !== null);
-  return parts.length > 0 ? parts.join(' / ') : null;
-}
-
 const known = <T,>(o: { state: string; value?: T }): T | null => (o.state === 'known' ? (o.value as T) : null);
 
 export function selectStartlist(state: EventState, phaseId: string, choices: TableChoices): EventDetailViewModel['startlist'] {
@@ -64,7 +55,6 @@ export function selectStartlist(state: EventState, phaseId: string, choices: Tab
       club: e ? known<string>(e.club) : null,
       categoryTag: e ? known<string>(e.ageCategoryId) : null,
       starts: [start !== null ? timeOfDay(start) : '—'],
-      birth: birth(e),
       ...(choices.isFavorite && e ? { favorite: choices.isFavorite(e.entryId) } : {}),
     };
     return { row, entryId: e?.entryId ?? null, bib: a.bib, timed: start !== null };
