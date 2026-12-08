@@ -145,10 +145,10 @@ interface Stream {
   contentType: string | null
   /** Every message received so far, in arrival order. */
   received: PublicStreamMessage[]
-  /** The next message, or a failure after two seconds of real time with none. */
-  next(): Promise<PublicStreamMessage>
+  /** The next message, or a failure after two seconds of real time with none; `untimed` waits for the message alone. */
+  next(untimed?: boolean): Promise<PublicStreamMessage>
   /** Reads until a message satisfies the predicate; returns it. */
-  until(predicate: (m: PublicStreamMessage) => boolean): Promise<PublicStreamMessage>
+  until(predicate: (m: PublicStreamMessage) => boolean, untimed?: boolean): Promise<PublicStreamMessage>
   close(): void
 }
 
@@ -190,12 +190,12 @@ async function openStream(url: string): Promise<Stream> {
       }
     })()
   }
-  const next = (): Promise<PublicStreamMessage> => {
+  const next = (untimed = false): Promise<PublicStreamMessage> => {
     if (failure) return Promise.reject(failure)
     const queued = queue.shift()
     if (queued) return Promise.resolve(queued)
     return new Promise((resolve, reject) => {
-      const timer = setTimeout(() => reject(failure ?? new Error('no frame within 2 s')), 2000)
+      const timer = untimed ? undefined : setTimeout(() => reject(failure ?? new Error('no frame within 2 s')), 2000)
       waiters.push((m) => {
         clearTimeout(timer)
         resolve(m)
@@ -207,9 +207,9 @@ async function openStream(url: string): Promise<Stream> {
     contentType: res.headers.get('content-type'),
     received,
     next,
-    async until(predicate) {
+    async until(predicate, untimed) {
       for (;;) {
-        const m = await next()
+        const m = await next(untimed)
         if (predicate(m)) return m
       }
     },
@@ -454,7 +454,9 @@ describe('public stream', () => {
     })
   })
 
-  it('subscribe before snapshot: snapshot plus the messages above its asOfSeq equal the final state', async () => {
+  // Waits for its frames, not for a time: 200 pushes take what the machine takes, so the limit
+  // only guards against a hang.
+  it('subscribe before snapshot: snapshot plus the messages above its asOfSeq equal the final state', { timeout: 120_000 }, async () => {
     const s = await stream(event.eventId)
     await pushed(put(event.key, 'classes/K1M', classBody()))
     await pushed(put(event.key, 'phases/K1M_BR1', phaseBody()))
@@ -470,7 +472,7 @@ describe('public stream', () => {
     expect(mid.attempts.length).toBeGreaterThan(0)
     expect(mid.attempts.length).toBeLessThan(200)
     const final = await read()
-    await s.until((m) => seqOf(m) === final.asOfSeq)
+    await s.until((m) => seqOf(m) === final.asOfSeq, true)
 
     const state = new Map<string, Attempt>(mid.attempts.map((a) => [a.attemptId, a]))
     for (const m of s.received) {
