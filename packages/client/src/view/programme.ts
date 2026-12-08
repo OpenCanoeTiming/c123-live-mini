@@ -4,14 +4,15 @@
  * and its `Phase.status` by lookup, and the finished and total count of the
  * open race.
  */
+import type { LivePhase } from '@opencanoetiming/c123-contract';
 import type { EventState } from '../store/eventStore';
 import type { ScheduleDayView } from './types';
-import { classLabel, longDayLabel, phaseStatusLook } from './labels';
-import { eventDays, listedRounds, type Round } from './navigation';
+import { classLabel, longDayLabel, phaseStatusLook, runLabel } from './labels';
+import { listedRounds, type Round } from './navigation';
 import { roundProgress } from './results';
 
-function startTime(round: Round): string {
-  const start = round.phase.scheduledStart;
+function startTime(phase: LivePhase): string {
+  const start = phase.scheduledStart;
   if (start.state !== 'known') return '—';
   const d = new Date(start.value);
   if (Number.isNaN(d.getTime())) return '—';
@@ -22,23 +23,37 @@ export function racePath(eventId: string, phaseId: string): string {
   return `/events/${encodeURIComponent(eventId)}/race/${encodeURIComponent(phaseId)}`;
 }
 
+/** A run of a round has its own programme row; the first run of a linked pair is no round of its own. */
+type Run = { phase: LivePhase; round: Round; label: string; i: number };
+
+const orderOf = (p: LivePhase): number => (p.programmeOrder.state === 'known' ? p.programmeOrder.value : Number.POSITIVE_INFINITY);
+
+function runsOfRound(state: EventState, r: Round): Run[] {
+  const sib = r.phase.pair?.role === 'second' ? r.phase.pair.siblingPhaseId : null;
+  const first = sib !== null ? state.phases.get(sib) : undefined;
+  const own: Run = { phase: r.phase, round: r, label: first ? runLabel(r.phase) : r.label, i: 0 };
+  return first ? [{ phase: first, round: r, label: runLabel(first), i: 0 }, own] : [own];
+}
+
 /** The open race carries its progress (`roundProgress`), only without a category, as today. */
 export function selectProgramme(state: EventState, open: string | null, catId: string | null = null): ScheduleDayView[] {
   const eventId = state.eventId ?? '';
-  const rounds = listedRounds(state);
-  return eventDays(rounds).map((day) => ({
+  const runs = listedRounds(state).flatMap((r) => runsOfRound(state, r)).map((run, i) => ({ ...run, i }));
+  const days = [...new Set(runs.map((x) => x.phase.date))].sort();
+  return days.map((day) => ({
     label: longDayLabel(day),
-    items: rounds
-      .filter((r) => r.date === day)
-      .map((r) => {
+    items: runs
+      .filter((x) => x.phase.date === day)
+      .sort((a, b) => orderOf(a.phase) - orderOf(b.phase) || a.i - b.i)
+      .map(({ phase, round: r, label }) => {
         const c = state.classes.get(r.classId);
-        const current = r.phaseId === open;
+        const current = r.phaseId === open && phase.phaseId === r.phaseId;
         return {
-          id: r.phaseId,
-          time: startTime(r),
+          id: phase.phaseId,
+          time: startTime(phase),
           title: c ? classLabel(c) : r.classId,
-          subtitle: r.label,
-          ...phaseStatusLook(r.phase.status),
+          subtitle: label,
+          ...phaseStatusLook(phase.status),
           href: `#${racePath(eventId, r.phaseId)}`,
           current,
           progress: current && catId === null ? roundProgress(state, r.phaseId, null) : undefined,

@@ -38,6 +38,12 @@ export function phaseLabel(phase: LivePhase): string {
   return STAGE[phase.stage] ?? STAGE.run;
 }
 
+/** The label of one run of a linked pair on its own programme row: its title, else "1. jízda" / "2. jízda". */
+export function runLabel(phase: LivePhase): string {
+  if (!phase.pair || phase.pair.role === 'first') return phaseLabel(phase);
+  return phaseLabel({ ...phase, pair: { ...phase.pair, siblingPhaseId: null } });
+}
+
 /** A class tab: the organiser's class name when known, else its code. */
 export function classLabel(c: Class): string {
   return c.name.state === 'known' && c.name.value.trim() !== '' ? c.name.value : c.code;
