@@ -177,6 +177,12 @@ describe('the calendar from GET /public/events', () => {
   });
 });
 
+/** The event header: the start list's own heading is on the page too. */
+async function headerOf(): Promise<HTMLElement> {
+  const h1 = await screen.findByRole('heading', { level: 1, name: EVENT_NAME });
+  return (h1.closest('header') ?? document.body) as HTMLElement;
+}
+
 describe('the event page on the public reads and the stream', () => {
   it('hydrates from the reads once the stream is open, same origin, with no legacy request', async () => {
     window.location.hash = `#/events/${EVENT_ID}`;
@@ -215,7 +221,7 @@ describe('the event page on the public reads and the stream', () => {
     render(<App />);
     await userEvent.click(await screen.findByRole('link', { name: new RegExp(EVENT_NAME) }));
     await openStream();
-    expect(await screen.findByText('Startovní listina')).toBeInTheDocument();
+    expect(await within(await headerOf()).findByText('Startovní listina')).toBeInTheDocument();
     expect(screen.queryByText('Live')).not.toBeInTheDocument();
     expect(calendarReads()).toBe(1);
   });
@@ -271,7 +277,7 @@ describe('the calendar status, re-read on the Clock while mounted', () => {
       </ClockProvider>,
     );
     await openStream();
-    expect(await screen.findByText('Startovní listina')).toBeInTheDocument();
+    expect(await within(await headerOf()).findByText('Startovní listina')).toBeInTheDocument();
     calendar = [summary('live')];
     // The stream stays live meanwhile: a heartbeat every 10 s.
     for (let t = 0; t < CALENDAR_PERIOD_MS + TICK_MS; t += 10_000) {
@@ -281,7 +287,7 @@ describe('the calendar status, re-read on the Clock while mounted', () => {
       });
     }
     expect(await screen.findByText('Live')).toBeInTheDocument();
-    expect(screen.queryByText('Startovní listina')).not.toBeInTheDocument();
+    expect(within(await headerOf()).queryByText('Startovní listina')).not.toBeInTheDocument();
     expect(streams).toHaveLength(1);
   });
 });

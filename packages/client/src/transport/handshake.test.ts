@@ -404,7 +404,7 @@ describe('liveness: two missed heartbeat intervals make the connection stale (§
     transport.open(A);
     last().open();
     await settle();
-    expect(transport.getState()).toEqual({ status: 'connecting', eventId: A });
+    expect(transport.getState()).toEqual({ status: 'unavailable', eventId: A });
     expect(last().closed).toBe(true);
     clock.advance(RECONNECT_BACKOFF_MS[0]);
     expect(streams).toHaveLength(2);
@@ -551,7 +551,7 @@ describe('errors: only error.code is read; not-found codes are typed results (§
     transport.open(A);
     last().fail();
     await settle();
-    expect(transport.getState()).toEqual({ status: 'connecting', eventId: A });
+    expect(transport.getState()).toEqual({ status: 'unavailable', eventId: A });
     clock.advance(RECONNECT_BACKOFF_MS[0]);
     expect(streams).toHaveLength(2);
   });
