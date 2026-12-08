@@ -7,6 +7,8 @@ import {
   canCreate,
   checkImage,
   createBody,
+  detailsNeedDates,
+  detailsNeedDatesText,
   emptyForm,
   formOf,
   IMAGE_TYPES,
@@ -253,8 +255,9 @@ function CreateForm({ onCancel, onCreate }: { onCancel: () => void; onCreate: (f
   return (
     <form className={styles.form} onSubmit={submit}>
       <FormFields form={form} onChange={setForm} withOrganiser />
+      {detailsNeedDates(form, emptyForm) && <Notice tone="warn">{detailsNeedDatesText}</Notice>}
       <div className={styles.row}>
-        <Button type="submit" disabled={!canCreate(form) || busy}>
+        <Button type="submit" disabled={!canCreate(form) || busy || detailsNeedDates(form, emptyForm)}>
           Create
         </Button>
         <Button variant="secondary" onClick={onCancel}>
@@ -285,6 +288,7 @@ function EventCard({ event, onPatch, onSetOfficial, onIssueKey, onRevoke, onDele
   // An edit started on an earlier read is dropped when the event has changed under it.
   const form = edit.base === servedKey ? edit.form : served;
   const details = event.details.state === 'known' ? event.details.value : null;
+  const unsaved = detailsNeedDates(form, served);
 
   const pick = (file: File | undefined) => {
     if (!file) return;
@@ -302,14 +306,18 @@ function EventCard({ event, onPatch, onSetOfficial, onIssueKey, onRevoke, onDele
             <Badge variant={event.status === 'live' ? 'live' : 'default'}>{event.status}</Badge>
           </div>
           <div className={styles.meta}>
+            <div>
+              Event id: <code>{event.eventId}</code>
+            </div>
             <div>{event.organiserName}</div>
             <div>{details ? `${details.startDate} to ${details.endDate}` : 'dates not known'}</div>
             <div>Last push: {event.lastPushAt ?? 'no push yet'}</div>
           </div>
 
           <FormFields form={form} onChange={(next) => setEdit({ base: servedKey, form: next })} withOrganiser={false} />
+          {unsaved && <Notice tone="warn">{detailsNeedDatesText}</Notice>}
           <div>
-            <Button onClick={() => void onPatch(patchBody(form))} disabled={form.name.trim() === ''}>
+            <Button onClick={() => void onPatch(patchBody(form))} disabled={form.name.trim() === '' || unsaved}>
               Save changes
             </Button>
           </div>

@@ -23,6 +23,10 @@ export type ConnectionState =
   | { status: 'connecting'; eventId: string }
   | { status: 'live'; eventId: string; lastFrameAt: number }
   | { status: 'stale'; eventId: string; lastFrameAt: number | null }
+  /** The first load has failed and is repeated: the service does not answer. */
+  | { status: 'unavailable'; eventId: string }
+  /** A finished or official event, read once: no stream is held. */
+  | { status: 'read'; eventId: string }
   | { status: 'event-not-found'; eventId: string };
 
 export interface Transport {
@@ -86,7 +90,9 @@ export function createTransport(options: TransportOptions): Transport {
   function waiting(s: Session): ConnectionState {
     return s.shown
       ? { status: 'stale', eventId: s.eventId, lastFrameAt: s.lastFrameAt }
-      : { status: 'connecting', eventId: s.eventId };
+      : s.failures > 0
+        ? { status: 'unavailable', eventId: s.eventId }
+        : { status: 'connecting', eventId: s.eventId };
   }
 
   function endAttempt() {
@@ -111,8 +117,8 @@ export function createTransport(options: TransportOptions): Transport {
 
   function fail(s: Session) {
     endAttempt();
-    set(waiting(s));
     backOff(s);
+    set(waiting(s));
   }
 
   function backOff(s: Session) {
@@ -138,7 +144,10 @@ export function createTransport(options: TransportOptions): Transport {
       if (mine !== token || session !== s) return;
       s.probe = null;
       if (result.kind === 'not-found' && result.code === 'event-not-found') gone(s);
-      else backOff(s);
+      else {
+        backOff(s);
+        set(waiting(s));
+      }
     });
   }
 
@@ -224,6 +233,11 @@ export function createTransport(options: TransportOptions): Transport {
     a.hydrated = true;
     s.shown = true;
     s.failures = 0;
+    // A finished or official event is read once: no stream, no data age (as before the rebuild).
+    if (event.body.status === 'finished' || event.body.status === 'official') {
+      endAttempt();
+      return set({ status: 'read', eventId });
+    }
     set({ status: 'live', eventId, lastFrameAt: s.lastFrameAt ?? clock.now() });
   }
 

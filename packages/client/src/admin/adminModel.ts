@@ -92,3 +92,11 @@ export function patchBody(form: EventForm): AdminEventPatch {
 
 /** Whether the create form may be sent: an organiser and a name. */
 export const canCreate = (form: EventForm): boolean => form.organiserName.trim() !== '' && form.name.trim() !== '';
+
+/** Typed details that would not be sent: they need both dates (CONTRACTS 8.3). */
+export function detailsNeedDates(form: EventForm, served: EventForm): boolean {
+  if (form.startDate && form.endDate) return false;
+  return (['subtitle', 'venue', 'facility', 'startDate', 'endDate'] as const).some((f) => form[f] !== served[f]);
+}
+
+export const detailsNeedDatesText = 'Subtitle, venue and facility are saved only together with both dates; they are not saved yet.';

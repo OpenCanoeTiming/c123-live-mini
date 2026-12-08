@@ -47,13 +47,12 @@ function sendJsonNotFound(reply: FastifyReply): void {
  * app-wide 404 handler in place (see `fastify/lib/four-oh-four.js`). This
  * is acceptable because the handler explicitly forwards `/api/*` paths to
  * JSON 404, but it means no other code may call `setNotFoundHandler` after
- * this runs. The API and WebSocket routes must be registered on `app`
+ * this runs. The API routes must be registered on `app`
  * BEFORE calling this function.
  *
  * Key configuration:
  * - `wildcard: false` — disables the default `GET /*` handler that would
- *   otherwise conflict with `/api/*` routes and `@fastify/websocket`'s
- *   upgrade interception. With `wildcard: false` the plugin globs `dist`
+ *   otherwise conflict with `/api/*` routes. With `wildcard: false` the plugin globs `dist`
  *   at registration time and registers one explicit HEAD+GET route per
  *   file. Consequence: if a file in `dist` ever collides with an API
  *   route name (e.g. `dist/health`), Fastify throws at `ready()` time.

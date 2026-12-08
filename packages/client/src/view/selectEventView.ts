@@ -32,6 +32,8 @@ export type EventViewInput = {
   eventId: string;
   /** The race of the address, the spectator's choice; `null` = none. */
   addressPhaseId: string | null;
+  /** The race of the address did not exist when the page was first read: "Závod nenalezen". */
+  raceMissing?: boolean;
   state: EventState;
   connection: ConnectionState;
   dataView: DataView;
@@ -94,6 +96,7 @@ function header(state: EventState, calendarEntry: CalendarEntry | null): EventHe
 function connectionView(c: ConnectionState): ConnectionStateView {
   switch (c.status) {
     case 'live':
+    case 'read':
       return 'connected';
     case 'stale':
       return 'reconnecting';
@@ -169,7 +172,7 @@ export function selectEventView(input: EventViewInput): EventDetailViewModel {
     page: 'loading',
     error: null,
     header: null,
-    live: true,
+    live: connection.status !== 'read',
     connectionState: connectionView(connection),
     hasConnected: connection.status === 'live' || connection.status === 'stale',
     receivedAt: connection.status === 'live' || connection.status === 'stale' ? connection.lastFrameAt : null,
@@ -190,9 +193,20 @@ export function selectEventView(input: EventViewInput): EventDetailViewModel {
       error: { title: 'Závod nenalezen', description: 'Požadovaný závod nebyl nalezen.' },
     };
   }
+  if (ofThisEvent && connection.status === 'unavailable') {
+    // The first load went unanswered (the transport repeats it; the page returns when it succeeds).
+    return {
+      ...base,
+      page: 'error',
+      error: { title: 'Nepodařilo se načíst závod', description: 'Služba neodpovídá. Zkuste to za chvíli znovu.' },
+    };
+  }
   const ready =
-    ofThisEvent && (connection.status === 'live' || connection.status === 'stale') && state.eventId === eventId && state.event !== null;
+    ofThisEvent && (connection.status === 'live' || connection.status === 'stale' || connection.status === 'read') && state.eventId === eventId && state.event !== null;
   if (!ready) return base;
+  if (input.raceMissing) {
+    return { ...base, page: 'error', error: { title: 'Závod nenalezen', description: 'Požadovaný závod nebyl nalezen.' } };
+  }
 
   const rounds = listedRounds(state);
   const open = openPhase(state, input.addressPhaseId);

@@ -73,6 +73,7 @@ function rider(input: OnCourseInput, a: Attempt, status: AttemptStatus): OnCours
     time: null,
     total: null,
     gates: Array.isArray(gates) ? gates : undefined,
+    rank: a.placement.state === 'known' && a.placement.value.rank !== null ? a.placement.value.rank : undefined,
     favorite: e && input.isFavorite ? input.isFavorite(e.entryId) : undefined,
   };
   if (outcome?.kind === 'running') {

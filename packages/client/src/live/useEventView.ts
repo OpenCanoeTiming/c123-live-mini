@@ -6,18 +6,19 @@
  * the Clock at their receipt, and the view is re-evaluated every `TICK_MS`
  * while anyone is on the on-course list (CO L121).
  */
-import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useLocation } from 'wouter';
 import { useClock } from '@czechcanoe/rvp-design-system';
 import type { EventStore } from '../store/eventStore';
 import type { Transport } from '../transport/handshake';
 import type { EventDetailViewModel } from '../shell/EventDetailView';
-import type { DataView } from '../utils/dataView';
+import { isPerRaceView, type DataView } from '../utils/dataView';
 import type { ViewMode } from '../components/ResultList';
 import { selectEventView, type CalendarEntry, type TableInput } from '../view/selectEventView';
 import { listedRounds, roundForClass, roundForDay } from '../view/navigation';
 import { racePath } from '../view/programme';
 import { createReceiptBook } from '../view/runningTime';
+import { branding } from '../config/branding';
 import { favouriteEntry } from '../view/favourites';
 import { TICK_MS } from '../view/livePolicy';
 import { useFavourites } from './useFavourites';
@@ -96,11 +97,22 @@ export function useEventView(
     [catId, query, favourites.showOnly, viewMode, expandedRows],
   );
 
+  // A race of the address that is not there when the event is first read is "not found"; one that
+  // disappears later falls back silently (view/navigation).
+  const addressKey = `${eventId}/${raceId ?? ''}`;
+  const [checked, setChecked] = useState<{ key: string; missing: boolean } | null>(null);
+  const hasEvent = state.eventId === eventId && state.event !== null && connection.status !== 'idle';
+  if (hasEvent && raceId !== undefined && checked?.key !== addressKey) {
+    setChecked({ key: addressKey, missing: !state.phases.has(raceId) });
+  }
+  const raceMissing = checked?.key === addressKey && checked.missing;
+
   const view = useMemo(
     () =>
       selectEventView({
         eventId,
         addressPhaseId: raceId ?? null,
+        raceMissing,
         state,
         connection,
         dataView,
@@ -113,6 +125,7 @@ export function useEventView(
     [
       eventId,
       raceId,
+      raceMissing,
       state,
       connection,
       dataView,
@@ -125,6 +138,26 @@ export function useEventView(
       calendarEntry,
     ],
   );
+
+  // The tab names the event.
+  const title = view.header?.title;
+  useEffect(() => {
+    if (!title) return;
+    document.title = `${title} — ${branding.appName}`;
+    return () => {
+      document.title = branding.appName;
+    };
+  }, [title]);
+
+  // A freshly opened race with a start list and no result opens on the start list (as before).
+  const shownRace = view.selection.raceId;
+  const autoView: DataView | null = view.page !== 'ready' ? null : view.results.kind === 'list' ? 'results' : view.startlist ? 'startlist' : null;
+  const autoRef = useRef(autoView);
+  autoRef.current = autoView;
+  useEffect(() => {
+    const next = autoRef.current;
+    if (next !== null) setDataView((prev) => (isPerRaceView(prev) ? next : prev));
+  }, [shownRace]);
 
   const currentKey = `${dataView}|${view.selection.classId ?? ''}|${view.selection.catId ?? ''}`;
   useEffect(() => setSearchKey(currentKey), [currentKey]);

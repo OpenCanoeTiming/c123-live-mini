@@ -442,7 +442,7 @@ curl -sS -X DELETE "$URL/admin/v1/events/<eventId>/keys/<keyId>" -H "X-Master-Ke
 
 **Create an event on the page.** The same steps as above, without `curl`: open `$URL/#/admin`. No public page links to it, and it is loaded on demand, so the spectators' bundle does not carry it. It asks for the master credential (one of the service's `MASTER_PASSWORDS`); the password is kept in the memory of that tab only, sent as `X-Master-Key`, and gone on reload. A `401` shows "wrong password" and nothing of the page.
 
-1. "Create event": organiser, name, and optionally subtitle, venue, facility, start and end date (`YYYY-MM-DD`, both or none) and the birth-date setting; "Create".
+1. "Create event": organiser, name, and optionally subtitle, venue, facility, start and end date (`YYYY-MM-DD`, both or none; without both dates the subtitle, venue and facility are not saved, and the page says so and does not send them) and the birth-date setting; "Create".
 2. The dialog that opens shows the event's key once, with a "Copy" button. Save it in the bridge before closing the dialog: closing it removes the key from the page, and the list shows keys by `keyId` only. A lost key is replaced with "Issue key" and "Revoke" on the old one.
 3. On the event's card: change the name and details ("Save changes"), set the state ("Set state"; `official` asks for a confirmation), pick an image (PNG, JPEG or WebP, at most 512 KiB; checked in the page and again by the service) or "Remove image".
 4. "Revoke" on a key and "Delete event" each ask for a confirmation that names the event.
