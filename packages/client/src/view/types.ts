@@ -96,11 +96,6 @@ export interface StartlistRowView {
   favorite?: boolean;
   /** Formatted start times: one per row, or run 1 and run 2 of a merged BR start list. */
   starts: string[];
-  /**
-   * Birth data as served (CO L322): a date, a year, or `null`. Carried, not drawn: today's
-   * table shows no birth data and #277 choice 10 adds it nowhere new.
-   */
-  birth?: string | null;
 }
 
 export interface StartlistView {
