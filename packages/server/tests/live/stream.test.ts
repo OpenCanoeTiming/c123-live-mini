@@ -28,6 +28,7 @@ import { provisionEvent, type BirthDatePublication, type ProvisionedEvent } from
 const T0 = Date.parse('2026-09-15T10:00:00.000Z')
 const AT = '2026-09-15T09:59:00.000Z'
 const HEARTBEAT_MS = 15_000
+const MASTER = 'master-secret-for-tests'
 
 interface FakeClock extends Clock {
   advance(ms: number): void
@@ -248,7 +249,7 @@ describe('public stream', () => {
     app = Fastify({ logger: false })
     clock = fakeClock()
     counting = countingBus()
-    registerLive(app, { db, bus: counting.bus, clock })
+    registerLive(app, { db, bus: counting.bus, clock, masterPasswords: [MASTER] })
     event = await provisionEvent(db, { organiserName: 'TJ Slalom Praha', name: 'Jarní pohár' })
     base = await app.listen({ port: 0, host: '127.0.0.1' })
     streams = []
@@ -386,6 +387,53 @@ describe('public stream', () => {
     } finally {
       await late.close()
     }
+  })
+
+  describe('a change of the birth-date publication while a stream is open', () => {
+    const setting = async (eventId: string, birthDatePublication: BirthDatePublication): Promise<void> => {
+      const res = await app.inject({
+        method: 'PATCH',
+        url: `/admin/v1/events/${eventId}`,
+        headers: { 'x-master-key': MASTER, 'content-type': 'application/json' },
+        payload: JSON.stringify({ birthDatePublication }),
+      })
+      expect(res.statusCode, res.body).toBe(200)
+    }
+    const nextMembers = async (s: Stream): Promise<PublicPerson[]> => {
+      const m = (await s.until((x) => x.type === 'entry.updated')) as { fields: Partial<PublicEntry> }
+      return m.fields.members?.state === 'known' ? m.fields.members.value : []
+    }
+
+    it("applies 'none' to the next message of a stream opened under 'full'", async () => {
+      const ev = await provision('full')
+      const s = await stream(ev.eventId)
+      await pushed(put(ev.key, 'entries/e12', entryBody()))
+      expect((await nextMembers(s))[0].birthDate).toBe('2008-04-01')
+      await setting(ev.eventId, 'none')
+      await pushed(put(ev.key, 'entries/e13', entryBody()))
+      const [person] = await nextMembers(s)
+      expect(person).not.toHaveProperty('birthDate')
+      expect(person).not.toHaveProperty('birthYear')
+    })
+
+    it("applies 'year' to the next message of a stream opened under 'full'", async () => {
+      const ev = await provision('full')
+      const s = await stream(ev.eventId)
+      await setting(ev.eventId, 'year')
+      await pushed(put(ev.key, 'entries/e12', entryBody()))
+      const [person] = await nextMembers(s)
+      expect(person).not.toHaveProperty('birthDate')
+      expect(person.birthYear).toBe(2008)
+    })
+
+    it('leaves the streams of another event as they were', async () => {
+      const ev = await provision('full')
+      const other = await provision('full')
+      const s = await stream(other.eventId)
+      await setting(ev.eventId, 'none')
+      await pushed(put(other.key, 'entries/e12', entryBody()))
+      expect((await nextMembers(s))[0].birthDate).toBe('2008-04-01')
+    })
   })
 
   describe('public shapes', () => {
