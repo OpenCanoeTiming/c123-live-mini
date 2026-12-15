@@ -35,6 +35,14 @@ export const CALENDAR_REFRESH_MS = 60_000;
  */
 export const PROBE_TIMEOUT_MS = 10_000;
 
+/**
+ * Every read of the public API (the handshake's and the calendar's) is given up after this
+ * long and counts as a failed read. Chosen for a spectator on a slow mobile connection
+ * loading a big event, not for a LAN: longer than a heartbeat interval, shorter than the
+ * wait a user accepts before reloading.
+ */
+export const READ_TIMEOUT_MS = 20_000;
+
 /** The tick period of the display-lifetime rules. */
 export const TICK_MS = 1_000;
 

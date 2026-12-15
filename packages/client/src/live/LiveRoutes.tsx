@@ -47,6 +47,10 @@ function SiteRoutes({ store, transport, calendar }: { store: EventStore; transpo
     });
   }, [load]);
 
+  const refresh = useCallback(() => {
+    load().catch(() => {}); // a failed re-read keeps the last calendar
+  }, [load]);
+
   const entryOf = (eventId: string) => events?.find((e) => e.eventId === eventId) ?? null;
 
   return (
@@ -68,7 +72,7 @@ function SiteRoutes({ store, transport, calendar }: { store: EventStore; transpo
             transport={transport}
             calendarEntry={entryOf(p.eventId)}
             readCalendar={events === null ? readOnce : null}
-            refreshCalendar={load}
+            refreshCalendar={refresh}
           />
         )}
       </Route>
@@ -80,7 +84,7 @@ function SiteRoutes({ store, transport, calendar }: { store: EventStore; transpo
             transport={transport}
             calendarEntry={entryOf(p.eventId)}
             readCalendar={events === null ? readOnce : null}
-            refreshCalendar={load}
+            refreshCalendar={refresh}
           />
         )}
       </Route>
@@ -117,7 +121,7 @@ export function NetworkRoutes() {
   const live = useMemo(() => {
     const store = createEventStore();
     const transport = createTransport({ fetch: browserFetch, openStream: browserStream, clock, store });
-    const api = createPublicApi({ fetch: browserFetch });
+    const api = createPublicApi({ fetch: browserFetch, clock });
     return { store, transport, calendar: () => api.listEvents() };
   }, [clock]);
   return <SiteRoutes store={live.store} transport={live.transport} calendar={live.calendar} />;

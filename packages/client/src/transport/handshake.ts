@@ -77,7 +77,7 @@ function oks<T>(results: ReadResult<T>[]): T[] {
 
 export function createTransport(options: TransportOptions): Transport {
   const { fetch, openStream, clock, store, baseUrl = '' } = options;
-  const api = createPublicApi({ fetch, baseUrl });
+  const api = createPublicApi({ fetch, baseUrl, clock });
   const listeners = new Set<() => void>();
   let state: ConnectionState = { status: 'idle' };
   let session: Session | null = null;
