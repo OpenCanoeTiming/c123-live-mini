@@ -118,6 +118,31 @@ type TableArea = Pick<
 > & { onCourse: Omit<EventDetailViewModel['onCourse'], 'isOpen'> };
 
 /**
+ * The on-course part of the table area. It is the only part that follows the Clock (`live.now`),
+ * so the event page computes it apart from the rest, on each tick.
+ */
+export function onCourseArea(
+  state: EventState | null,
+  input: Pick<EventViewInput, 'live' | 'favourites' | 'connection' | 'calendarEntry'> | undefined,
+  receivedAt: number | null,
+): TableArea['onCourse'] {
+  const onCourse =
+    state && input?.live && input.calendarEntry?.status === 'live' && input.calendarEntry.receiving
+      ? selectOnCourse({ state, receipts: input.live.receipts, now: input.live.now, isFavorite: input.favourites?.isFavorite })
+      : null;
+  return onCourse
+    ? {
+        riders: onCourse.riders,
+        ...(onCourse.phaseLabel ? { phaseLabel: onCourse.phaseLabel } : {}),
+        asOf: onCourse.asOf,
+        receivedAt,
+        stale: input?.connection.status === 'stale',
+        started: onCourse.started,
+      }
+    : { riders: [], receivedAt: null, stale: false, started: 0 };
+}
+
+/**
  * The table area: results, categories and start list of the open race from
  * the store, the on-course panel and the favourites. The run details come
  * with the race (#277 choice 16), so nothing is ever loading. When the
@@ -132,10 +157,6 @@ function tableArea(
   receivedAt: number | null,
   input?: Pick<EventViewInput, 'live' | 'favourites' | 'connection' | 'calendarEntry'>,
 ): { area: TableArea; catId: string | null } {
-  const onCourse =
-    state && input?.live && input.calendarEntry?.status === 'live' && input.calendarEntry.receiving
-      ? selectOnCourse({ state, receipts: input.live.receipts, now: input.live.now, isFavorite: input.favourites?.isFavorite })
-      : null;
   const selected = state && open !== null ? selectResults(state, open, table) : null;
   const area: TableArea = {
     race: 'success',
@@ -146,16 +167,7 @@ function tableArea(
     expandedRows: table.expandedRows,
     detailedLoading: new Set(),
     favorites: { showOnly: table.showOnlyFavorites, count: input?.favourites?.count ?? 0 },
-    onCourse: onCourse
-      ? {
-          riders: onCourse.riders,
-          ...(onCourse.phaseLabel ? { phaseLabel: onCourse.phaseLabel } : {}),
-          asOf: onCourse.asOf,
-          receivedAt,
-          stale: input?.connection.status === 'stale',
-          started: onCourse.started,
-        }
-      : { riders: [], receivedAt: null, stale: false, started: 0 },
+    onCourse: onCourseArea(state, input, receivedAt),
   };
   return { area, catId: selected?.catId ?? null };
 }

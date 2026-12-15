@@ -1,4 +1,4 @@
-import { useCallback, useMemo, type ReactNode } from 'react';
+import { memo, useCallback, useMemo, type ReactNode } from 'react';
 import {
   DataAge,
   EmptyState,
@@ -67,7 +67,7 @@ const EMPTY_SET = new Set<string>();
  * ResultsTable whose expanded rows show a RunDetail. Presentational: rows and
  * details come as view types (view/types.ts), all state from the page.
  */
-export function ResultList({
+function ResultListImpl({
   view,
   selectedCatId = null,
   expandedRows = EMPTY_SET,
@@ -202,3 +202,6 @@ export function ResultList({
     </ResultsPanel>
   );
 }
+
+/** Re-rendered only when a prop changes, so that a Clock tick leaves it alone (#365). */
+export const ResultList = memo(ResultListImpl);

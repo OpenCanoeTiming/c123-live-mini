@@ -14,7 +14,7 @@ import type { Transport } from '../transport/handshake';
 import type { EventDetailViewModel } from '../shell/EventDetailView';
 import { isPerRaceView, type DataView } from '../utils/dataView';
 import type { ViewMode } from '../components/ResultList';
-import { selectEventView, type CalendarEntry, type TableInput } from '../view/selectEventView';
+import { onCourseArea, selectEventView, type CalendarEntry, type TableInput } from '../view/selectEventView';
 import { listedRounds, roundForClass, roundForDay } from '../view/navigation';
 import { racePath } from '../view/programme';
 import { createReceiptBook } from '../view/runningTime';
@@ -107,7 +107,8 @@ export function useEventView(
   }
   const raceMissing = checked?.key === addressKey && checked.missing;
 
-  const view = useMemo(
+  // Everything but the on-course list is computed without the Clock, so a tick does not touch it.
+  const base = useMemo(
     () =>
       selectEventView({
         eventId,
@@ -118,25 +119,32 @@ export function useEventView(
         dataView,
         onCourseOpen,
         table,
-        live: { receipts, now: viewNow },
         favourites: { isFavorite: favourites.isFavorite, count: favourites.count },
         calendarEntry,
       }),
-    [
-      eventId,
-      raceId,
-      raceMissing,
-      state,
-      connection,
-      dataView,
-      onCourseOpen,
-      table,
-      receipts,
-      viewNow,
-      favourites.isFavorite,
-      favourites.count,
-      calendarEntry,
-    ],
+    [eventId, raceId, raceMissing, state, connection, dataView, onCourseOpen, table, favourites.isFavorite, favourites.count, calendarEntry],
+  );
+  const view = useMemo<EventDetailViewModel>(
+    () =>
+      base.page === 'ready'
+        ? {
+            ...base,
+            onCourse: {
+              ...onCourseArea(
+                state,
+                {
+                  live: { receipts, now: viewNow },
+                  favourites: { isFavorite: favourites.isFavorite, count: favourites.count },
+                  connection,
+                  calendarEntry,
+                },
+                base.receivedAt,
+              ),
+              isOpen: onCourseOpen,
+            },
+          }
+        : base,
+    [base, state, receipts, viewNow, favourites.isFavorite, favourites.count, connection, calendarEntry, onCourseOpen],
   );
 
   // The tab names the event.

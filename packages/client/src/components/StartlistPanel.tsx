@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import { EmptyState, FavoritesToggle, ResultsPanel, SearchInput } from '@czechcanoe/rvp-design-system';
 import type { StartlistView } from '../view/types';
 import { StartlistTable } from './StartlistTable';
@@ -25,7 +26,7 @@ interface StartlistPanelProps {
  * favourites), the table, and "Zobrazeno N z M" while a filter is on. A filter
  * that matches nobody keeps the toolbar, so it can be cleared in place.
  */
-export function StartlistPanel({
+function StartlistPanelImpl({
   view,
   total,
   filtered,
@@ -81,3 +82,6 @@ export function StartlistPanel({
     </ResultsPanel>
   );
 }
+
+/** Re-rendered only when a prop changes, so that a Clock tick leaves it alone (#365). */
+export const StartlistPanel = memo(StartlistPanelImpl);

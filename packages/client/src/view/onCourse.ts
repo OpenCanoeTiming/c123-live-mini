@@ -66,7 +66,7 @@ function rider(input: OnCourseInput, a: Attempt, status: AttemptStatus): OnCours
   const onCourse = status === 'on-course';
   const base: OnCourseRiderView = {
     key: a.attemptId,
-    bib: Number(a.bib),
+    bib: /^\d+$/.test(a.bib) ? Number(a.bib) : a.bib,
     name: e?.displayName.state === 'known' ? e.displayName.value : '—',
     club: e?.club.state === 'known' ? e.club.value : undefined,
     running: false,
