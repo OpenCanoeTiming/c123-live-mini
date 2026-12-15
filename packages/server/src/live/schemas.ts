@@ -173,9 +173,15 @@ export const classificationPutSchema = z.strictObject({
   asOf: timestamp,
 })
 
+/** An `attemptId` is `${phaseId}:${bib}` (CONTRACTS §2): a non-empty phaseId, a ':' and a non-empty bib. */
+const attemptId = z.string().refine((value) => {
+  const cut = value.lastIndexOf(':')
+  return cut > 0 && cut < value.length - 1
+}, 'not phaseId:bib')
+
 export const onCoursePutSchema = z.strictObject({
-  attemptIds: z.array(id),
-  featuredByUpstream: id.nullable(),
+  attemptIds: z.array(attemptId),
+  featuredByUpstream: attemptId.nullable(),
 })
 
 // The master routes' bodies (CONTRACTS §8.1). `details` is set whole, both dates required (§8.3).
