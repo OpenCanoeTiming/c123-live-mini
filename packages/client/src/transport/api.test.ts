@@ -87,6 +87,30 @@ describe('calendar: listEvents pages with cursor until nextCursor is null (§8.4
   });
 });
 
+describe('calendar: paging ends where the server stops giving anything new (#365)', () => {
+  const page = (events: string[], nextCursor: string | null | undefined) => ({ asOfSeq: 1, events: events.map(summary), nextCursor });
+  const serve = (answer: (cursor: string | null) => unknown) => {
+    let reads = 0;
+    const { fetch, urls } = fakeFetch((url) => {
+      // A paging that does not end would never return: fail the read instead of hanging the suite.
+      if (++reads > 20) throw new Error('paged for ever');
+      return respond(200, answer(new URL(url, 'http://x').searchParams.get('cursor')));
+    });
+    return { fetch, urls };
+  };
+
+  it.each([
+    ['a cursor that repeats', (c: string | null) => (c === null ? page(['e1'], 'c1') : c === 'c1' ? page(['e2'], 'c1') : page(['e9'], null)), ['e1', 'e2']],
+    ['a page with nothing new', (c: string | null) => (c === null ? page(['e1', 'e2'], 'c1') : page(['e1', 'e2'], 'c2')), ['e1', 'e2']],
+    ['a page without nextCursor', (c: string | null) => (c === null ? page(['e1'], 'c1') : page(['e2'], undefined)), ['e1', 'e2']],
+  ])('%s ends the paging with what was read', async (_name, answer, ids) => {
+    const { fetch, urls } = serve(answer);
+    const result = await createPublicApi({ fetch }).listEvents();
+    expect(result).toEqual({ kind: 'ok', body: ids.map(summary) });
+    expect(urls.length).toBeLessThanOrEqual(3);
+  });
+});
+
 describe('errors: only error.code is read (§1.4; CO L32, L310)', () => {
   it('turns the three not-found codes into typed results', async () => {
     const reads: string[] = [];

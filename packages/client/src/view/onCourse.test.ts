@@ -37,6 +37,14 @@ function play(raw: unknown) {
   return { h, view, rider, shown };
 }
 
+describe('a bib that is not a number (#365)', () => {
+  it('is shown as it is, never as NaN, and a numeric one stays a number', () => {
+    const raw = JSON.parse(JSON.stringify(splitHold).replace(/"bib":\s*"1"/g, '"bib": "T1"').replace(/K1M_BR1:1"/g, 'K1M_BR1:T1"'));
+    const { view } = play(raw);
+    expect(view().riders.map((r) => r.bib)).toEqual([2, 3, 'T1']);
+  });
+});
+
 describe('who is listed', () => {
   it('lists the set in the pushed order, never by courseOrder or bib, and features the first', () => {
     const { view } = play(splitHold);

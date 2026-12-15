@@ -5,12 +5,14 @@
  * The fake answers the master routes of CONTRACTS 8.1 and 8.3 with the master credential `PASSWORD`.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { AdminEvent } from '@opencanoetiming/c123-contract';
 import { AdminPage } from './AdminPage';
 import { IMAGE_LIMIT } from './adminModel';
 import type { AdminFetch } from './adminApi';
+import { ClockProvider, createTestClock } from '@czechcanoe/rvp-design-system';
+import { READ_TIMEOUT_MS } from '../view/livePolicy';
 
 afterEach(() => {
   cleanup();
@@ -103,7 +105,7 @@ function fakeService(initial: AdminEvent[]) {
     }
     return Promise.resolve(reply(404, { error: { code: 'event-not-found', message: 'no' } }));
   };
-  return { fetch, calls, state, mutations: () => calls.filter((c) => c.method !== 'GET') };
+  return { fetch, calls, state, events, mutations: () => calls.filter((c) => c.method !== 'GET') };
 }
 
 async function signIn(fetch: AdminFetch, user = userEvent.setup()) {
@@ -476,5 +478,39 @@ describe('the organiser and the birth-date setting (#356)', () => {
     expect(screen.getByText(/validation-failed/)).toHaveTextContent(/does not match the resource/);
     // No second read was taken, so the card still shows what was last read, not the unsaved word.
     expect(service.calls.filter((c) => c.method === 'GET')).toHaveLength(1);
+  });
+});
+
+describe('what the page does not hide (#365)', () => {
+  it('shows on the sign-in form why a sign-in failed for a reason other than the password', async () => {
+    const fetch: AdminFetch = () => Promise.resolve({ ok: false, status: 500, json: () => Promise.resolve(null) });
+    await signIn(fetch);
+    expect(await screen.findByText('The service refused the request (500).')).toBeInTheDocument();
+    expect(screen.getByLabelText('Password')).toBeInTheDocument();
+  });
+
+  it('shows the State of the event as the newest read gives it', async () => {
+    const service = fakeService([adminEvent('evt_a', 'Jarní slalom'), adminEvent('evt_b', 'Podzimní slalom')]);
+    const user = await signIn(service.fetch);
+    await screen.findByRole('article', { name: 'Jarní slalom' });
+    expect(within(card('Jarní slalom')).getByLabelText('State')).toHaveValue('upcoming');
+    service.events.get('evt_a')!.status = 'live'; // changed by the server's own rules, not from this page
+    await user.click(within(card('Podzimní slalom')).getByRole('button', { name: 'Issue key' })); // any change re-reads the list
+    await waitFor(() => expect(within(card('Jarní slalom')).getByLabelText('State')).toHaveValue('live'));
+  });
+
+  it('says it could not load when the list is not answered within the read limit', async () => {
+    const clock = createTestClock({ now: 0 });
+    const hang: AdminFetch = () => new Promise(() => {});
+    render(
+      <ClockProvider clock={clock}>
+        <AdminPage fetch={hang} />
+      </ClockProvider>,
+    );
+    const user = userEvent.setup({ advanceTimers: (ms) => clock.advance(ms) });
+    await user.type(screen.getByLabelText('Password'), PASSWORD);
+    await user.click(screen.getByRole('button', { name: 'Sign in' }));
+    act(() => clock.advance(READ_TIMEOUT_MS));
+    expect(await screen.findByText('The service did not answer.')).toBeInTheDocument();
   });
 });
