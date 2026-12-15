@@ -13,7 +13,7 @@ import type { LiveContext } from './plugin.js'
 import { deleteEvent, issueKey, operatorDetails, provisionEvent, revokeKeyById, UnknownOrganiserError } from './provision.js'
 import { adminEventCreateSchema, adminEventPatchSchema, validateBody } from './schemas.js'
 import type { LiveStoreReader } from './store.js'
-import { endStreams } from './stream.js'
+import { applyBirthDatePublication, endStreams } from './stream.js'
 
 // The master routes (CONTRACTS §8.1) under `/admin/v1`, every one behind the master credential:
 // create, list, read, change and delete events, issue and revoke their keys. A key is in clear only
@@ -102,6 +102,7 @@ export function registerAdmin(app: FastifyInstance, ctx: LiveContext, masterPass
         return adminEvent(tx, eventId)
       })
       if (!event) return notFound(reply)
+      if (birthDatePublication !== undefined) applyBirthDatePublication(ctx, eventId, event.birthDatePublication)
       return { event } satisfies AdminEventResponse
     })
 
