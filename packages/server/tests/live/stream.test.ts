@@ -242,6 +242,7 @@ describe('public stream', () => {
   let base: string
   let event: ProvisionedEvent
   let streams: Stream[]
+  let live: ReturnType<typeof registerLive>
 
   beforeEach(async () => {
     db = createDatabase(':memory:')
@@ -249,7 +250,7 @@ describe('public stream', () => {
     app = Fastify({ logger: false })
     clock = fakeClock()
     counting = countingBus()
-    registerLive(app, { db, bus: counting.bus, clock, masterPasswords: [MASTER] })
+    live = registerLive(app, { db, bus: counting.bus, clock, masterPasswords: [MASTER] })
     event = await provisionEvent(db, { organiserName: 'TJ Slalom Praha', name: 'Jarní pohár' })
     base = await app.listen({ port: 0, host: '127.0.0.1' })
     streams = []
@@ -424,6 +425,32 @@ describe('public stream', () => {
       const [person] = await nextMembers(s)
       expect(person).not.toHaveProperty('birthDate')
       expect(person.birthYear).toBe(2008)
+    })
+
+    it('applies a change made while the stream is still reading the event', async () => {
+      const ev = await provision('full')
+      // The stream's event read is held back: it returns the value read before the change.
+      const read = live.store.getEvent.bind(live.store)
+      let release!: () => void
+      const gate = new Promise<void>((resolve) => (release = resolve))
+      let held!: () => void
+      const reading = new Promise<void>((resolve) => (held = resolve))
+      live.store.getEvent = async (eventId) => {
+        const record = await read(eventId)
+        live.store.getEvent = read
+        held()
+        await gate
+        return record
+      }
+      const opening = stream(ev.eventId)
+      await reading
+      await setting(ev.eventId, 'none')
+      release()
+      const s = await opening
+      await pushed(put(ev.key, 'entries/e12', entryBody()))
+      const [person] = await nextMembers(s)
+      expect(person).not.toHaveProperty('birthDate')
+      expect(person).not.toHaveProperty('birthYear')
     })
 
     it('leaves the streams of another event as they were', async () => {
