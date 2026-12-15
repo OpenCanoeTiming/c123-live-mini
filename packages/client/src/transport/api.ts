@@ -5,6 +5,8 @@
  * typed results, a network error is its own kind. Of an error body only
  * `error.code` is read (§1.4).
  */
+import type { Clock } from '@czechcanoe/rvp-design-system';
+import { READ_TIMEOUT_MS } from '../view/livePolicy';
 import type {
   ErrorCode,
   PublicAttemptsResponse,
@@ -59,19 +61,47 @@ export function eventPath(eventId: string): string {
   return `/public/events/${encodeURIComponent(eventId)}`;
 }
 
-export function createPublicApi(options: { fetch: FetchLike; baseUrl?: string }): PublicApi {
-  const { fetch, baseUrl = '' } = options;
+/**
+ * With a `clock`, every read has a time limit (`READ_TIMEOUT_MS`): one that passes it is aborted
+ * and is a `network` result, like any read that gets no answer.
+ */
+export function createPublicApi(options: { fetch: FetchLike; baseUrl?: string; clock?: Clock }): PublicApi {
+  const { fetch, baseUrl = '', clock } = options;
 
-  async function read<T>(path: string, signal?: AbortSignal): Promise<ReadResult<T>> {
+  function read<T>(path: string, signal?: AbortSignal): Promise<ReadResult<T>> {
+    if (!clock) return readOnce<T>(path, signal);
+    const limit = new AbortController();
+    const forward = () => limit.abort();
+    if (signal?.aborted) forward();
+    signal?.addEventListener('abort', forward);
+    let timer: ReturnType<Clock['setTimeout']> | undefined;
+    const timedOut = new Promise<ReadResult<T>>((resolve) => {
+      timer = clock.setTimeout(() => {
+        limit.abort();
+        resolve({ kind: 'network' });
+      }, READ_TIMEOUT_MS);
+    });
+    return Promise.race([readOnce<T>(path, limit.signal), timedOut]).finally(() => {
+      if (timer !== undefined) clock.clearTimeout(timer);
+      signal?.removeEventListener('abort', forward);
+    });
+  }
+
+  async function readOnce<T>(path: string, signal?: AbortSignal): Promise<ReadResult<T>> {
     let response: FetchResponse;
     let body: unknown;
+    let json = true;
     try {
       response = await fetch(baseUrl + path, { signal, headers: { Accept: 'application/json' } });
-      body = await response.json().catch(() => null);
+      body = await response.json().catch(() => {
+        json = false;
+        return null;
+      });
     } catch {
       return { kind: 'network' };
     }
-    if (response.ok) return { kind: 'ok', body: body as T };
+    // A 2xx whose body is not JSON (a proxy's page) is a failed read, not a success with nothing in it.
+    if (response.ok) return json ? { kind: 'ok', body: body as T } : { kind: 'failed', status: response.status, code: null };
     const code = errorCode(body);
     if (response.status === 404 && code !== null && NOT_FOUND.has(code)) {
       return { kind: 'not-found', code: code as NotFoundCode };
