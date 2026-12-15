@@ -26,7 +26,7 @@ import type { EventSourceLike } from './stream';
 import { createTransport, type Transport } from './handshake';
 import { HEARTBEAT_INTERVAL_MS, RECONNECT_BACKOFF_MS, STALE_AFTER_MS } from './liveness';
 import { createReceiptBook, shownRunning } from '../view/runningTime';
-import { PROBE_TIMEOUT_MS, TICK_MS } from '../view/livePolicy';
+import { PROBE_TIMEOUT_MS, READ_TIMEOUT_MS, TICK_MS } from '../view/livePolicy';
 
 // ---------------------------------------------------------------- fakes
 
@@ -636,6 +636,23 @@ describe('a response or a probe the client cannot use does not leave the page st
     clock.advance(1);
     await settle();
     expect(transport.getState().status).toBe('stale');
+    clock.advance(RECONNECT_BACKOFF_MS[0]);
+    expect(streams).toHaveLength(2);
+  });
+
+  it('a hydration read that never answers while heartbeats keep coming: the attempt fails and is repeated', async () => {
+    setup(routesOf(A));
+    server.hold();
+    transport.open(A);
+    last().open();
+    await settle();
+    expect(transport.getState()).toEqual({ status: 'connecting', eventId: A });
+    for (let elapsed = 0; elapsed < READ_TIMEOUT_MS; elapsed += HEARTBEAT_INTERVAL_MS / 3) {
+      last().send(heartbeat);
+      clock.advance(Math.min(HEARTBEAT_INTERVAL_MS / 3, READ_TIMEOUT_MS - elapsed));
+    }
+    await settle();
+    expect(transport.getState()).toEqual({ status: 'unavailable', eventId: A });
     clock.advance(RECONNECT_BACKOFF_MS[0]);
     expect(streams).toHaveLength(2);
   });

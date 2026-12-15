@@ -6,6 +6,8 @@
  */
 import { describe, expect, it } from 'vitest';
 import type { ErrorEnvelope, PublicEventsResponse, PublicEventSummary } from '@opencanoetiming/c123-contract';
+import { createTestClock } from '@czechcanoe/rvp-design-system';
+import { READ_TIMEOUT_MS } from '../view/livePolicy';
 import { createPublicApi, type FetchLike, type FetchResponse } from './api';
 
 function summary(eventId: string): PublicEventSummary {
@@ -169,5 +171,34 @@ describe('a 2xx whose body is not JSON is a failed read (#364)', () => {
   it('on the calendar read, the first page', async () => {
     const { fetch } = fakeFetch(() => html());
     expect(await createPublicApi({ fetch }).listEvents()).toEqual({ kind: 'failed', status: 200, code: null });
+  });
+});
+
+describe('a read that never answers has a time limit (#364)', () => {
+  const hang: FetchLike = () => new Promise(() => {});
+
+  it('the calendar read is a network failure after READ_TIMEOUT_MS on the Clock', async () => {
+    const clock = createTestClock({ now: 0 });
+    const result = createPublicApi({ fetch: hang, clock }).listEvents();
+    clock.advance(READ_TIMEOUT_MS - 1);
+    let settled = false;
+    void result.then(() => (settled = true));
+    await Promise.resolve();
+    expect(settled).toBe(false);
+    clock.advance(1);
+    expect(await result).toEqual({ kind: 'network' });
+  });
+
+  it('aborts the request it gave up on', async () => {
+    const clock = createTestClock({ now: 0 });
+    let signal: AbortSignal | undefined;
+    const fetch: FetchLike = (_url, init) => {
+      signal = init?.signal;
+      return new Promise(() => {});
+    };
+    const result = createPublicApi({ fetch, clock }).event('e1');
+    clock.advance(READ_TIMEOUT_MS);
+    await result;
+    expect(signal?.aborted).toBe(true);
   });
 });
