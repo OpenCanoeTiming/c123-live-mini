@@ -26,7 +26,7 @@ import type { EventSourceLike } from './stream';
 import { createTransport, type Transport } from './handshake';
 import { HEARTBEAT_INTERVAL_MS, RECONNECT_BACKOFF_MS, STALE_AFTER_MS } from './liveness';
 import { createReceiptBook, shownRunning } from '../view/runningTime';
-import { TICK_MS } from '../view/livePolicy';
+import { PROBE_TIMEOUT_MS, TICK_MS } from '../view/livePolicy';
 
 // ---------------------------------------------------------------- fakes
 
@@ -37,7 +37,7 @@ type Body =
   | PublicAttemptsResponse
   | PublicOnCourseResponse
   | PublicEventsResponse;
-type Route = { status: 200; body: Body } | { status: 404; body: ErrorEnvelope };
+type Route = { status: 200; body: Body } | { status: 404; body: ErrorEnvelope } | { status: 200; html: string };
 
 /** An error envelope whose `message` records every read (CONTRACTS §1.4: only `code` is read). */
 function envelope(code: 'event-not-found' | 'class-not-found' | 'phase-not-found', reads: string[]): ErrorEnvelope {
@@ -91,7 +91,9 @@ function createFakeServer(routes: Record<string, Route>, log: string[]) {
     if (!network) return Promise.reject(new TypeError('network down'));
     const route = routes[url];
     const respond = (): FetchResponse =>
-      route
+      route && 'html' in route
+        ? { ok: true, status: 200, json: async () => Promise.reject(new SyntaxError('Unexpected token <')) }
+        : route
         ? { ok: route.status === 200, status: route.status, json: async () => route.body }
         : { ok: false, status: 500, json: async () => null };
     if (held) {
@@ -594,5 +596,47 @@ describe('a running value from a read (RULINGS R-31; CONTRACTS §2.6 "On live, a
     expect(shown()).toEqual({ seconds: 15, ticking: false, stale: true, ageMs: null });
     clock.advance(TICK_MS);
     expect(shown()).toEqual({ seconds: 15, ticking: false, stale: true, ageMs: null });
+  });
+});
+
+describe('a response or a probe the client cannot use does not leave the page stuck (#364)', () => {
+  const HTML = { status: 200, html: '<!doctype html><title>Gateway</title>' } as const;
+
+  it('a 2xx with an HTML body on the event read is a failed read: unavailable, then the handshake is repeated', async () => {
+    setup(routesOf(A, (r) => (r[EVENT] = HTML)));
+    transport.open(A);
+    last().open();
+    await settle();
+    expect(transport.getState()).toEqual({ status: 'unavailable', eventId: A });
+    expect(calls).toEqual([`reset ${A}`]);
+    clock.advance(RECONNECT_BACKOFF_MS[0]);
+    expect(streams).toHaveLength(2);
+  });
+
+  it('a 2xx with an HTML body on the probe read after a stream error backs off and retries', async () => {
+    const routes = routesOf(A);
+    setup(routes);
+    await openLive();
+    routes[EVENT] = HTML;
+    last().fail();
+    await settle();
+    expect(transport.getState().status).toBe('stale');
+    clock.advance(RECONNECT_BACKOFF_MS[0]);
+    expect(streams).toHaveLength(2);
+  });
+
+  it('a probe that never answers has a time limit; the reconnect is scheduled after it', async () => {
+    await openLive();
+    server.hold();
+    last().fail();
+    await settle();
+    clock.advance(PROBE_TIMEOUT_MS - 1);
+    clock.advance(RECONNECT_BACKOFF_MS[0]);
+    expect(streams).toHaveLength(1);
+    clock.advance(1);
+    await settle();
+    expect(transport.getState().status).toBe('stale');
+    clock.advance(RECONNECT_BACKOFF_MS[0]);
+    expect(streams).toHaveLength(2);
   });
 });

@@ -153,3 +153,21 @@ describe('read paths (§8.4)', () => {
     ]);
   });
 });
+
+describe('a 2xx whose body is not JSON is a failed read (#364)', () => {
+  const html = (): FetchResponse => ({
+    ok: true,
+    status: 200,
+    json: async () => Promise.reject(new SyntaxError('Unexpected token <')),
+  });
+
+  it('on the event read', async () => {
+    const { fetch } = fakeFetch(() => html());
+    expect(await createPublicApi({ fetch }).event('e1')).toEqual({ kind: 'failed', status: 200, code: null });
+  });
+
+  it('on the calendar read, the first page', async () => {
+    const { fetch } = fakeFetch(() => html());
+    expect(await createPublicApi({ fetch }).listEvents()).toEqual({ kind: 'failed', status: 200, code: null });
+  });
+});

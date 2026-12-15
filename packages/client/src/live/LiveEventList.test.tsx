@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { PublicEventSummary } from '@opencanoetiming/c123-contract';
-import type { ReadResult } from '../transport/api';
+import { createPublicApi, type FetchLike, type ReadResult } from '../transport/api';
 import { createFixtureTransport, fixtureCalendar } from '../fixture/fixtureTransport';
 import twoDay from '../fixture/fixtures/slalom-two-day-two-classes.json';
 import { createTestClock } from '@czechcanoe/rvp-design-system';
@@ -95,5 +95,28 @@ describe('the calendar', () => {
     const t = createFixtureTransport([twoDay], { clock: createTestClock({ now: 1_000 }), store: createEventStore() });
     t.open('evt_other');
     expect(t.getState()).toEqual({ status: 'event-not-found', eventId: 'evt_other' });
+  });
+});
+
+describe('a calendar read the client cannot use (#364)', () => {
+  it('a 2xx with an HTML body shows the error card with a retry, not the skeleton', async () => {
+    const fetch: FetchLike = async () => ({ ok: true, status: 200, json: async () => Promise.reject(new SyntaxError('Unexpected token <')) });
+    const api = createPublicApi({ fetch });
+    render(<LiveEventList load={() => api.listEvents()} />);
+    expect(await screen.findByText('Chyba připojení')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Zkusit znovu' })).toBeInTheDocument();
+  });
+
+  it('a read that throws shows the error card, and the retry reads again', async () => {
+    let calls = 0;
+    const load = () => {
+      calls += 1;
+      return calls === 1
+        ? Promise.reject(new TypeError('boom'))
+        : Promise.resolve<ReadResult<PublicEventSummary[]>>({ kind: 'ok', body: [summary('a', 'Jarní slalom', 'live')] });
+    };
+    render(<LiveEventList load={load} />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Zkusit znovu' }));
+    expect(await screen.findByRole('link', { name: /Jarní slalom/ })).toBeInTheDocument();
   });
 });
