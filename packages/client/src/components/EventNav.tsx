@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import {
   SegmentedControl,
   Tabs,
@@ -35,7 +36,7 @@ const VIEW_ITEMS: SegmentedControlItem[] = DATA_VIEWS.map((v) => ({ value: v.id,
  * (the band's own switch is hidden by a container query at the same 768 px), and
  * the class tabs are a carousel instead of wrapping.
  */
-export function EventNav({
+function EventNavImpl({
   days,
   selectedDay,
   onDayChange,
@@ -113,3 +114,6 @@ export function EventNav({
     </div>
   );
 }
+
+/** Re-rendered only when a prop changes, so that a Clock tick leaves it alone (#365). */
+export const EventNav = memo(EventNavImpl);

@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import { BottomBar, Icon, type BottomBarItem, type IconName } from '@czechcanoe/rvp-design-system';
 import { DATA_VIEWS, type DataView } from '../utils/dataView';
 
@@ -18,7 +19,7 @@ const ICONS: Record<DataView, IconName> = {
  * hidden by the DS from a 768 px container. The views are not routes, so the items
  * are DS buttons (no `href`, `aria-current="true"`) and `onSelect` switches the view.
  */
-export function ViewBottomBar({ view, onViewChange }: ViewBottomBarProps) {
+function ViewBottomBarImpl({ view, onViewChange }: ViewBottomBarProps) {
   const items: BottomBarItem[] = DATA_VIEWS.map((v) => ({
     id: v.id,
     label: v.label,
@@ -33,3 +34,6 @@ export function ViewBottomBar({ view, onViewChange }: ViewBottomBarProps) {
 
   return <BottomBar items={items} sticky aria-label="Zobrazení dat" onSelect={handleSelect} />;
 }
+
+/** Re-rendered only when a prop changes, so that a Clock tick leaves it alone (#365). */
+export const ViewBottomBar = memo(ViewBottomBarImpl);

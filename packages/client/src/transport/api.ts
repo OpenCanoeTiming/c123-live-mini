@@ -6,7 +6,7 @@
  * `error.code` is read (§1.4).
  */
 import type { Clock } from '@czechcanoe/rvp-design-system';
-import { READ_TIMEOUT_MS } from '../view/livePolicy';
+import { withReadLimit } from './readLimit';
 import type {
   ErrorCode,
   PublicAttemptsResponse,
@@ -70,21 +70,7 @@ export function createPublicApi(options: { fetch: FetchLike; baseUrl?: string; c
 
   function read<T>(path: string, signal?: AbortSignal): Promise<ReadResult<T>> {
     if (!clock) return readOnce<T>(path, signal);
-    const limit = new AbortController();
-    const forward = () => limit.abort();
-    if (signal?.aborted) forward();
-    signal?.addEventListener('abort', forward);
-    let timer: ReturnType<Clock['setTimeout']> | undefined;
-    const timedOut = new Promise<ReadResult<T>>((resolve) => {
-      timer = clock.setTimeout(() => {
-        limit.abort();
-        resolve({ kind: 'network' });
-      }, READ_TIMEOUT_MS);
-    });
-    return Promise.race([readOnce<T>(path, limit.signal), timedOut]).finally(() => {
-      if (timer !== undefined) clock.clearTimeout(timer);
-      signal?.removeEventListener('abort', forward);
-    });
+    return withReadLimit<ReadResult<T>>(clock, signal, { kind: 'network' }, (limited) => readOnce<T>(path, limited));
   }
 
   async function readOnce<T>(path: string, signal?: AbortSignal): Promise<ReadResult<T>> {
@@ -120,6 +106,8 @@ export function createPublicApi(options: { fetch: FetchLike; baseUrl?: string; c
 
     async listEvents(query = {}, signal) {
       const events: PublicEventSummary[] = [];
+      const seen = new Set(events.map((e) => e.eventId));
+      const asked = new Set<string>();
       let cursor: string | null | undefined = query.cursor;
       do {
         const params = new URLSearchParams();
@@ -129,8 +117,13 @@ export function createPublicApi(options: { fetch: FetchLike; baseUrl?: string; c
         const search = params.toString();
         const page = await read<PublicEventsResponse>(`/public/events${search ? `?${search}` : ''}`, signal);
         if (page.kind !== 'ok') return page;
-        events.push(...page.body.events);
-        cursor = page.body.nextCursor;
+        const fresh = page.body.events.filter((e) => !seen.has(e.eventId));
+        for (const e of fresh) seen.add(e.eventId);
+        events.push(...fresh);
+        if (cursor !== undefined) asked.add(cursor);
+        // The paging ends at `null`; a missing or repeated cursor, or a page with nothing new, ends it too.
+        const next: unknown = page.body.nextCursor;
+        cursor = typeof next === 'string' && !asked.has(next) && fresh.length > 0 ? next : null;
       } while (cursor !== null);
       return { kind: 'ok', body: events };
     },

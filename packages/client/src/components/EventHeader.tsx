@@ -1,4 +1,4 @@
-import type { ComponentProps } from 'react';
+import { memo, type ComponentProps } from 'react';
 import {
   Avatar,
   DataAge,
@@ -24,7 +24,7 @@ interface EventHeaderProps {
 }
 
 /** Sticky navy band of the event page: back link, name, status, data age, logo. */
-export function EventHeader({
+function EventHeaderImpl({
   event,
   live = false,
   connectionState = 'disconnected',
@@ -61,3 +61,6 @@ export function EventHeader({
     />
   );
 }
+
+/** Re-rendered only when a prop changes, so that a Clock tick leaves it alone (#365). */
+export const EventHeader = memo(EventHeaderImpl);
