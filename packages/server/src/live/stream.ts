@@ -15,15 +15,26 @@ import { publicEntry, publicStanding } from './serialise.js'
 
 export const HEARTBEAT_MS = 15_000
 
-/** Per live tier, per event, the function that ends each open stream. */
-const openStreams = new WeakMap<LiveContext, Map<string, Set<() => void>>>()
+/** One open stream: how to end it, and the birth-date setting its next message is built with. */
+interface OpenStream {
+  end: () => void
+  setting: BirthDatePublication
+}
+
+/** Per live tier, per event, each open stream. */
+const openStreams = new WeakMap<LiveContext, Map<string, Set<OpenStream>>>()
 
 /** Ends every open stream of an event, as when it is deleted (CONTRACTS §8.1). */
 export function endStreams(ctx: LiveContext, eventId: string): void {
-  for (const end of [...(openStreams.get(ctx)?.get(eventId) ?? [])]) end()
+  for (const stream of [...(openStreams.get(ctx)?.get(eventId) ?? [])]) stream.end()
 }
 
-function trackStream(ctx: LiveContext, eventId: string, end: () => void): () => void {
+/** Applies a changed birth-date publication to the open streams of an event, from their next message on (CONTRACTS §8.4). */
+export function applyBirthDatePublication(ctx: LiveContext, eventId: string, setting: BirthDatePublication): void {
+  for (const stream of openStreams.get(ctx)?.get(eventId) ?? []) stream.setting = setting
+}
+
+function trackStream(ctx: LiveContext, eventId: string, stream: OpenStream): () => void {
   let events = openStreams.get(ctx)
   if (!events) {
     events = new Map()
@@ -34,9 +45,9 @@ function trackStream(ctx: LiveContext, eventId: string, end: () => void): () => 
     ends = new Set()
     events.set(eventId, ends)
   }
-  ends.add(end)
+  ends.add(stream)
   return () => {
-    ends.delete(end)
+    ends.delete(stream)
     if (ends.size === 0) events.delete(eventId)
   }
 }
@@ -80,12 +91,13 @@ export function registerStream(app: FastifyInstance, ctx: LiveContext): void {
       write(heartbeat)
       timer = ctx.clock.setTimeout(beat, HEARTBEAT_MS)
     }
+    const open: OpenStream = { end: () => raw.end(), setting: record.birthDatePublication }
     const unsubscribe = ctx.bus.subscribe(eventId, (message) => {
       asOfSeq = message.seq
-      write(publicMessage(message, record.birthDatePublication))
+      write(publicMessage(message, open.setting))
     })
     timer = ctx.clock.setTimeout(beat, HEARTBEAT_MS)
-    const untrack = trackStream(ctx, eventId, () => raw.end())
+    const untrack = trackStream(ctx, eventId, open)
     raw.on('close', () => {
       untrack()
       unsubscribe()
