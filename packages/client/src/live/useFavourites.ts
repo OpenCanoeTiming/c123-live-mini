@@ -78,7 +78,12 @@ export function useFavourites(eventId: string, state: EventState): FavouritesHan
     if (!prev || !prev.hydrated || prev.eventId !== eventId || !hydrated) return;
     if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
     for (const alert of favouriteAlerts(prev.riders, riders, isFavorite)) {
-      if (cooldown.allow(alert.tag)) new Notification(alert.title, { body: alert.body, tag: alert.tag });
+      if (!cooldown.allow(alert.tag)) continue;
+      try {
+        new Notification(alert.title, { body: alert.body, tag: alert.tag });
+      } catch {
+        // Some mobile browsers grant permission but reject the Notification constructor.
+      }
     }
   }, [eventId, state, isFavorite, cooldown]);
 
