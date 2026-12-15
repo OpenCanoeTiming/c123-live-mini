@@ -65,13 +65,18 @@ export function createPublicApi(options: { fetch: FetchLike; baseUrl?: string })
   async function read<T>(path: string, signal?: AbortSignal): Promise<ReadResult<T>> {
     let response: FetchResponse;
     let body: unknown;
+    let json = true;
     try {
       response = await fetch(baseUrl + path, { signal, headers: { Accept: 'application/json' } });
-      body = await response.json().catch(() => null);
+      body = await response.json().catch(() => {
+        json = false;
+        return null;
+      });
     } catch {
       return { kind: 'network' };
     }
-    if (response.ok) return { kind: 'ok', body: body as T };
+    // A 2xx whose body is not JSON (a proxy's page) is a failed read, not a success with nothing in it.
+    if (response.ok) return json ? { kind: 'ok', body: body as T } : { kind: 'failed', status: response.status, code: null };
     const code = errorCode(body);
     if (response.status === 404 && code !== null && NOT_FOUND.has(code)) {
       return { kind: 'not-found', code: code as NotFoundCode };

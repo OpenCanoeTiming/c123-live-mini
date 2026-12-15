@@ -26,16 +26,25 @@ export function LiveEventList({ load }: LiveEventListProps) {
 
   const read = useCallback(() => {
     setResult(null);
-    void loadRef.current().then((r) => {
-      if (mounted.current) setResult(r);
-    });
+    const failed: ReadResult<PublicEventSummary[]> = { kind: 'network' };
+    loadRef.current().then(
+      (r) => {
+        if (mounted.current) setResult(r);
+      },
+      () => {
+        if (mounted.current) setResult(failed);
+      },
+    );
   }, []);
 
   useCalendarRefresh(
     useCallback(() => {
-      void loadRef.current().then((r) => {
-        if (mounted.current && r.kind === 'ok') setResult(r);
-      });
+      loadRef.current().then(
+        (r) => {
+          if (mounted.current && r.kind === 'ok') setResult(r);
+        },
+        () => {}, // a failed re-read keeps the list on screen
+      );
     }, []),
   );
 

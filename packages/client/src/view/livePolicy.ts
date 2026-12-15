@@ -29,6 +29,12 @@ export const RECONNECT_BACKOFF_MS = [1_000, 2_000, 4_000, 8_000, 15_000, 30_000]
  */
 export const CALENDAR_REFRESH_MS = 60_000;
 
+/**
+ * The event read after a stream error (the probe) is given up after this long, and the
+ * handshake is repeated with the backoff above as if it had failed.
+ */
+export const PROBE_TIMEOUT_MS = 10_000;
+
 /** The tick period of the display-lifetime rules. */
 export const TICK_MS = 1_000;
 

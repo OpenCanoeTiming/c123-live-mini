@@ -42,7 +42,9 @@ function SiteRoutes({ store, transport, calendar }: { store: EventStore; transpo
   const readOnce = useCallback(() => {
     if (requested.current) return;
     requested.current = true;
-    void load();
+    load().catch(() => {
+      requested.current = false;
+    });
   }, [load]);
 
   const entryOf = (eventId: string) => events?.find((e) => e.eventId === eventId) ?? null;
