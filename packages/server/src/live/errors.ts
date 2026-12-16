@@ -24,6 +24,8 @@ const STATUS: Record<ErrorCode, number> = {
   forbidden: 403,
   'rate-limited': 429,
   'source-unavailable': 409,
+  'payload-too-large': 413,
+  'internal-error': 500,
 }
 
 type PlainCode = Exclude<ErrorCode, 'validation-failed' | 'write-not-possible' | 'source-unavailable'>
