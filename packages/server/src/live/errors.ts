@@ -1,4 +1,4 @@
-import type { FastifyError, FastifyInstance, FastifyReply } from 'fastify'
+import type { FastifyError, FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
 import type { ErrorEnvelope } from '@opencanoetiming/c123-contract'
 
 // The error envelope of the live tier (CONTRACTS §1.4): `code` is the contract, `message` is for
@@ -51,4 +51,22 @@ export function ingestBodyHandling(scope: FastifyInstance): void {
     }
     return reply.send(error)
   })
+}
+
+/**
+ * The error handler for what no route answers itself (CONTRACTS §1.4), on any path served: a body
+ * that cannot be read as the route's JSON (malformed, empty or of another type) is
+ * `validation-failed` naming `body`, a body larger than the server reads is `payload-too-large`,
+ * anything else is `internal-error` with a message that names no internals, in any environment.
+ */
+export function fallbackErrorHandler(error: FastifyError | Error, request: FastifyRequest, reply: FastifyReply): FastifyReply {
+  const status = 'statusCode' in error ? error.statusCode : undefined
+  if (status === 413) return sendError(reply, 'payload-too-large', 'the body is larger than the server reads')
+  if (status === 400 || status === 415) {
+    return sendError(reply, 'validation-failed', 'the body cannot be read as JSON', [
+      { field: 'body', issue: status === 415 ? 'unsupported-type' : 'unparseable' },
+    ])
+  }
+  request.log.error(error)
+  return sendError(reply, 'internal-error', 'an unexpected error occurred')
 }
