@@ -458,6 +458,30 @@ The page adds no route: it calls the master routes above, and the `curl` forms s
 
 **A weekend run as several timing files.** Each file is its own event on site ("Start a new event") and its own live event with its own key, created ahead; the bridge gets the key of the file it runs. The calendar shows one entry per file. A weekend kept in one file is one event with both days (#268).
 
+## Load a finished event from its final XML
+
+How an agent turns one final Canoe123 XML into one finished event on the hosted service (#378; the maintainer's ruling of 2026-12-03 in #304). The on-site process of `../c123-server` (a checkout next to this one, dependencies installed) reads the file alone, with no TCP source (c123-server#557), and its bridge pushes the whole event to the service. Run it against `production` only when that service runs the new line and the maintainer has handed over the file.
+
+**What the maintainer gives per file:** the file; which event it becomes (name, dates, organiser, and the state: `finished`, or `official` on request); for a file with several races or days, which part becomes which event. The script loads a whole file as one event and cuts nothing. A file that holds several races of a day as sub-classes (`K1M-HO`, `K1M-ST`, ...) becomes several classes of the one event, each with its own runs, no grouping under the base class (c123-server#514, [map and recommendation](https://github.com/OpenCanoeTiming/c123-server/issues/514#issuecomment-7917113389)); cutting a file into several events is the job of c123-xml-tools, when a real file asks for it.
+
+**The command.** With the master credential the script first creates the event (name, organiser, dates as given, state `upcoming`) and uses the key it gets; with the key of an event created earlier it loads into that event. Pass the credentials in the environment so that they stay out of the shell history:
+
+```bash
+URL="https://<the service>"
+LIVE_MASTER_KEY="<one of the service's MASTER_PASSWORDS>" \
+  npm run load:event -- --xml <file> --live $URL --name "<name>" --organiser "<organiser>" --start 2026-09-19 --end 2026-09-20 [--status official]
+# or into an existing event:
+LIVE_KEY="<the event's key>" npm run load:event -- --xml <file> --live $URL [--status official]
+```
+
+It starts the on-site process on a fresh data directory, waits until the bridge reports nothing left to send (`pendingResources` 0, something accepted, nothing new for `--settle` seconds, default 10; gives up with a reason after `--timeout` minutes, default 30), sets the state, stops the process and removes the directory, and prints (as it goes) the on-site address, then the public address (`$URL/#/events/<eventId>`) and `pushed: N classes, N phases, N attempts` read back from the service, then `N refused` with each refused push (method, path, status, code). It deletes nothing on the service. Exit 0 means loaded and nothing refused; 1 means it did not load or something was refused (the state is then left as it is); 2 is a usage error. `--hold <seconds>` keeps the process running that long after delivery and before the state is set, for `npm run check:live -- --onsite http://127.0.0.1:<port> --live $URL --event <eventId>` (the first line printed names the on-site address; start the check from a second terminal). The on-site process reports its TCP source as `reconnecting`; with no TCP source configured that is expected (c123-server#571).
+
+**The check.** Open the printed address: the calendar entry has the name, dates and organiser given and the state asked for; open a class, a result page of a single-run class and of a two-run class, and the run detail of one athlete.
+
+**What the loaded event shows that a live one does not.** Its "as of" is the time of the load, not of the race. Nothing is on course, and the event is not "receiving". Event ids and addresses of any earlier live event are not kept: the loaded event has a new id and a new address, and an old address is not redirected.
+
+**A file that does not load cleanly** (a refused push, a failure, or a page that looks wrong): leave the event out, note the file and the output in #304, spend no effort on repairing it. A test event loaded by mistake is removed with `DELETE $URL/admin/v1/events/<eventId>` (see "Delete an event"); a partly loaded one is loaded again into a new event.
+
 ## Troubleshooting
 
 ### Deploy failing in CI / Railway build with rolldown / native binding error
