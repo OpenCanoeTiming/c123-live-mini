@@ -5,7 +5,7 @@ import type { ClassPut, EventDetails, EventStatus, PhasePut, PublicEventsRespons
 import { createDatabase, runMigrations } from '../../src/db/database.js'
 import type { Database } from '../../src/db/schema.js'
 import type { Clock } from '../../src/live/clock.js'
-import { registerLive } from '../../src/live/plugin.js'
+import { registerLive, type LiveContext } from '../../src/live/plugin.js'
 import { provisionEvent, type ProvisionedEvent } from '../../src/live/provision.js'
 
 // The calendar of CONTRACTS §8.4, `GET /public/events`, after pushes through ingest v2 (§8.3),
@@ -13,6 +13,10 @@ import { provisionEvent, type ProvisionedEvent } from '../../src/live/provision.
 
 const T0 = Date.parse('2026-09-15T10:00:00.000Z')
 const MIN = 60_000
+// The named constants of the calendar's generations (a first page is rebuilt after 5 s; a generation is kept 2 min, at most 25).
+const BUILD_EVERY_MS = 5_000
+const KEEP_MS = 2 * MIN
+const MAX_GENERATIONS = 25
 
 interface FakeClock extends Clock {
   set(ms: number): void
@@ -52,6 +56,7 @@ const phaseBody = (date: string, over: Partial<PhasePut> = {}): PhasePut => ({
 
 interface Harness {
   db: Kysely<Database>
+  live: LiveContext
   app: FastifyInstance
   clock: FakeClock
   provision(name: string): Promise<ProvisionedEvent>
@@ -72,6 +77,7 @@ async function open(): Promise<Harness> {
   await app.ready()
   return {
     db,
+    live,
     app,
     clock,
     provision: (name) => provisionEvent(db, { organiserName: 'TJ Slalom Praha', name }),
@@ -312,6 +318,99 @@ describe('GET /public/events', () => {
       const last = ok(await h.calendar(`?limit=200&cursor=${encodeURIComponent(capped.nextCursor as string)}`))
       expect(last.events).toHaveLength(1)
       expect(last.nextCursor).toBeNull()
+    })
+  })
+  // One snapshot of the order per generation (CONTRACTS §8.4: the cursor is opaque): a page is cut
+  // from the generation the cursor names, its fields read fresh for the page's ids.
+  describe('paging from one snapshot of the order', () => {
+    const idsOf = (body: PublicEventsResponse) => body.events.map((e) => e.eventId)
+    const next = (body: PublicEventsResponse, limit: number) => `?limit=${limit}&cursor=${encodeURIComponent(body.nextCursor as string)}`
+
+    /** Live events pushed one second apart: the last provisioned is the first listed. */
+    async function liveEvents(n: number): Promise<ProvisionedEvent[]> {
+      const events: ProvisionedEvent[] = []
+      for (let i = 0; i < n; i++) {
+        const event = await h.provision(`Live ${i}`)
+        h.clock.set(T0 + i * 1000)
+        await h.put(event.key, 'classes/K1M', classBody())
+        events.push(event)
+      }
+      return events
+    }
+
+    it('delivers each of seven events once when a push reorders the list between two pages', async () => {
+      const events = await liveEvents(7)
+      const page1 = ok(await h.calendar('?limit=3'))
+      expect(idsOf(page1)).toEqual([events[6], events[5], events[4]].map((e) => e.eventId))
+      h.clock.set(T0 + 10_000)
+      await h.put(events[0].key, 'classes/K1M', classBody())
+      const page2 = ok(await h.calendar(next(page1, 3)))
+      const page3 = ok(await h.calendar(next(page2, 3)))
+      expect(page3.nextCursor).toBeNull()
+      expect([...idsOf(page1), ...idsOf(page2), ...idsOf(page3)].sort()).toEqual(events.map((e) => e.eventId).sort())
+    })
+
+    it('delivers an event that turned finished between two pages with status finished', async () => {
+      const events = await liveEvents(4)
+      const page1 = ok(await h.calendar('?limit=2'))
+      expect(idsOf(page1)).toEqual([events[3], events[2]].map((e) => e.eventId))
+      await h.setStatus(events[2].eventId, 'finished')
+      await h.setStatus(events[1].eventId, 'finished')
+      const page2 = ok(await h.calendar(next(page1, 2)))
+      expect(page2.events.map((e) => [e.eventId, e.status])).toEqual([
+        [events[1].eventId, 'finished'],
+        [events[0].eventId, 'live'],
+      ])
+    })
+
+    it('reads the event list once for twenty first-page requests inside the build interval, again after it', async () => {
+      await liveEvents(3)
+      let reads = 0
+      const transaction = h.live.store.transaction.bind(h.live.store)
+      h.live.store.transaction = (fn) =>
+        transaction((tx) => {
+          const listEvents = tx.listEvents.bind(tx)
+          tx.listEvents = () => {
+            reads++
+            return listEvents()
+          }
+          return fn(tx)
+        })
+      const start = h.clock.now()
+      for (let i = 0; i < 20; i++) {
+        h.clock.set(start + i * 100)
+        ok(await h.calendar())
+      }
+      expect(reads).toBe(1)
+      h.clock.set(start + BUILD_EVERY_MS + 1)
+      ok(await h.calendar())
+      expect(reads).toBe(2)
+    })
+
+    it('answers a cursor whose generation is gone from the newest order at the same position, and an unreadable one with 400', async () => {
+      const events = await liveEvents(3)
+      const page1 = ok(await h.calendar('?limit=1'))
+      h.clock.set(T0 + KEEP_MS + 10_000)
+      await h.put(events[0].key, 'classes/K1M', classBody())
+      const page2 = ok(await h.calendar(next(page1, 1)))
+      expect(idsOf(page2)).toEqual([events[2].eventId])
+      const legacy = ok(await h.calendar(`?limit=1&cursor=${encodeURIComponent('eyJvZmZzZXQiOjF9')}`))
+      expect(idsOf(legacy)).toEqual([events[2].eventId])
+      for (const cursor of ['not-base64-json', Buffer.from('{"g":"x"}').toString('base64url')]) {
+        const res = await h.calendar(`?cursor=${encodeURIComponent(cursor)}`)
+        expect(res.statusCode, res.body).toBe(400)
+        expect(res.json()).toMatchObject({ error: { code: 'validation-failed' } })
+      }
+    })
+
+    it('keeps no more generations than the bound for a thousand first-page requests over the kept time', async () => {
+      await liveEvents(2)
+      const start = h.clock.now()
+      for (let i = 0; i < 1000; i++) {
+        h.clock.set(start + Math.floor((i * KEEP_MS) / 1000))
+        ok(await h.calendar())
+      }
+      expect(h.live.calendarGenerations.size()).toBeLessThanOrEqual(MAX_GENERATIONS)
     })
   })
 })
