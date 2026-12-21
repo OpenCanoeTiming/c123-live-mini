@@ -14,6 +14,7 @@ export const cs = {
   'brand.subtitle': 'Živé výsledky kanoistického slalomu',
   'brand.homeLinkLabel': 'Zpět na kanoe.cz',
   'app.footer': 'Powered by c123-live-mini v{version}',
+  'lang.switch': 'Jazyk',
   'app.documentTitle': '{event} — {app}',
 
   // Dates

@@ -3,6 +3,7 @@ import { APP_VERSION } from '../config/version';
 import { Header, PageLayout, type PageLayoutMaxWidth } from '@czechcanoe/rvp-design-system';
 import { useI18n } from '../i18n';
 import { brandingOf } from '../config/branding';
+import { LanguageSwitcher, switcherVariant } from './LanguageSwitcher';
 import styles from './AppShell.module.css';
 
 export interface AppShellProps {
@@ -41,7 +42,13 @@ export function AppShell({
 }: AppShellProps) {
   const i18n = useI18n();
   const branding = brandingOf(i18n);
-  const footer = <>{i18n.t('app.footer', { version: APP_VERSION })}</>;
+  const variant = switcherVariant(window.location.search);
+  const footer = (
+    <>
+      {i18n.t('app.footer', { version: APP_VERSION })}
+      <LanguageSwitcher variant={variant} place="footer" />
+    </>
+  );
   const pageClass = [styles.page, stickyHeader && styles.withStickyHeader].filter(Boolean).join(' ');
   return (
     <div className={styles.shell}>
@@ -51,6 +58,7 @@ export function AppShell({
         appName={branding.appName}
         homeLink={branding.homeLink}
         homeLinkLabel={branding.homeLinkLabel}
+        actions={<LanguageSwitcher variant={variant} place="header" />}
       />
       <PageLayout
         variant="tribuna"
