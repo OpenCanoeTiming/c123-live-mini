@@ -14,6 +14,21 @@
  * the data (names, clubs, categories, the organiser's race titles). A Czech word that is also a
  * word of the language's own catalogue ("Start", "Menu") is not Czech there. The Czech words are
  * the Czech catalogue and every default text of the design system.
+ *
+ * What this check lets through, so nobody takes it for more:
+ * - a Czech text is looked for in pieces: split at placeholders and numbers, trimmed, and only
+ *   pieces of three characters or more that hold a letter; so "před 5 s" is looked for as "před"
+ *   and its one-letter unit "s" is not. The short labels the client or the design system writes
+ *   ("Tr.", "St. č.") are looked for by name in SHORT_CZECH instead;
+ * - a piece counts only as a whole word, never inside a longer word of the page (a Czech stem in
+ *   a foreign word is not found), and only by its exact spelling (an inflected form is a
+ *   different word);
+ * - a piece that the language's own catalogue writes identically is not Czech there, so a word
+ *   both languages spell the same ("Start", "Live", "Menu", "Detail") cannot be told apart;
+ * - Czech the catalogue and the design system defaults do not hold (a word of the data, a name
+ *   in a title) is not looked for; that is the data's, as delivered;
+ * - only what the page shows as text, label, title, placeholder or alternative text is read, not
+ *   other attributes or what a screen reader derives.
  */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { cleanup, render, screen, within } from '@testing-library/react';
@@ -27,6 +42,7 @@ import { createHarness } from '../fixture/harness';
 import { createFixtureTransport } from '../fixture/fixtureTransport';
 import twoRuns from '../fixture/fixtures/slalom-two-runs-marks.json';
 import splitHold from '../fixture/fixtures/slalom-on-course-split-hold.json';
+import { attempt, course, entry, fixture, klass, known, phase, reads, standing } from '../test/builders';
 import { createEventStore } from '../store/eventStore';
 import type { ReadResult } from '../transport/api';
 import { ErrorBoundary } from '../components/ErrorBoundary';
@@ -42,8 +58,15 @@ afterEach(cleanup);
 
 const values = (c: Record<string, Message>): string[] => Object.values(c).flatMap((m) => (typeof m === 'string' ? [m] : Object.values(m)));
 /** Texts split at placeholders and numbers into the fragments that are words. */
-const fragments = (texts: string[]): string[] =>
-  texts.flatMap((v) => v.split(/\{\w+\}|\d+/)).map((f) => f.trim()).filter((f) => f.length >= 3 && /\p{L}/u.test(f));
+const fragments = (texts: string[], shortest = 3): string[] =>
+  texts.flatMap((v) => v.split(/\{\w+\}|\d+/)).map((f) => f.trim()).filter((f) => f.length >= shortest && /\p{L}/u.test(f));
+
+/**
+ * The short Czech labels the client or the design system writes, which the pieces of three
+ * characters never reach: the abbreviations of the opened row and the tables, and the one-letter
+ * words of the counts. Looked for by name; one that a language writes too is not Czech there.
+ */
+const SHORT_CZECH = ['Tr.', 'tr.', 'St. č.', 'Poř.', 'celk.', 'č.', 'z'];
 
 /** Every default text of the design system: strings, lists, and what its functions answer for a few arguments. */
 function designSystemDefaults(): string[] {
@@ -81,8 +104,8 @@ const mentions = (text: string, word: string): boolean =>
 
 /** The words of the Czech catalogue and of the design system's own defaults, less those the language writes too. */
 function czechWords(lang: Exclude<keyof typeof CATALOGUES, 'cs'>): string[] {
-  const own = new Set(fragments(values(CATALOGUES[lang])));
-  return [...new Set(fragments([...values(cs), ...designSystemDefaults()]))].filter((w) => !own.has(w));
+  const own = new Set(fragments(values(CATALOGUES[lang]), 1));
+  return [...new Set([...fragments([...values(cs), ...designSystemDefaults()]), ...SHORT_CZECH])].filter((w) => !own.has(w));
 }
 
 interface Case {
@@ -100,7 +123,7 @@ const CASES: Case[] = [
     i18n: createI18n('cs', bracketed),
     clean: () => {
       const text = shown();
-      expect(fragments(values(cs)).filter((w) => mentions(text, w))).toEqual([]);
+      expect([...fragments(values(cs)), ...SHORT_CZECH].filter((w) => mentions(text, w))).toEqual([]);
     },
   },
   ...(['en', 'de', 'pl', 'it'] as const).map(
@@ -114,6 +137,39 @@ const CASES: Case[] = [
     }),
   ),
 ];
+
+/** A race on a configured course whose second gate is upstream: its opened rows draw a gate grid. */
+function gateEvent() {
+  const configured = {
+    ...course('1', 4),
+    gates: known([
+      { number: 1, kind: 'downstream' as const },
+      { number: 2, kind: 'upstream' as const },
+      { number: 3, kind: 'downstream' as const },
+      { number: 4, kind: 'downstream' as const },
+    ]),
+  };
+  const finished = (bib: string, gates: { number: number; penalty: number }[]) =>
+    attempt('g-1', bib, {
+      status: known('finished'),
+      outcome: known({ kind: 'duration', runSeconds: 90, penaltySeconds: 52, totalSeconds: 142 }),
+      gates: known(gates),
+    });
+  return fixture(
+    reads({
+      eventId: 'evt_gates',
+      classes: [klass('K1M')],
+      phases: [phase('g-1')],
+      courses: [configured],
+      entries: [entry('e1'), entry('e2')],
+      attempts: [
+        finished('1', [{ number: 1, penalty: 0 }, { number: 2, penalty: 2 }, { number: 3, penalty: 50 }]),
+        finished('2', [{ number: 1, penalty: 0 }, { number: 2, penalty: 0 }, { number: 3, penalty: 0 }]),
+      ],
+      standings: [standing('sg', 'g-1', ['e1', 'e2'])],
+    }),
+  );
+}
 
 const summary = (eventId: string, name: string, status: PublicEventSummary['status']): PublicEventSummary => ({
   eventId,
@@ -150,6 +206,11 @@ function mountEvent(i18n: I18n, raw: unknown, path: string, calendarEntry: Pick<
 }
 
 describe('the design system words come from the catalogue', () => {
+  it('looks for the short Czech labels by name, and each is a label of the catalogue or of the design system', () => {
+    const czech = [...values(cs), ...designSystemDefaults()];
+    expect(SHORT_CZECH.filter((label) => !czech.some((v) => v.includes(label)))).toEqual([]);
+  });
+
   it('reads the Czech catalogue and the design system defaults as words to look for', () => {
     expect(fragments(values(cs))).toEqual(expect.arrayContaining(['Výsledky', 'Startovka', 'Zkuste upravit filtry nebo hledání.']));
     expect(designSystemDefaults()).toEqual(expect.arrayContaining(['Závody', 'Závodník', 'před 5 s', 'Branka 3: 2 s, proti proudu']));
@@ -194,6 +255,22 @@ describe.each(CASES)('every text of the site, with $name', ({ i18n, clean }) => 
     await userEvent.click(screen.getByRole('switch', { name: t('results.detailed') }));
     expect(screen.getByRole('table', { name: t('results.caption') })).toBeInTheDocument();
     expect(screen.getAllByText(new RegExp(t('run.first').replace(/[.]/g, '\\.'))).length).toBeGreaterThan(0);
+    clean();
+  });
+
+  it('the gate grid of an opened row on a configured course: an upstream gate, a penalty and a gate not judged', async () => {
+    mountEvent(i18n, gateEvent(), '/events/evt_gates/race/g-1');
+    await userEvent.click(screen.getByRole('switch', { name: t('results.detailed') }));
+    const describe = (gate: number, penalty: number | null, upstream: boolean) =>
+      t('ds.penaltyChip.describe', {
+        head: t('ds.penaltyChip.gate', { gate }),
+        value: penalty === null ? t('ds.notJudged') : t('ds.penaltyChip.seconds', { penalty }),
+        upstream: upstream ? t('ds.penaltyChip.upstream') : '',
+      });
+    // the real catalogues write the names out; the bracketed one writes the composing key for all
+    expect(shown()).toContain(describe(2, 2, true));
+    expect(shown()).toContain(describe(4, null, false));
+    expect(shown()).toContain(t('ds.gateGrid.group'));
     clean();
   });
 

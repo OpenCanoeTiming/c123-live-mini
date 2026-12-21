@@ -73,5 +73,10 @@ describe('the labels the client gives the design system', () => {
     expect(describe('en', { gate: 3, penalty: 2, upstream: true })).toBe('Gate 3: 2 s, upstream');
     expect(describe('de', { gate: 3, penalty: null })).toBe('Tor 3: nicht bewertet');
     expect(describe('en', { penalty: 50 })).toBe('Penalty: 50 s');
+    expect(describe('pl', { gate: 3, penalty: 2, upstream: true })).toBe('Bramka 3: 2 s, pod prąd');
+    expect(describe('it', { gate: 3, penalty: 2, upstream: true })).toBe('Porta 3: 2 s, in risalita');
+    expect(describe('de', { gate: 3, penalty: 2, upstream: true })).toBe('Tor 3: 2 s, Aufwärtstor');
+    expect(describe('pl', { gate: 4, penalty: null })).toBe('Bramka 4: nieoceniono');
+    expect(describe('it', { gate: 4, penalty: null })).toBe('Porta 4: non giudicato');
   });
 });
