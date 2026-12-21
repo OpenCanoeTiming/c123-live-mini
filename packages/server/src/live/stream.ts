@@ -218,13 +218,20 @@ export function registerStream(app: FastifyInstance, ctx: LiveContext): void {
       return sendError(reply, 'rate-limited', 'too many open streams')
     }
     const { open, untrack } = slot
-    const record = await ctx.store.getEvent(eventId)
-    if (!record) {
+    let record: Awaited<ReturnType<typeof ctx.store.getEvent>>
+    let asOfSeq: number
+    try {
+      record = await ctx.store.getEvent(eventId)
+      if (!record) {
+        untrack()
+        return sendError(reply, 'event-not-found', 'no such event')
+      }
+      open.setting ??= record.birthDatePublication
+      asOfSeq = await ctx.store.currentSeq()
+    } catch (error) {
       untrack()
-      return sendError(reply, 'event-not-found', 'no such event')
+      throw error
     }
-    open.setting ??= record.birthDatePublication
-    const asOfSeq = await ctx.store.currentSeq()
 
     // The hijacked response bypasses the header hooks: take what they set (security headers) now.
     const inherited = reply.getHeaders() as OutgoingHttpHeaders
