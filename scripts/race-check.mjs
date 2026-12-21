@@ -33,7 +33,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { chromium } from '@playwright/test'
 import { eventIsEmpty } from './event-empty.mjs'
-import { expectedStartCell, startCellText } from './start-cell.mjs'
+import { expectedStartCell, readStartRows, shownStarts } from './start-cell.mjs'
 
 /** The speed the recording is replayed at; the script refuses another, so that two runs are comparable. */
 const SPEED = 15
@@ -210,20 +210,6 @@ function readResults() {
   })
 }
 
-function readStartlist() {
-  return [...document.querySelectorAll('table.csk-table tbody > tr')].map((tr) => {
-    const tds = tr.querySelectorAll('td')
-    return {
-      order: tds[0]?.textContent.trim() ?? '',
-      bib: tr.querySelector('.csk-bib-badge')?.textContent.trim() ?? '',
-      name: tr.querySelector('.csk-athlete-name__name')?.textContent.trim() ?? '',
-      // the cell is reduced outside the page: nothing imported is available inside it
-      leaves: tds.length > 0 ? [...tds[tds.length - 1].querySelectorAll('*')].filter((el) => el.children.length === 0).map((el) => el.textContent.trim()) : [],
-      whole: tds[tds.length - 1]?.textContent.trim() ?? '',
-    }
-  })
-}
-
 function readOnCourse() {
   return [...document.querySelectorAll('.csk-oncourse-panel__item .csk-oncourse-rider')].map((el) => ({
     bib: el.querySelector('.csk-bib-badge')?.textContent.trim() ?? '?',
@@ -312,8 +298,9 @@ async function walkAll(page, name, data, onsiteFail) {
     const rd = diffRows(`${name} ${where} results ${phaseId}`, expectedResults(data, phaseId), results)
     await views.getByRole('radio', { name: 'Startovka' }).click()
     await settleTable(page)
-    const start = (await page.evaluate(readStartlist)).map(({ leaves, whole, ...row }) => ({ ...row, start: startCellText(leaves, whole) }))
-    const sd = diffRows(`${name} ${where} startlist ${phaseId}`, expectedStartlist(data, phaseId), start)
+    const wanted = expectedStartlist(data, phaseId)
+    const start = shownStarts(await page.evaluate(readStartRows), wanted)
+    const sd = diffRows(`${name} ${where} startlist ${phaseId}`, wanted, start)
     await views.getByRole('radio', { name: 'Výsledky' }).click()
     for (const d of [...rd, ...sd]) onsiteFail(d)
     log(`${rd.length + sd.length === 0 ? 'ok  ' : 'DIFF'} ${name} ${where} ${phaseId}: ${results.length} result rows, ${start.length} start rows`)

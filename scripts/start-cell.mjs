@@ -2,15 +2,43 @@
 // time; a linked pair shows both runs, each as a label ("1.", "2.") and a time in elements of their own. Both sides are reduced to
 // the times alone, joined by a space.
 
-/** The texts of the innermost elements of a start cell, in document order (runs inside a page: no import is available there). */
-export const startCellLeaves = (td) => [...td.querySelectorAll('*')].filter((el) => el.children.length === 0).map((el) => el.textContent.trim())
-
-/** The text a start cell shows, from its leaves: the one time, or the times of the runs of a pair (labels left out). */
-export function startCellText(leaves, whole) {
-  return leaves.length < 2 ? whole : leaves.filter((_, i) => i % 2 === 1).join(' ')
+/**
+ * The rows of the start list on the page. It runs inside the page (Playwright sends its source), so it uses nothing but the
+ * document and is the one implementation the tests exercise. The start cell is found by the header of its column; a list that
+ * has no start column (no rider has a start time) gives `start: null`. In a cell a pair shows a label ("1.", "2.") and a time in
+ * elements of their own: only the times are kept, joined by a space.
+ */
+export function readStartRows() {
+  const table = document.querySelector('table.csk-table')
+  const headers = table ? [...table.querySelectorAll('thead th')].map((th) => th.textContent.trim()) : []
+  const column = headers.indexOf('Start')
+  return [...document.querySelectorAll('table.csk-table tbody > tr')].map((tr) => {
+    const tds = tr.querySelectorAll('td')
+    let start = null
+    if (column >= 0 && tds[column]) {
+      const leaves = [...tds[column].querySelectorAll('*')].filter((el) => el.children.length === 0).map((el) => el.textContent.trim())
+      start = leaves.length < 2 ? tds[column].textContent.trim() : leaves.filter((_, i) => i % 2 === 1).join(' ')
+    }
+    return {
+      order: tds[0]?.textContent.trim() ?? '',
+      bib: tr.querySelector('.csk-bib-badge')?.textContent.trim() ?? '',
+      name: tr.querySelector('.csk-athlete-name__name')?.textContent.trim() ?? '',
+      start,
+    }
+  })
 }
 
-export const readStartCell = (td) => startCellText(startCellLeaves(td), td.textContent.trim())
+/**
+ * A list with no start column shows no start time at all: it equals an expected side that has none (every cell only dashes), and
+ * differs from one that has some.
+ */
+export function shownStarts(rows, expected) {
+  return rows.map((row, i) => {
+    if (row.start !== null) return row
+    const want = expected[i]?.start ?? ''
+    return { ...row, start: /^[— ]*$/.test(want) ? want : 'no start column' }
+  })
+}
 
 const known = (o) => (o && o.state === 'known' ? o.value : null)
 
