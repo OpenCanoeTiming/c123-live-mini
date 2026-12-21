@@ -10,7 +10,7 @@ import { registerIngestAttempts } from './ingest-attempts.js'
 import { registerIngestEvent } from './ingest-event.js'
 import { registerPublicReads } from './public-reads.js'
 import { registerCalendar } from './calendar.js'
-import { registerStream } from './stream.js'
+import { registerStream, type StreamLimits } from './stream.js'
 import { registerAdmin } from './admin.js'
 import { registerImage } from './image.js'
 import type { RateLimit } from './address-limiter.js'
@@ -34,6 +34,8 @@ export interface LiveLimits {
   publicRead?: RateLimit
   /** Requests with an unknown or revoked ingest key. */
   badKey?: RateLimit
+  /** Open streams, and when a slow reader is dropped. */
+  stream?: StreamLimits
   /** Addresses each table holds. */
   maxAddresses?: number
 }
