@@ -1,20 +1,28 @@
 /**
  * @vitest-environment jsdom
  *
- * Everything the public site says comes from the catalogue (#372): the calendar, an event's
- * results, the start list, the run detail, the programme, the on-course panel and the error and
- * empty states are rendered with a catalogue in which every value is its own key in brackets.
- * Not one word of the real catalogue may be left in the text, the labels, titles or
- * placeholders of the page.
+ * Everything the public site says comes from the catalogue: the calendar, an event's results, the
+ * start list, the run detail, the programme, the on-course panel and the error and empty states are
+ * rendered, on every screen, in two ways.
+ *
+ * With a catalogue in which every value is its own key in brackets, not one word of the real Czech
+ * catalogue may be left in the text, the labels, titles or placeholders of the page: this includes
+ * the words the design system writes itself (its labels come from the same catalogue), so a text
+ * that a component writes in its own default is found.
+ *
+ * With the real catalogues of English, German, Polish and Italian, no Czech word may be left but
+ * the data (names, clubs, categories, the organiser's race titles). A Czech word that is also a
+ * word of the language's own catalogue ("Start", "Menu") is not Czech there. The Czech words are
+ * the Czech catalogue and every default text of the design system.
  */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route, Router, Switch } from 'wouter';
 import { memoryLocation } from 'wouter/memory-location';
-import { ClockProvider } from '@czechcanoe/rvp-design-system';
+import { ClockProvider, DEFAULT_LABELS } from '@czechcanoe/rvp-design-system';
 import type { PublicEventSummary } from '@opencanoetiming/c123-contract';
-import { cs, createI18n, I18nProvider, type Catalogue } from './index';
+import { cs, createI18n, I18nProvider, CATALOGUES, type Catalogue, type I18n, type Message } from './index';
 import { createHarness } from '../fixture/harness';
 import { createFixtureTransport } from '../fixture/fixtureTransport';
 import twoRuns from '../fixture/fixtures/slalom-two-runs-marks.json';
@@ -32,18 +40,32 @@ import { selectEventView } from '../view/selectEventView';
 beforeEach(() => localStorage.clear());
 afterEach(cleanup);
 
-/** Every value is its key in brackets, plural forms included. */
-const bracketed = Object.fromEntries(Object.keys(cs).map((key) => [key, `[${key}]`])) as Catalogue;
-const i18n = createI18n('cs', bracketed);
+const values = (c: Record<string, Message>): string[] => Object.values(c).flatMap((m) => (typeof m === 'string' ? [m] : Object.values(m)));
+/** Texts split at placeholders and numbers into the fragments that are words. */
+const fragments = (texts: string[]): string[] =>
+  texts.flatMap((v) => v.split(/\{\w+\}|\d+/)).map((f) => f.trim()).filter((f) => f.length >= 3 && /\p{L}/u.test(f));
 
-/** Words the design system itself writes (table headers, the on-course region and its finish line, the programme's name): not the client's to translate. */
-const DESIGN_SYSTEM_OWN = ['Závod', '1. jízda', '2. jízda', 'St. č.', 'Závodník', 'Oblíbený:', 'Na trati', 'Program', 'v cíli'];
-
-/** The words of the real catalogue: its values split at the placeholders. */
-function words(): string[] {
-  const values = Object.values(cs).flatMap((m) => (typeof m === 'string' ? [m] : Object.values(m)));
-  const fragments = values.flatMap((v) => v.split(/\{\w+\}/)).map((f) => f.trim());
-  return [...new Set(fragments)].filter((f) => f.length >= 3 && /\p{L}/u.test(f) && !DESIGN_SYSTEM_OWN.includes(f));
+/** Every default text of the design system: strings, lists, and what its functions answer for a few arguments. */
+function designSystemDefaults(): string[] {
+  const out: string[] = [];
+  const person = { name: 'Xyz', gate: 3, penalty: 2, upstream: true };
+  const visit = (v: unknown): void => {
+    if (typeof v === 'string') out.push(v);
+    else if (Array.isArray(v)) v.forEach(visit);
+    else if (typeof v === 'function') {
+      const calls: unknown[][] = [[1], [2], [5], [90], [4000], [person], [{ ...person, penalty: null, gate: undefined, upstream: false }], [3, 7], [2, 'Xyz'], [[{ place: 3 }], ['3.']], ['Xyz'], ['Xyz', 'Abc']];
+      for (const args of calls) {
+        try {
+          const r = (v as (...a: unknown[]) => unknown)(...args);
+          if (typeof r === 'string') out.push(r);
+        } catch {
+          // this argument shape is not the function's
+        }
+      }
+    } else if (v && typeof v === 'object') Object.values(v).forEach(visit);
+  };
+  visit(DEFAULT_LABELS);
+  return out;
 }
 
 /** The text of the page with the labels, titles, placeholders and alternative texts. */
@@ -54,10 +76,44 @@ function shown(): string {
   return [document.body.textContent ?? '', ...attrs].join('\n');
 }
 
-function expectNoCatalogueWord() {
-  const text = shown();
-  expect(words().filter((w) => text.includes(w))).toEqual([]);
+const mentions = (text: string, word: string): boolean =>
+  new RegExp(`(?<![\\p{L}])${word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{L}])`, 'u').test(text);
+
+/** The words of the Czech catalogue and of the design system's own defaults, less those the language writes too. */
+function czechWords(lang: Exclude<keyof typeof CATALOGUES, 'cs'>): string[] {
+  const own = new Set(fragments(values(CATALOGUES[lang])));
+  return [...new Set(fragments([...values(cs), ...designSystemDefaults()]))].filter((w) => !own.has(w));
 }
+
+interface Case {
+  name: string;
+  i18n: I18n;
+  /** Throws when the page shows a word that is not this case's. */
+  clean: () => void;
+}
+
+/** Every value is its key in brackets, plural forms included. */
+const bracketed = Object.fromEntries(Object.keys(cs).map((key) => [key, `[${key}]`])) as Catalogue;
+const CASES: Case[] = [
+  {
+    name: 'a catalogue of bracketed keys',
+    i18n: createI18n('cs', bracketed),
+    clean: () => {
+      const text = shown();
+      expect(fragments(values(cs)).filter((w) => text.includes(w))).toEqual([]);
+    },
+  },
+  ...(['en', 'de', 'pl', 'it'] as const).map(
+    (lang): Case => ({
+      name: `the ${lang} catalogue`,
+      i18n: createI18n(lang, CATALOGUES[lang]),
+      clean: () => {
+        const text = shown();
+        expect(czechWords(lang).filter((w) => mentions(text, w))).toEqual([]);
+      },
+    }),
+  ),
+];
 
 const summary = (eventId: string, name: string, status: PublicEventSummary['status']): PublicEventSummary => ({
   eventId,
@@ -71,7 +127,7 @@ const summary = (eventId: string, name: string, status: PublicEventSummary['stat
   imageUrl: null,
 });
 
-function mountEvent(raw: unknown, path: string, calendarEntry: Pick<PublicEventSummary, 'status' | 'receiving'> | null = null) {
+function mountEvent(i18n: I18n, raw: unknown, path: string, calendarEntry: Pick<PublicEventSummary, 'status' | 'receiving'> | null = null) {
   const h = createHarness(raw, { offsetMs: 3_600_000 });
   const transport = createFixtureTransport([raw], { clock: h.clock, store: h.store });
   const location = memoryLocation({ path });
@@ -93,12 +149,16 @@ function mountEvent(raw: unknown, path: string, calendarEntry: Pick<PublicEventS
   return h;
 }
 
-const views = () => within(screen.getByRole('radiogroup', { name: '[nav.viewSwitch]' }));
-
-describe('the catalogue reaches every text of the site', () => {
-  it('reads the catalogue as words to look for', () => {
-    expect(words()).toEqual(expect.arrayContaining(['Výsledky', 'Startovka', 'Zkuste upravit filtry nebo hledání.']));
+describe('the design system words come from the catalogue', () => {
+  it('reads the Czech catalogue and the design system defaults as words to look for', () => {
+    expect(fragments(values(cs))).toEqual(expect.arrayContaining(['Výsledky', 'Startovka', 'Zkuste upravit filtry nebo hledání.']));
+    expect(designSystemDefaults()).toEqual(expect.arrayContaining(['Závody', 'Závodník', 'před 5 s', 'Branka 3: 2 s, proti proudu']));
   });
+});
+
+describe.each(CASES)('every text of the site, with $name', ({ i18n, clean }) => {
+  const { t } = i18n;
+  const views = () => within(screen.getByRole('radiogroup', { name: t('nav.viewSwitch') }));
 
   it('the calendar: groups, counts, card states, places and dates', async () => {
     const load = () =>
@@ -112,8 +172,8 @@ describe('the catalogue reaches every text of the site', () => {
       </I18nProvider>,
     );
     await screen.findByRole('link', { name: /Jarní slalom/ });
-    expect(screen.getByText('[calendar.live.title]')).toBeInTheDocument();
-    expectNoCatalogueWord();
+    expect(screen.getByText(t('calendar.live.title'))).toBeInTheDocument();
+    clean();
   });
 
   it('the calendar: loading, error, retry and empty', () => {
@@ -124,35 +184,52 @@ describe('the catalogue reaches every text of the site', () => {
           <EventListView view={view} onRetry={() => {}} />
         </I18nProvider>,
       );
-      expectNoCatalogueWord();
+      clean();
       unmount();
     }
   });
 
   it("an event's results, the progress, the run detail of a pair and the filters", async () => {
-    mountEvent(twoRuns, '/events/evt_pair/race/b-2');
-    await userEvent.click(screen.getByRole('switch', { name: '[results.detailed]' }));
-    expect(screen.getByRole('table', { name: '[results.caption]' })).toBeInTheDocument();
-    expect(screen.getAllByText(/\[run\.first\]/).length).toBeGreaterThan(0);
-    expectNoCatalogueWord();
+    mountEvent(i18n, twoRuns, '/events/evt_pair/race/b-2');
+    await userEvent.click(screen.getByRole('switch', { name: t('results.detailed') }));
+    expect(screen.getByRole('table', { name: t('results.caption') })).toBeInTheDocument();
+    expect(screen.getAllByText(new RegExp(t('run.first').replace(/[.]/g, '\\.'))).length).toBeGreaterThan(0);
+    clean();
+  });
+
+  it('the results with a search that matches nobody, with a favourite and with the category menu open', async () => {
+    mountEvent(i18n, twoRuns, '/events/evt_pair/race/b-2');
+    const search = screen.getByRole('searchbox', { name: t('search.label') });
+    await userEvent.type(search, 'zzzzzz');
+    expect(screen.getByText(t('results.noRows.title'))).toBeInTheDocument();
+    clean();
+    await userEvent.clear(search);
+    const prefix = t('favourite.label', { name: '@@' }).split('@@')[0]!.trim();
+    await userEvent.click(screen.getAllByRole('button', { name: (n) => n.startsWith(prefix) })[0]!);
+    clean();
+    await userEvent.click(screen.getByRole('button', { name: new RegExp(t('category.trigger')) }));
+    clean();
   });
 
   it('the start list, the programme and the on-course view', async () => {
-    mountEvent(twoRuns, '/events/evt_pair/race/b-2');
-    await userEvent.click(views().getByRole('radio', { name: '[view.startlist]' }));
-    expect(screen.getByRole('table', { name: '[startlist.caption]' })).toBeInTheDocument();
-    expectNoCatalogueWord();
-    await userEvent.click(views().getByRole('radio', { name: '[view.schedule]' }));
-    expectNoCatalogueWord();
-    await userEvent.click(views().getByRole('radio', { name: '[view.oncourse]' }));
-    expect(screen.getByText('[oncourse.empty.title]')).toBeInTheDocument();
-    expectNoCatalogueWord();
+    mountEvent(i18n, twoRuns, '/events/evt_pair/race/b-2');
+    await userEvent.click(views().getByRole('radio', { name: t('view.startlist') }));
+    expect(screen.getByRole('table', { name: t('startlist.caption') })).toBeInTheDocument();
+    clean();
+    await userEvent.type(screen.getByRole('searchbox', { name: t('search.label') }), 'zzzzzz');
+    expect(screen.getByText(t('startlist.noMatch.title'))).toBeInTheDocument();
+    clean();
+    await userEvent.click(views().getByRole('radio', { name: t('view.schedule') }));
+    clean();
+    await userEvent.click(views().getByRole('radio', { name: t('view.oncourse') }));
+    expect(screen.getByText(t('oncourse.empty.title'))).toBeInTheDocument();
+    clean();
   });
 
   it('the on-course panel of a live event', () => {
-    mountEvent(splitHold, '/events/evt_oncourse/race/K1M_BR1', { status: 'live', receiving: true });
-    expect(screen.getByRole('region', { name: 'Na trati' })).toBeInTheDocument();
-    expectNoCatalogueWord();
+    mountEvent(i18n, splitHold, '/events/evt_oncourse/race/K1M_BR1', { status: 'live', receiving: true });
+    expect(screen.getByRole('region', { name: t('view.oncourse') })).toBeInTheDocument();
+    clean();
   });
 
   it('the error and empty states of the event page', () => {
@@ -206,7 +283,7 @@ describe('the catalogue reaches every text of the site', () => {
           </ClockProvider>
         </I18nProvider>,
       );
-      expectNoCatalogueWord();
+      clean();
       unmount();
     }
   });
@@ -228,7 +305,7 @@ describe('the catalogue reaches every text of the site', () => {
     } finally {
       console.error = log;
     }
-    expect(screen.getByText('[error.loadEvent.title]')).toBeInTheDocument();
-    expectNoCatalogueWord();
+    expect(screen.getByText(t('error.loadEvent.title'))).toBeInTheDocument();
+    clean();
   });
 });

@@ -56,21 +56,35 @@ describe('the language of the page', () => {
   it('shows the current code in one pill and, once opened, the five languages by their names', async () => {
     browserAsks('de');
     mount();
-    const pill = screen.getByRole('button', { name: /DE/ });
+    const pill = screen.getByRole('button', { name: 'Sprache: Deutsch' });
     await userEvent.click(pill);
     const names = within(screen.getByRole('menu')).getAllByRole('menuitem').map((i) => i.textContent);
     expect(names).toEqual(['Čeština', 'English', 'Deutsch', 'Polski', 'Italiano']);
   });
 
+  it('names itself for a screen reader by the page language and the current language', () => {
+    browserAsks('pl');
+    mount();
+    expect(screen.getByRole('button', { name: 'Język: Polski' })).toBeInTheDocument();
+  });
+
+  it('writes each language of the list in its own language, so a screen reader reads it right', async () => {
+    browserAsks('en');
+    mount();
+    await userEvent.click(screen.getByRole('button', { name: 'Language: English' }));
+    const items = within(screen.getByRole('menu')).getAllByRole('menuitem');
+    expect(items.map((i) => i.querySelector('[lang]')?.getAttribute('lang'))).toEqual(['cs', 'en', 'de', 'pl', 'it']);
+  });
+
   it('changes on a choice from the list, keeps it, and sets the language of the document', async () => {
     browserAsks('en');
     mount();
-    await userEvent.click(screen.getByRole('button', { name: /EN/ }));
+    await userEvent.click(screen.getByRole('button', { name: 'Language: English' }));
     await userEvent.click(screen.getByRole('menuitem', { name: /Italiano/ }));
     expect(screen.getByText('Risultati in diretta della canoa slalom')).toBeInTheDocument();
     expect(document.documentElement.lang).toBe('it');
     expect(localStorage.getItem(KEY)).toBe('it');
-    expect(screen.getByRole('button', { name: /IT/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Lingua: Italiano' })).toBeInTheDocument();
   });
 
   it('is the kept choice on the next visit, over what the browser asks for', () => {
