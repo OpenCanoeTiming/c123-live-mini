@@ -69,6 +69,8 @@ function respond(status: number, body: unknown) {
 }
 
 beforeEach(() => {
+  // The assertions below read Czech; jsdom's own browser language is English.
+  localStorage.setItem('c123-live-lang', 'cs');
   window.history.replaceState({}, '', '/');
   window.location.hash = '#/';
   calendar = [summary('live')];
