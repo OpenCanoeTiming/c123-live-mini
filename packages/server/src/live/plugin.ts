@@ -3,6 +3,7 @@ import type { Kysely } from 'kysely'
 import type { Database } from '../db/schema.js'
 import { createLiveBus, type LiveBus } from './bus.js'
 import { systemClock, type Clock } from './clock.js'
+import { createCalendarGenerations, type CalendarGenerations } from './calendar-generations.js'
 import { createLiveStore, type LiveStore } from './store.js'
 import { registerIngestEntities } from './ingest-entities.js'
 import { registerIngestAttempts } from './ingest-attempts.js'
@@ -19,6 +20,8 @@ export interface LiveContext {
   store: LiveStore
   bus: LiveBus
   clock: Clock
+  /** The calendar's snapshots of the order (CONTRACTS §8.4). */
+  calendarGenerations: CalendarGenerations
 }
 
 export interface LiveOptions {
@@ -39,6 +42,7 @@ export function registerLive(app: FastifyInstance, options: LiveOptions): LiveCo
     store: createLiveStore(options.db),
     bus: options.bus ?? createLiveBus(),
     clock: options.clock ?? systemClock,
+    calendarGenerations: createCalendarGenerations(),
   }
   registerIngestEntities(app, ctx)
   registerIngestAttempts(app, ctx)
