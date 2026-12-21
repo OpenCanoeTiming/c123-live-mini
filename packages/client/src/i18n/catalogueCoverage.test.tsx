@@ -100,7 +100,7 @@ const CASES: Case[] = [
     i18n: createI18n('cs', bracketed),
     clean: () => {
       const text = shown();
-      expect(fragments(values(cs)).filter((w) => text.includes(w))).toEqual([]);
+      expect(fragments(values(cs)).filter((w) => mentions(text, w))).toEqual([]);
     },
   },
   ...(['en', 'de', 'pl', 'it'] as const).map(
@@ -197,17 +197,18 @@ describe.each(CASES)('every text of the site, with $name', ({ i18n, clean }) => 
     clean();
   });
 
-  it('the results with a search that matches nobody, with a favourite and with the category menu open', async () => {
+  it('the results with a search that matches nobody, with a favourite and with the filter sheet open', async () => {
     mountEvent(i18n, twoRuns, '/events/evt_pair/race/b-2');
     const search = screen.getByRole('searchbox', { name: t('search.label') });
     await userEvent.type(search, 'zzzzzz');
-    expect(screen.getByText(t('results.noRows.title'))).toBeInTheDocument();
+    // the search waits a moment before it filters
+    expect(await screen.findByText(t('results.noRows.title'))).toBeInTheDocument();
     clean();
     await userEvent.clear(search);
     const prefix = t('favourite.label', { name: '@@' }).split('@@')[0]!.trim();
-    await userEvent.click(screen.getAllByRole('button', { name: (n) => n.startsWith(prefix) })[0]!);
+    await userEvent.click((await screen.findAllByRole('button', { name: (n) => n.startsWith(prefix) }))[0]!);
     clean();
-    await userEvent.click(screen.getByRole('button', { name: new RegExp(t('category.trigger')) }));
+    await userEvent.click(screen.getByRole('button', { name: (n) => n.startsWith(t('filter.button')) }));
     clean();
   });
 
@@ -217,7 +218,7 @@ describe.each(CASES)('every text of the site, with $name', ({ i18n, clean }) => 
     expect(screen.getByRole('table', { name: t('startlist.caption') })).toBeInTheDocument();
     clean();
     await userEvent.type(screen.getByRole('searchbox', { name: t('search.label') }), 'zzzzzz');
-    expect(screen.getByText(t('startlist.noMatch.title'))).toBeInTheDocument();
+    expect(await screen.findByText(t('startlist.noMatch.title'))).toBeInTheDocument();
     clean();
     await userEvent.click(views().getByRole('radio', { name: t('view.schedule') }));
     clean();
