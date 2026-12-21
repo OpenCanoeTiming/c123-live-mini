@@ -1,5 +1,6 @@
 import { memo, useCallback, useMemo, type ReactNode } from 'react';
 import {
+  Button,
   DataAge,
   EmptyState,
   FavoritesToggle,
@@ -14,7 +15,7 @@ import {
 } from '@czechcanoe/rvp-design-system';
 import { useI18n } from '../i18n';
 import type { CategoryOptionView, ResultRowView, ResultsView } from '../view/types';
-import { CategoryFilter } from './CategoryFilter';
+import { ClubFilter, hasClubFilter } from './ClubFilter';
 
 /** "Detailed" off: rows expand one by one; on: every row is expanded. */
 export type ViewMode = 'simple' | 'detailed';
@@ -37,6 +38,12 @@ interface ResultListProps {
   // Category
   categories?: CategoryOptionView[];
   onCategoryChange?: (catId: string | null) => void;
+  // Club
+  clubs?: string[];
+  club?: string | null;
+  onClubChange?: (club: string | null) => void;
+  /** Rows before search, favourites and club filter. */
+  total?: number;
   // Favorites
   onToggleFavorite?: (bib: number, classId: string) => void;
   raceClassId?: string | null;
@@ -71,6 +78,10 @@ function ResultListImpl({
   searchResetKey,
   categories = [],
   onCategoryChange,
+  clubs = [],
+  club = null,
+  onClubChange,
+  total,
   onToggleFavorite,
   raceClassId = null,
   showOnlyFavorites = false,
@@ -113,7 +124,8 @@ function ResultListImpl({
 
   const showCategories = Boolean(onCategoryChange) && categories.length > 0;
   const showFavorites = Boolean(onShowOnlyFavoritesChange) && (favoritesCount > 0 || showOnlyFavorites);
-  const hasToolbar = Boolean(onViewModeChange || onSearchChange || showCategories || showFavorites);
+  const showClubs = Boolean(onClubChange) && hasClubFilter(clubs, club);
+  const hasToolbar = Boolean(onViewModeChange || onSearchChange || showCategories || showClubs || showFavorites);
 
   if (rows.length === 0 && !hasToolbar) {
     return (
@@ -152,8 +164,11 @@ function ResultListImpl({
         )
       }
       filters={
-        showCategories && onCategoryChange ? (
-          <CategoryFilter
+        showCategories || showClubs ? (
+          <ClubFilter
+            clubs={clubs}
+            club={club}
+            onClubChange={onClubChange ?? (() => {})}
             categories={categories}
             selectedCatId={selectedCatId}
             onCategoryChange={onCategoryChange}
@@ -181,6 +196,7 @@ function ResultListImpl({
           />
         )
       }
+      footer={club && total !== undefined ? t('list.shown', { shown: rows.length, total }) : undefined}
     >
       <ResultsTable
         rows={rows}
@@ -191,7 +207,14 @@ function ResultListImpl({
         renderDetail={renderDetail}
         onFavoriteChange={onToggleFavorite && raceClassId ? handleFavoriteChange : undefined}
         emptyState={
-          selectedCatId ? (
+          club && !clubs.includes(club) && rows.length === 0 ? (
+            <EmptyState
+              size="sm"
+              title={t('club.empty.title', { club })}
+              description={t('club.empty.description')}
+              action={<Button size="sm" variant="secondary" onClick={() => onClubChange?.(null)}>{t('club.clear')}</Button>}
+            />
+          ) : selectedCatId ? (
             <EmptyState size="sm" title={t('results.emptyCategory.title')} description={t('results.emptyCategory.description')} />
           ) : (
             <EmptyState size="sm" title={t('results.noRows.title')} description={t('results.noRows.description')} />

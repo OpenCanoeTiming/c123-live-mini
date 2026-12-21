@@ -9,7 +9,7 @@ import type { LivePhase } from '@opencanoetiming/c123-contract';
 import type { EventState } from '../store/eventStore';
 import type { EventDetailViewModel } from '../shell/EventDetailView';
 import type { StartlistRowView } from './types';
-import { attemptsOf, entryOf, matches, type TableChoices } from './results';
+import { attemptsOf, clubsOf, entryOf, matches, type TableChoices } from './results';
 
 /** A first run is open or next while it has not ended and its second has not begun. */
 const FIRST_STILL_ON = new Set(['scheduled', 'running', 'paused', 'postponed']);
@@ -83,6 +83,7 @@ export function selectStartlist(state: EventState, phaseId: string, choices: Tab
   return {
     view: { rows, start: !hasStart ? 'none' : runs ? 'pair' : 'single' },
     total: all.length,
-    filtered: choices.query.trim() !== '' || choices.showOnlyFavorites,
+    filtered: choices.query.trim() !== '' || choices.showOnlyFavorites || !!choices.club,
+    clubs: clubsOf(all.map((r) => r.row.club)),
   };
 }

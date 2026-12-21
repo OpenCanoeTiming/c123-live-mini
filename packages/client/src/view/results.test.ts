@@ -198,6 +198,61 @@ describe('the category filter', () => {
   });
 });
 
+/** Four boats of three clubs in one Phase; the club names sort differently in Czech and in code-point order. */
+function clubRace() {
+  const clubs: Record<string, string> = { e1: 'Zlín', e2: 'Česká', e3: 'Zlín', e4: 'Břeh' };
+  return createHarness(
+    fixture(
+      reads({
+        phases: [phase('x-1')],
+        entries: Object.entries(clubs).map(([id, c]) => entry(id, { club: known(c) })),
+        attempts: ['1', '2', '3', '4'].map((bib) => attempt('x-1', bib)),
+        standings: [standing('s', 'x-1', ['e1', 'e2', 'e3', 'e4'])],
+      }),
+    ),
+  ).store.getState();
+}
+
+describe('the club filter', () => {
+  it('offers the clubs of the shown standing once each, in Czech order', () => {
+    expect(selectResults(clubRace(), 'x-1', NONE).clubs).toEqual(['Břeh', 'Česká', 'Zlín']);
+  });
+
+  it("offers the clubs of the chosen category's standing, not of the whole class", () => {
+    const sel = selectResults(finalState().store.getState(), 'f-31', { ...NONE, catId: 'U23' });
+    const whole = selectResults(finalState().store.getState(), 'f-31', NONE);
+    expect(sel.clubs).toHaveLength(7);
+    expect(whole.clubs).toHaveLength(13);
+    expect(whole.clubs).toEqual(expect.arrayContaining(sel.clubs));
+  });
+
+  it('shows only the boats of the club and keeps the rank the race delivered', () => {
+    const state = clubRace();
+    const sel = selectResults(state, 'x-1', { ...NONE, club: 'Zlín' });
+    expect(bibs(sel)).toEqual(['1', '3']);
+    expect(rows(sel).map((r) => value(r.row.rank))).toEqual([1, 3]);
+  });
+
+  it('counts the rows of the standing before the filter, so the footer can say how many are shown', () => {
+    const sel = selectResults(clubRace(), 'x-1', { ...NONE, club: 'Břeh' });
+    expect(sel.results.kind === 'list' && sel.results.total).toBe(4);
+    expect(rows(sel)).toHaveLength(1);
+  });
+
+  it('applies together with the search and with favourites only', () => {
+    const state = clubRace();
+    expect(bibs(selectResults(state, 'x-1', { ...NONE, club: 'Zlín', query: '3' }))).toEqual(['3']);
+    const isFavorite = (entryId: string) => entryId === 'e2' || entryId === 'e3';
+    expect(bibs(selectResults(state, 'x-1', { ...NONE, club: 'Zlín', showOnlyFavorites: true, isFavorite }))).toEqual(['3']);
+  });
+
+  it('shows no rows for a club the class has nobody of, and still lists the clubs there are', () => {
+    const sel = selectResults(clubRace(), 'x-1', { ...NONE, club: 'Jinde' });
+    expect(rows(sel)).toEqual([]);
+    expect(sel.clubs).toEqual(['Břeh', 'Česká', 'Zlín']);
+  });
+});
+
 describe('a two-run race', () => {
   const pair = () => selectResults(createHarness(twoRuns).store.getState(), 'b-2', NONE);
 

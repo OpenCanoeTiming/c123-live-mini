@@ -24,6 +24,8 @@ export type TableChoices = {
   catId: string | null;
   query: string;
   showOnlyFavorites: boolean;
+  /** Club filter: only this club's boats; `null`/absent = all. */
+  club?: string | null;
   /** Favourites by entry; absent = no stars. */
   isFavorite?: (entryId: string) => boolean;
 };
@@ -212,6 +214,7 @@ export function matches(
   fields: { name: string; club: string | null | undefined; bib: string },
 ): boolean {
   if (choices.showOnlyFavorites && !(choices.isFavorite?.(entryId) ?? false)) return false;
+  if (choices.club && fields.club !== choices.club) return false;
   const q = choices.query.trim().toLowerCase();
   if (!q) return true;
   return fields.name.toLowerCase().includes(q) || (fields.club ?? '').toLowerCase().includes(q) || fields.bib.includes(q);
@@ -223,11 +226,18 @@ export type ResultsSelection = {
   categories: CategoryOptionView[];
   /** The chosen category if the round has it; `null` = the class. */
   catId: string | null;
+  /** Clubs present in the shown standing (after the category), sorted. */
+  clubs: string[];
 };
+
+/** The clubs of some rows, distinct, sorted by Czech collation. */
+export function clubsOf(clubs: Array<string | null | undefined>): string[] {
+  return [...new Set(clubs.filter((c): c is string => !!c))].sort((a, b) => a.localeCompare(b, 'cs'));
+}
 
 export function selectResults(state: EventState, phaseId: string, choices: TableChoices, i18n: I18n): ResultsSelection {
   const round = roundOf(state, phaseId);
-  if (!round) return { results: { kind: 'empty' }, categories: [], catId: null };
+  if (!round) return { results: { kind: 'empty' }, categories: [], catId: null, clubs: [] };
 
   // The ids of the round's published category Standings; the class's name when it lists the id,
   // in its order, and the bare id after them otherwise.
@@ -246,7 +256,7 @@ export function selectResults(state: EventState, phaseId: string, choices: Table
   const catId = categories.some((c) => c.id === choices.catId) ? choices.catId : null;
 
   const standing = standingOf(state, round, catId);
-  if (!standing) return { results: catId ? { kind: 'emptyCategory' } : { kind: 'empty' }, categories, catId };
+  if (!standing) return { results: catId ? { kind: 'emptyCategory' } : { kind: 'empty' }, categories, catId, clubs: [] };
 
   const ctx: RowContext = {
     i18n,
@@ -256,8 +266,8 @@ export function selectResults(state: EventState, phaseId: string, choices: Table
     firstRuns: round.first ? attemptsOf(state, round.first.phaseId) : [],
     isFavorite: choices.isFavorite,
   };
-  const rows = standing.entries
-    .map((se) => ({ se, view: toRow(ctx, se) }))
+  const all = standing.entries.map((se) => ({ se, view: toRow(ctx, se) }));
+  const rows = all
     .filter(({ se, view }) => matches(choices, se.entryId, { name: view.row.name, club: view.row.club, bib: String(view.row.bib) }))
     .map(({ view }) => view);
 
@@ -267,8 +277,10 @@ export function selectResults(state: EventState, phaseId: string, choices: Table
       view: { rows, columns: round.open.pair ? 'pair' : 'single' },
       state: panelState(round.open),
       progress: progressText(state, round, catId, i18n),
+      total: all.length,
     },
     categories,
     catId,
+    clubs: clubsOf(all.map(({ view }) => view.row.club)),
   };
 }
