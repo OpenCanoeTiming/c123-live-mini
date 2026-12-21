@@ -40,6 +40,8 @@ export type ResultsPanelView =
       view: ResultsView;
       state?: StatusBadgeState;
       progress: string;
+      /** Rows of the standing before search, favourites and club filter. */
+      total?: number;
       /** Data age of the status line; `undefined` = not a live event. */
       receivedAt?: number | null;
     }
@@ -92,7 +94,11 @@ export interface EventDetailViewModel {
   detailedLoading: Set<string>;
   categories: CategoryOptionView[];
   /** The start list of the selected race; `null` = none published. */
-  startlist: { view: StartlistView; total: number; filtered: boolean } | null;
+  startlist: { view: StartlistView; total: number; filtered: boolean; clubs: string[] } | null;
+  /** Clubs of the shown results, sorted (proposal #373). */
+  resultClubs: string[];
+  /** The chosen club; `null` = all. */
+  club: string | null;
   programme: ScheduleDayView[];
   favorites: { showOnly: boolean; count: number };
   /** The event has no races at all. */
@@ -107,6 +113,7 @@ export interface EventDetailViewProps {
   onRoundChange: (raceId: string) => void;
   onViewChange: (view: DataView) => void;
   onCategoryChange: (catId: string | null) => void;
+  onClubChange: (club: string | null) => void;
   onSearchChange: (query: string) => void;
   onToggleFavorite: (bib: number, classId: string) => void;
   onShowOnlyFavoritesChange: (showOnly: boolean) => void;
@@ -125,6 +132,7 @@ export function EventDetailView({
   onRoundChange,
   onViewChange,
   onCategoryChange,
+  onClubChange,
   onSearchChange,
   onToggleFavorite,
   onShowOnlyFavoritesChange,
@@ -243,6 +251,10 @@ export function EventDetailView({
             searchResetKey={`${selection.classId ?? ''}|${selection.catId ?? ''}`}
             categories={view.categories}
             onCategoryChange={onCategoryChange}
+            clubs={view.resultClubs}
+            club={view.club}
+            onClubChange={onClubChange}
+            total={results.total}
             onToggleFavorite={onToggleFavorite}
             raceClassId={selection.raceClassId}
             showOnlyFavorites={view.favorites.showOnly}
@@ -277,6 +289,9 @@ export function EventDetailView({
             view={startlist.view}
             total={startlist.total}
             filtered={startlist.filtered}
+            clubs={startlist.clubs}
+            club={view.club}
+            onClubChange={onClubChange}
             onSearchChange={onSearchChange}
             searchResetKey={`startlist|${selection.classId ?? ''}|${selection.catId ?? ''}`}
             onToggleFavorite={onToggleFavorite}

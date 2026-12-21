@@ -117,7 +117,7 @@ function standalone(labels: string[]): boolean {
 
 type TableArea = Pick<
   EventDetailViewModel,
-  'race' | 'results' | 'startlist' | 'categories' | 'viewMode' | 'expandedRows' | 'detailedLoading' | 'favorites'
+  'race' | 'results' | 'startlist' | 'categories' | 'resultClubs' | 'club' | 'viewMode' | 'expandedRows' | 'detailedLoading' | 'favorites'
 > & { onCourse: Omit<EventDetailViewModel['onCourse'], 'isOpen'> };
 
 /**
@@ -167,6 +167,8 @@ function tableArea(
     results: selected?.results.kind === 'list' ? { ...selected.results, receivedAt } : (selected?.results ?? { kind: 'empty' }),
     startlist: state && open !== null ? selectStartlist(state, open, table) : null,
     categories: selected?.categories ?? [],
+    resultClubs: selected?.clubs ?? [],
+    club: table.club ?? null,
     viewMode: table.viewMode,
     expandedRows: table.expandedRows,
     detailedLoading: new Set(),

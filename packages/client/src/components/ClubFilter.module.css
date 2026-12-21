@@ -1,0 +1,6 @@
+/* Variant b: the club of a row can be tapped; the underline says so. */
+.tap :is(:global(.csk-results-table__club-inline), :global(.csk-results-table__club):not(th), :global(.csk-athlete-name__secondary)) {
+  cursor: pointer;
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
+}

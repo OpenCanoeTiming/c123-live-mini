@@ -1,8 +1,9 @@
 import { memo } from 'react';
-import { EmptyState, FavoritesToggle, ResultsPanel, SearchInput } from '@czechcanoe/rvp-design-system';
+import { Button, EmptyState, FavoritesToggle, ResultsPanel, SearchInput } from '@czechcanoe/rvp-design-system';
 import { useI18n } from '../i18n';
 import type { StartlistView } from '../view/types';
 import { StartlistTable } from './StartlistTable';
+import { ClubTapZone, ClubToolbar, hasClubFilter } from './ClubFilter';
 
 interface StartlistPanelProps {
   /** Rows left after search and favourites-only. */
@@ -20,6 +21,10 @@ interface StartlistPanelProps {
   showOnlyFavorites?: boolean;
   onShowOnlyFavoritesChange?: (showOnly: boolean) => void;
   favoritesCount?: number;
+  // Club (proposal #373)
+  clubs?: string[];
+  club?: string | null;
+  onClubChange?: (club: string | null) => void;
 }
 
 /**
@@ -38,6 +43,9 @@ function StartlistPanelImpl({
   showOnlyFavorites = false,
   onShowOnlyFavoritesChange,
   favoritesCount = 0,
+  clubs = [],
+  club = null,
+  onClubChange,
 }: StartlistPanelProps) {
   const { t } = useI18n();
   const showFavorites = Boolean(onShowOnlyFavoritesChange) && (favoritesCount > 0 || showOnlyFavorites);
@@ -56,6 +64,11 @@ function StartlistPanelImpl({
           debounceMs={200}
         />
       }
+      filters={
+        onClubChange && hasClubFilter(clubs, club) ? (
+          <ClubToolbar clubs={clubs} club={club} onClubChange={onClubChange} />
+        ) : undefined
+      }
       favorites={
         showFavorites ? (
           <FavoritesToggle
@@ -69,15 +82,14 @@ function StartlistPanelImpl({
       footer={filtered ? t('startlist.shown', { shown: view.rows.length, total }) : undefined}
     >
       {view.rows.length > 0 ? (
-        <StartlistTable
-          view={view}
-          onToggleFavorite={onToggleFavorite}
-          raceClassId={raceClassId}
-        />
+        <ClubTapZone clubs={clubs} onClub={(c) => onClubChange?.(c)}>
+          <StartlistTable view={view} onToggleFavorite={onToggleFavorite} raceClassId={raceClassId} />
+        </ClubTapZone>
       ) : (
         <EmptyState
           size="sm"
-          title={showOnlyFavorites ? t('startlist.noFavourites.title') : t('startlist.noMatch.title')}
+          action={club ? <Button size="sm" variant="secondary" onClick={() => onClubChange?.(null)}>{t('club.clear')}</Button> : undefined}
+          title={club && !showOnlyFavorites ? t('club.empty.title', { club }) : showOnlyFavorites ? t('startlist.noFavourites.title') : t('startlist.noMatch.title')}
           description={t('startlist.adjust')}
         />
       )}
