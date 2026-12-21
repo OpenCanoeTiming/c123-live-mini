@@ -19,10 +19,11 @@ afterEach(cleanup);
 
 const CLUBS: Record<string, string> = { e1: 'Zlín', e2: 'Česká', e3: 'Zlín', f1: 'Česká', f2: 'Břeh' };
 
-function raw() {
+function raw(eventId = 'evt_test') {
   const female = (e: ReturnType<typeof entry>) => ({ ...e, classId: 'K1Z' });
   return fixture(
     reads({
+      eventId,
       classes: [klass('K1M'), klass('K1Z')],
       phases: [phase('m-1', { classId: 'K1M' }), phase('z-1', { classId: 'K1Z', programmeOrder: known(2) })],
       entries: [
@@ -44,7 +45,7 @@ function raw() {
 function mount() {
   const f = raw();
   const h = createHarness(f);
-  const transport = createFixtureTransport([f], { clock: h.clock, store: h.store });
+  const transport = createFixtureTransport([f, raw('evt_b')], { clock: h.clock, store: h.store });
   const location = memoryLocation({ path: '/events/evt_test/race/m-1' });
   render(
     <ClockProvider clock={h.clock}>
@@ -86,6 +87,14 @@ describe('the club filter on the event page', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Zrušit filtr klubu' }));
     expect(screen.getByText(/Žena f1/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Filtr' })).toBeInTheDocument();
+  });
+
+  it('does not carry over to another event opened in the same tab', async () => {
+    const page = mount();
+    await chooseClub('Zlín');
+    await page.navigate('/events/evt_b/race/m-1');
+    expect(screen.getByRole('button', { name: 'Filtr' })).toBeInTheDocument();
+    expect(screen.getByText(/Muž e2/)).toBeInTheDocument();
   });
 
   it('is lost on a reload', async () => {

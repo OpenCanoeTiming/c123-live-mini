@@ -51,6 +51,16 @@ describe('the club filter on a phone', () => {
     expect(screen.getByRole('button', { name: 'Filtr · 2' })).toBeInTheDocument();
   });
 
+  it('is announced as the opener of a dialog, not as a toggle', async () => {
+    render(<ClubFilter {...props({ club: 'Slavia' })} />);
+    const button = screen.getByRole('button', { name: 'Filtr · 1' });
+    expect(button).not.toHaveAttribute('aria-pressed');
+    expect(button).toHaveAttribute('aria-haspopup', 'dialog');
+    expect(button).toHaveAttribute('aria-expanded', 'false');
+    await userEvent.click(button);
+    expect(button).toHaveAttribute('aria-expanded', 'true');
+  });
+
   it('opens a sheet with the category and the club and reports a choice of the club', async () => {
     const p = props();
     render(<ClubFilter {...p} />);
