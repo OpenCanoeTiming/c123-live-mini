@@ -19,7 +19,13 @@ import type {
   PublicStandingsResponse,
 } from '@opencanoetiming/c123-contract';
 
-export type FetchResponse = { ok: boolean; status: number; json(): Promise<unknown> };
+export type FetchResponse = {
+  ok: boolean;
+  status: number;
+  json(): Promise<unknown>;
+  /** Read only for `Retry-After` on a `429`. */
+  headers?: { get(name: string): string | null };
+};
 export type FetchLike = (
   url: string,
   init?: { signal?: AbortSignal; headers?: Record<string, string> },
@@ -31,8 +37,8 @@ export type ReadResult<T> =
   | { kind: 'ok'; body: T }
   /** The event is gone, or that class or Phase is (§8.4). */
   | { kind: 'not-found'; code: NotFoundCode }
-  /** Any other HTTP error; `code` is `null` when the body carries no envelope. */
-  | { kind: 'failed'; status: number; code: ErrorCode | null }
+  /** Any other HTTP error; `code` is `null` when the body carries no envelope. `retryAfter`: seconds, from a `429`'s `Retry-After`. */
+  | { kind: 'failed'; status: number; code: ErrorCode | null; retryAfter?: number }
   /** No answer: the network, or the read was cancelled. */
   | { kind: 'network' };
 
@@ -55,6 +61,13 @@ function errorCode(body: unknown): ErrorCode | null {
   if (typeof error !== 'object' || error === null) return null;
   const code = (error as { code?: unknown }).code;
   return typeof code === 'string' ? (code as ErrorCode) : null;
+}
+
+/** `Retry-After` of a response in whole seconds, when it is one (§1.4 sends seconds). */
+function retryAfterSeconds(response: FetchResponse): number | undefined {
+  const value = response.headers?.get('Retry-After');
+  if (value == null || !/^\d+$/.test(value.trim())) return undefined;
+  return Number(value.trim());
 }
 
 export function eventPath(eventId: string): string {
@@ -92,7 +105,10 @@ export function createPublicApi(options: { fetch: FetchLike; baseUrl?: string; c
     if (response.status === 404 && code !== null && NOT_FOUND.has(code)) {
       return { kind: 'not-found', code: code as NotFoundCode };
     }
-    return { kind: 'failed', status: response.status, code };
+    const failed: ReadResult<T> = { kind: 'failed', status: response.status, code };
+    const retryAfter = response.status === 429 ? retryAfterSeconds(response) : undefined;
+    if (retryAfter !== undefined) failed.retryAfter = retryAfter;
+    return failed;
   }
 
   const id = encodeURIComponent;

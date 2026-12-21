@@ -37,10 +37,10 @@ type Body =
   | PublicAttemptsResponse
   | PublicOnCourseResponse
   | PublicEventsResponse;
-type Route = { status: 200; body: Body } | { status: 404; body: ErrorEnvelope } | { status: 200; html: string };
+type Route = { status: 200; body: Body } | { status: 429; body: ErrorEnvelope; retryAfter: string } | { status: 404; body: ErrorEnvelope } | { status: 200; html: string };
 
 /** An error envelope whose `message` records every read (CONTRACTS §1.4: only `code` is read). */
-function envelope(code: 'event-not-found' | 'class-not-found' | 'phase-not-found', reads: string[]): ErrorEnvelope {
+function envelope(code: 'event-not-found' | 'class-not-found' | 'phase-not-found' | 'rate-limited', reads: string[]): ErrorEnvelope {
   const error = { code } as { code: typeof code; message: string };
   Object.defineProperty(error, 'message', {
     enumerable: true,
@@ -94,7 +94,12 @@ function createFakeServer(routes: Record<string, Route>, log: string[]) {
       route && 'html' in route
         ? { ok: true, status: 200, json: async () => Promise.reject(new SyntaxError('Unexpected token <')) }
         : route
-        ? { ok: route.status === 200, status: route.status, json: async () => route.body }
+        ? {
+            ok: route.status === 200,
+            status: route.status,
+            json: async () => route.body,
+            headers: { get: (name: string) => (route.status === 429 && name.toLowerCase() === 'retry-after' ? route.retryAfter : null) },
+          }
         : { ok: false, status: 500, json: async () => null };
     if (held) {
       const queue = held;
@@ -653,6 +658,70 @@ describe('a response or a probe the client cannot use does not leave the page st
     }
     await settle();
     expect(transport.getState()).toEqual({ status: 'unavailable', eventId: A });
+    clock.advance(RECONNECT_BACKOFF_MS[0]);
+    expect(streams).toHaveLength(2);
+  });
+});
+
+describe('a 429 on a read: nothing is sent until Retry-After has passed (CONTRACTS §8.4; CO R-39)', () => {
+  const limited = (retryAfter: string): Route => ({ status: 429, body: envelope('rate-limited', []), retryAfter });
+
+  it('a 429 on a hydration read: the rows stay, marked stale, and the handshake waits the 7 s', async () => {
+    const routes = routesOf(A);
+    setup(routes);
+    await openLive();
+    const shown = store.getState();
+    routes[`${EVENT}/classes/K1M/standings`] = limited('7');
+    clock.advance(STALE_AFTER_MS);
+    clock.advance(RECONNECT_BACKOFF_MS[0]);
+    expect(streams).toHaveLength(2);
+    last().open();
+    await settle();
+    expect(transport.getState().status).toBe('stale');
+    expect(store.getState()).toBe(shown);
+    clock.advance(RECONNECT_BACKOFF_MS[0]);
+    expect(streams).toHaveLength(2);
+    clock.advance(6_999 - RECONNECT_BACKOFF_MS[0]);
+    expect(streams).toHaveLength(2);
+    clock.advance(1);
+    expect(streams).toHaveLength(3);
+    expect(store.getState()).toBe(shown);
+  });
+
+  it('a 429 on the read after a stream error waits as well', async () => {
+    const routes = routesOf(A);
+    setup(routes);
+    await openLive();
+    routes[EVENT] = limited('7');
+    last().fail();
+    await settle();
+    expect(transport.getState().status).toBe('stale');
+    clock.advance(6_999);
+    expect(streams).toHaveLength(1);
+    clock.advance(1);
+    expect(streams).toHaveLength(2);
+  });
+
+  it('the wait is capped at 60 s', async () => {
+    const routes = routesOf(A);
+    setup(routes);
+    transport.open(A);
+    routes[EVENT] = limited('3600');
+    last().open();
+    await settle();
+    clock.advance(59_999);
+    expect(streams).toHaveLength(1);
+    clock.advance(1);
+    expect(streams).toHaveLength(2);
+  });
+
+  it('a 429 without a usable Retry-After is an ordinary failed read, with the ordinary backoff', async () => {
+    const routes = routesOf(A);
+    setup(routes);
+    transport.open(A);
+    routes[EVENT] = limited('soon');
+    last().open();
+    await settle();
     clock.advance(RECONNECT_BACKOFF_MS[0]);
     expect(streams).toHaveLength(2);
   });

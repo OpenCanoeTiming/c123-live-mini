@@ -14,8 +14,13 @@ function summary(eventId: string): PublicEventSummary {
   return { eventId, organiserName: 'TJ Test', name: eventId, subtitle: null, venue: null, dateRange: null, status: 'upcoming', receiving: false, imageUrl: null };
 }
 
-function respond(status: number, body: PublicEventsResponse | ErrorEnvelope | null): FetchResponse {
-  return { ok: status >= 200 && status < 300, status, json: async () => body };
+function respond(status: number, body: PublicEventsResponse | ErrorEnvelope | null, headers: Record<string, string> = {}): FetchResponse {
+  return {
+    ok: status >= 200 && status < 300,
+    status,
+    json: async () => body,
+    headers: { get: (name) => headers[name.toLowerCase()] ?? null },
+  };
 }
 
 /** An error envelope whose `message` records every read (§1.4: only `code` is read). */
@@ -224,5 +229,27 @@ describe('a read that never answers has a time limit (#364)', () => {
     clock.advance(READ_TIMEOUT_MS);
     await result;
     expect(signal?.aborted).toBe(true);
+  });
+});
+
+describe('a 429 carries Retry-After in seconds (CONTRACTS §1.4, §8.4; CO R-39)', () => {
+  const answer = (headers: Record<string, string>) => fakeFetch(() => respond(429, envelope('rate-limited', []), headers));
+
+  it('the read is failed with the wait in seconds', async () => {
+    const { fetch } = answer({ 'retry-after': '7' });
+    expect(await createPublicApi({ fetch }).event('e1')).toEqual({ kind: 'failed', status: 429, code: 'rate-limited', retryAfter: 7 });
+  });
+
+  it('the calendar read carries it too', async () => {
+    const { fetch } = answer({ 'retry-after': '3' });
+    expect(await createPublicApi({ fetch }).listEvents()).toEqual({ kind: 'failed', status: 429, code: 'rate-limited', retryAfter: 3 });
+  });
+
+  it('a missing or unusable header carries no wait', async () => {
+    for (const headers of [{}, { 'retry-after': 'soon' }, { 'retry-after': '-4' }]) {
+      const result = await createPublicApi({ fetch: answer(headers).fetch }).event('e1');
+      expect(result).toEqual({ kind: 'failed', status: 429, code: 'rate-limited' });
+      expect('retryAfter' in result).toBe(false);
+    }
   });
 });

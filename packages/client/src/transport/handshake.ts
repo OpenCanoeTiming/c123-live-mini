@@ -71,6 +71,15 @@ type Attempt = {
   hydrated: boolean;
 };
 
+/** The longest wait a `Retry-After` may impose (CONTRACTS §8.4, RULINGS R-39). */
+const RETRY_AFTER_CAP_MS = 60_000;
+
+/** The wait the `429`s among `results` ask for: the longest, capped; `undefined` when none carries one. */
+function retryAfterMs(results: ReadResult<unknown>[]): number | undefined {
+  const waits = results.flatMap((r) => (r.kind === 'failed' && r.status === 429 && r.retryAfter !== undefined ? [r.retryAfter * 1000] : []));
+  return waits.length === 0 ? undefined : Math.min(RETRY_AFTER_CAP_MS, Math.max(...waits));
+}
+
 function oks<T>(results: ReadResult<T>[]): T[] {
   return results.flatMap((r) => (r.kind === 'ok' ? [r.body] : []));
 }
@@ -119,14 +128,14 @@ export function createTransport(options: TransportOptions): Transport {
     session = null;
   }
 
-  function fail(s: Session) {
+  function fail(s: Session, waitMs?: number) {
     endAttempt();
-    backOff(s);
+    backOff(s, waitMs);
     set(waiting(s));
   }
 
-  function backOff(s: Session) {
-    const delay = backoffDelay(s.failures);
+  function backOff(s: Session, waitMs?: number) {
+    const delay = waitMs ?? backoffDelay(s.failures);
     s.failures += 1;
     s.retry = clock.setTimeout(() => {
       s.retry = null;
@@ -154,8 +163,8 @@ export function createTransport(options: TransportOptions): Transport {
       s.probeTimer = null;
       return true;
     };
-    const retry = () => {
-      backOff(s);
+    const retry = (waitMs?: number) => {
+      backOff(s, waitMs);
       set(waiting(s));
     };
     s.probeTimer = clock.setTimeout(() => {
@@ -168,7 +177,7 @@ export function createTransport(options: TransportOptions): Transport {
       (result) => {
         if (!finish()) return;
         if (result.kind === 'not-found' && result.code === 'event-not-found') gone(s);
-        else retry();
+        else retry(retryAfterMs([result]));
       },
       () => {
         if (finish()) retry();
@@ -232,7 +241,7 @@ export function createTransport(options: TransportOptions): Transport {
     const event = await api.event(eventId, signal);
     if (!current()) return;
     if (event.kind === 'not-found') return gone(s);
-    if (event.kind !== 'ok') return fail(s);
+    if (event.kind !== 'ok') return fail(s, retryAfterMs([event]));
 
     const classIds = event.body.classes.map((c) => c.classId);
     const phaseIds = event.body.phases.map((p) => p.phaseId);
@@ -246,7 +255,7 @@ export function createTransport(options: TransportOptions): Transport {
     const all: ReadResult<unknown>[] = [...entries, ...standings, ...attempts, onCourse];
     if (all.some((r) => r.kind === 'not-found' && r.code === 'event-not-found')) return gone(s);
     // A class-not-found or phase-not-found skips that class or Phase; anything else retries.
-    if (all.some((r) => r.kind === 'failed' || r.kind === 'network')) return fail(s);
+    if (all.some((r) => r.kind === 'failed' || r.kind === 'network')) return fail(s, retryAfterMs(all));
 
     const bodies: HydrationBodies = {
       event: event.body,
