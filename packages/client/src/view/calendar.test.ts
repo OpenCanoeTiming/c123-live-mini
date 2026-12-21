@@ -6,6 +6,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import type { PublicEventSummary } from '@opencanoetiming/c123-contract';
+import { CZECH } from '../i18n';
 import { selectCalendar } from './calendar';
 
 const summary = (
@@ -26,7 +27,7 @@ const summary = (
   ...over,
 });
 
-const ok = (events: PublicEventSummary[]) => selectCalendar({ kind: 'ok', body: events });
+const ok = (events: PublicEventSummary[]) => selectCalendar({ kind: 'ok', body: events }, CZECH);
 
 describe('calendar', () => {
   it('groups by the delivered status, live, upcoming, then finished and official together, keeping the delivered order', () => {
@@ -102,9 +103,9 @@ describe('calendar', () => {
   });
 
   it('shows loading and errors', () => {
-    expect(selectCalendar(null).page).toBe('loading');
-    expect(selectCalendar({ kind: 'network' })).toMatchObject({ page: 'error', error: 'Chyba připojení' });
-    expect(selectCalendar({ kind: 'failed', status: 503, code: null })).toMatchObject({
+    expect(selectCalendar(null, CZECH).page).toBe('loading');
+    expect(selectCalendar({ kind: 'network' }, CZECH)).toMatchObject({ page: 'error', error: 'Chyba připojení' });
+    expect(selectCalendar({ kind: 'failed', status: 503, code: null }, CZECH)).toMatchObject({
       page: 'error',
       error: 'Chyba serveru (503)',
     });

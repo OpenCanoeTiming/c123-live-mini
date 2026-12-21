@@ -9,12 +9,13 @@ import type { PhaseStatus } from '@opencanoetiming/c123-contract';
 import { createHarness } from '../fixture/harness';
 import twoDay from '../fixture/fixtures/slalom-two-day-two-classes.json';
 import { fixture, known, phase, reads } from '../test/builders';
+import { CZECH } from '../i18n';
 import { selectProgramme } from './programme';
 
 describe('programme', () => {
   it("has one block per Phase date and one row per listed round, in programme order", () => {
     const s = createHarness(twoDay).store.getState();
-    const days = selectProgramme(s, 'p-a21');
+    const days = selectProgramme(s, 'p-a21', null, CZECH);
     expect(days.map((d) => d.label)).toEqual(['Sobota 19.9.', 'Neděle 20.9.']);
     expect(days.map((d) => d.items.map((i) => [i.id, i.title, i.subtitle]))).toEqual([
       [
@@ -31,7 +32,7 @@ describe('programme', () => {
 
   it('links every row to its race and marks the open one with its finished and total count', () => {
     const s = createHarness(twoDay).store.getState();
-    const rows = selectProgramme(s, 'p-c90').flatMap((d) => d.items);
+    const rows = selectProgramme(s, 'p-c90', null, CZECH).flatMap((d) => d.items);
     expect(rows.find((r) => r.id === 'p-c90')).toMatchObject({
       href: '#/events/evt_twoday/race/p-c90',
       current: true,
@@ -43,7 +44,7 @@ describe('programme', () => {
   it('shows Phase.status by lookup: running, the finished looks, a label for the rest', () => {
     const look = (status: PhaseStatus) => {
       const s = createHarness(fixture(reads({ phases: [phase('x-1', { status: known(status) })] }))).store.getState();
-      const { running, state, stateLabel } = selectProgramme(s, null)[0]!.items[0]!;
+      const { running, state, stateLabel } = selectProgramme(s, null, null, CZECH)[0]!.items[0]!;
       return { running, state, stateLabel };
     };
     expect(look('running')).toMatchObject({ running: true });
@@ -60,8 +61,8 @@ describe('programme', () => {
     const s = createHarness(
       fixture(reads({ phases: [phase('x-1', { status: known('bogus' as PhaseStatus) })] })),
     ).store.getState();
-    expect(() => selectProgramme(s, null)).not.toThrow();
-    expect(selectProgramme(s, null)[0]!.items).toHaveLength(1);
+    expect(() => selectProgramme(s, null, null, CZECH)).not.toThrow();
+    expect(selectProgramme(s, null, null, CZECH)[0]!.items).toHaveLength(1);
   });
 
   it('lists the two runs of a round as two rows, each with its own time, label and state, as before M5', () => {
@@ -87,7 +88,7 @@ describe('programme', () => {
         }),
       ),
     ).store.getState();
-    const items = selectProgramme(s, 'r-2').flatMap((d) => d.items);
+    const items = selectProgramme(s, 'r-2', null, CZECH).flatMap((d) => d.items);
     const hhmm = (iso: string) => {
       const d = new Date(iso);
       return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;

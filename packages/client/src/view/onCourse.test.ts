@@ -17,8 +17,11 @@ import { fixture, phase, reads } from '../test/builders';
 import { RUNNING_STALE_AFTER_MS, TICK_MS } from './livePolicy';
 import { createReceiptBook } from './runningTime';
 import { selectOnCourse } from './onCourse';
-import { selectResults } from './results';
+import { selectResults as selectResultsIn } from './results';
 import type { OnCourseRiderView } from './types';
+import { CZECH } from '../i18n';
+
+const selectResults = (...args: [Parameters<typeof selectResultsIn>[0], string, Parameters<typeof selectResultsIn>[2]]) => selectResultsIn(...args, CZECH);
 
 const HOUR = 3_600_000;
 
@@ -27,7 +30,7 @@ function play(raw: unknown) {
   const book = createReceiptBook(h.clock);
   book.observe(h.store.getState());
   h.store.subscribe(() => book.observe(h.store.getState()));
-  const view = () => selectOnCourse({ state: h.store.getState(), receipts: book.receipts(), now: h.clock.now() });
+  const view = () => selectOnCourse({ state: h.store.getState(), receipts: book.receipts(), now: h.clock.now(), i18n: CZECH });
   const rider = (bib: number): OnCourseRiderView | undefined => view().riders.find((r) => r.bib === bib);
   const shown = (bib: number) => {
     const r = rider(bib);

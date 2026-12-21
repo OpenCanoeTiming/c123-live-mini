@@ -1,25 +1,26 @@
 import { describe, it, expect } from 'vitest';
+import { CZECH } from '../i18n';
 import { eventStatusBadge, liveConnection } from './eventHeader';
 
 describe('eventStatusBadge', () => {
   it('maps each event status to a badge with the Czech label kept from before', () => {
-    expect(eventStatusBadge('running', false)).toEqual({ state: 'live' });
-    expect(eventStatusBadge('finished', false)).toEqual({ state: 'provisional', label: 'Dokončeno' });
-    expect(eventStatusBadge('official', false)).toEqual({ state: 'official', label: 'Oficiální výsledky' });
-    expect(eventStatusBadge('startlist', false)).toEqual({ state: 'unknown', label: 'Startovní listina' });
+    expect(eventStatusBadge('running', false, CZECH)).toEqual({ state: 'live' });
+    expect(eventStatusBadge('finished', false, CZECH)).toEqual({ state: 'provisional', label: 'Dokončeno' });
+    expect(eventStatusBadge('official', false, CZECH)).toEqual({ state: 'official', label: 'Oficiální výsledky' });
+    expect(eventStatusBadge('startlist', false, CZECH)).toEqual({ state: 'unknown', label: 'Startovní listina' });
   });
 
   it('shows a running event without a live connection as stale', () => {
-    expect(eventStatusBadge('running', true)).toEqual({ state: 'stale' });
+    expect(eventStatusBadge('running', true, CZECH)).toEqual({ state: 'stale' });
   });
 
   it('keeps the start-list badge when the connection drops', () => {
-    expect(eventStatusBadge('startlist', true)).toEqual({ state: 'unknown', label: 'Startovní listina' });
+    expect(eventStatusBadge('startlist', true, CZECH)).toEqual({ state: 'unknown', label: 'Startovní listina' });
   });
 
   it('follows a status change delivered live (running → official)', () => {
-    expect(eventStatusBadge('running', false)?.state).toBe('live');
-    expect(eventStatusBadge('official', false)?.state).toBe('official');
+    expect(eventStatusBadge('running', false, CZECH)?.state).toBe('live');
+    expect(eventStatusBadge('official', false, CZECH)?.state).toBe('official');
   });
 });
 
