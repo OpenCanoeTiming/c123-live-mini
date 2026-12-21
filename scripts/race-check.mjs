@@ -33,6 +33,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { chromium } from '@playwright/test'
 import { eventIsEmpty } from './event-empty.mjs'
+import { expectedStartCell, startCellText } from './start-cell.mjs'
 
 /** The speed the recording is replayed at; the script refuses another, so that two runs are comparable. */
 const SPEED = 15
@@ -158,7 +159,7 @@ function expectedResults(data, phaseId) {
 const FIRST_STILL_ON = new Set(['scheduled', 'running', 'paused', 'postponed'])
 const clock = new Intl.DateTimeFormat('cs-CZ', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: 'Europe/Prague' })
 
-/** The rows of the start list of round `phaseId`: for a linked pair the run that is open or next. */
+/** The rows of the start list of round `phaseId`: the list of the run that is open or next, each row with the start of both runs for a linked pair. */
 function expectedStartlist(data, phaseId) {
   const open = data.phases.get(phaseId)
   const first = open.pair?.role === 'second' ? data.phases.get(open.pair.siblingPhaseId) : undefined
@@ -172,13 +173,12 @@ function expectedStartlist(data, phaseId) {
     .map((a, i) => ({ a, i, order: known(a.startOrder) }))
     .sort((x, y) => (x.order ?? Infinity) - (y.order ?? Infinity) || x.i - y.i)
   return attempts.map(({ a, order }, i) => {
-    const start = known(a.scheduledStart)
     const entryId = known(a.entry)?.entryId
     return {
       order: String(order ?? i + 1),
       bib: a.bib,
       name: entryId !== undefined ? (data.names.get(entryId) ?? '—') : '—',
-      start: start !== null && !Number.isNaN(new Date(start).getTime()) ? clock.format(new Date(start)) : '—',
+      start: expectedStartCell(data, listed.phaseId, a.bib, (iso) => clock.format(new Date(iso))),
     }
   })
 }
@@ -217,7 +217,9 @@ function readStartlist() {
       order: tds[0]?.textContent.trim() ?? '',
       bib: tr.querySelector('.csk-bib-badge')?.textContent.trim() ?? '',
       name: tr.querySelector('.csk-athlete-name__name')?.textContent.trim() ?? '',
-      start: tds[tds.length - 1]?.textContent.trim() ?? '',
+      // the cell is reduced outside the page: nothing imported is available inside it
+      leaves: tds.length > 0 ? [...tds[tds.length - 1].querySelectorAll('*')].filter((el) => el.children.length === 0).map((el) => el.textContent.trim()) : [],
+      whole: tds[tds.length - 1]?.textContent.trim() ?? '',
     }
   })
 }
@@ -310,7 +312,7 @@ async function walkAll(page, name, data, onsiteFail) {
     const rd = diffRows(`${name} ${where} results ${phaseId}`, expectedResults(data, phaseId), results)
     await views.getByRole('radio', { name: 'Startovka' }).click()
     await settleTable(page)
-    const start = await page.evaluate(readStartlist)
+    const start = (await page.evaluate(readStartlist)).map(({ leaves, whole, ...row }) => ({ ...row, start: startCellText(leaves, whole) }))
     const sd = diffRows(`${name} ${where} startlist ${phaseId}`, expectedStartlist(data, phaseId), start)
     await views.getByRole('radio', { name: 'Výsledky' }).click()
     for (const d of [...rd, ...sd]) onsiteFail(d)
