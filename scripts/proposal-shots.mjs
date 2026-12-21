@@ -31,7 +31,7 @@ const get = async (p) => {
   return res.json()
 }
 
-// ---- pick the data: the biggest class, a club with several athletes in it, a club with one -------------------------------------
+// ---- pick the data: the class nearest to 60 rows, a club with several athletes in it, a club with one -------------------------------------
 const base = `/public/events/${encodeURIComponent(eventId)}`
 const event = await get(base)
 let best = null
@@ -40,7 +40,7 @@ for (const c of event.classes) {
   for (const s of standings) {
     if (s.ageCategoryId !== null) continue
     const phaseId = s.scope.kind === 'pair' ? s.scope.secondPhaseId : s.scope.phaseId
-    if (!best || s.entries.length > best.rows) best = { classId: c.classId, phaseId, rows: s.entries.length, standing: s, cls: c }
+    if (!best || Math.abs(s.entries.length - 60) < Math.abs(best.rows - 60)) best = { classId: c.classId, phaseId, rows: s.entries.length, standing: s, cls: c }
   }
 }
 if (!best) throw new Error('no standing with results in the event')
