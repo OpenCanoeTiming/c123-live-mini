@@ -3,19 +3,22 @@
  * is always offered, a view without data shows an empty state instead of
  * disappearing from under the thumb.
  */
+import type { MessageKey } from '../i18n';
+
 export type DataView = 'results' | 'startlist' | 'oncourse' | 'schedule';
 
 export interface DataViewItem {
   id: DataView;
-  label: string;
+  /** The key of the label in the catalogue. */
+  labelKey: MessageKey;
 }
 
 /** BottomBar (phones) and SegmentedControl (desktop) order. */
 export const DATA_VIEWS: readonly DataViewItem[] = [
-  { id: 'results', label: 'Výsledky' },
-  { id: 'startlist', label: 'Startovka' },
-  { id: 'oncourse', label: 'Na trati' },
-  { id: 'schedule', label: 'Program' },
+  { id: 'results', labelKey: 'view.results' },
+  { id: 'startlist', labelKey: 'view.startlist' },
+  { id: 'oncourse', labelKey: 'view.oncourse' },
+  { id: 'schedule', labelKey: 'view.schedule' },
 ];
 
 export function isDataView(value: string): value is DataView {

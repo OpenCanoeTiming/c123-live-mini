@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { PublicEventSummary } from '@opencanoetiming/c123-contract';
 import type { ReadResult } from '../transport/api';
 import { EventListView } from '../shell/EventListView';
+import { useI18n } from '../i18n';
 import { selectCalendar } from '../view/calendar';
 import { useCalendarRefresh } from './useCalendarRefresh';
 
@@ -16,6 +17,7 @@ type LiveEventListProps = {
  * keeps the list on screen.
  */
 export function LiveEventList({ load }: LiveEventListProps) {
+  const i18n = useI18n();
   const [result, setResult] = useState<ReadResult<PublicEventSummary[]> | null>(null);
   const loadRef = useRef(load);
   const mounted = useRef(true);
@@ -56,5 +58,5 @@ export function LiveEventList({ load }: LiveEventListProps) {
     };
   }, [read]);
 
-  return <EventListView view={selectCalendar(result)} onRetry={read} />;
+  return <EventListView view={selectCalendar(result, i18n)} onRetry={read} />;
 }

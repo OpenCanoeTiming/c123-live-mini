@@ -13,6 +13,7 @@ import final from '../fixture/fixtures/slalom-final-categories-retraction.json';
 import splitHold from '../fixture/fixtures/slalom-on-course-split-hold.json';
 import { attempt, fixture, known, notYet, phase, reads } from '../test/builders';
 import { createReceiptBook } from './runningTime';
+import { CZECH } from '../i18n';
 import { selectEventView, type EventViewInput } from './selectEventView';
 
 const EVENT = 'evt_twoday';
@@ -26,6 +27,7 @@ function input(over: Partial<EventViewInput> = {}): EventViewInput {
     connection: live,
     dataView: 'results',
     onCourseOpen: true,
+    i18n: CZECH,
     ...over,
   };
 }
@@ -150,6 +152,7 @@ describe('the table area', () => {
     connection: { status: 'live', eventId: 'evt_final', lastFrameAt: 2_000 },
     dataView: 'results',
     onCourseOpen: true,
+    i18n: CZECH,
     ...over,
   });
 
@@ -213,6 +216,7 @@ describe('the on-course panel and the connection (CO L66)', () => {
       onCourseOpen: true,
       live: { receipts: book.observe(h.store.getState()), now: h.clock.now() },
       calendarEntry: { status: 'live', receiving: true, imageUrl: null },
+      i18n: CZECH,
     };
   }
 

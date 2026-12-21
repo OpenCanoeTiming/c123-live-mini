@@ -7,6 +7,7 @@
  * open race (#294), the on-course panel and the favourites (#296).
  */
 import type { PublicEventSummary } from '@opencanoetiming/c123-contract';
+import type { I18n } from '../i18n';
 import type { EventState } from '../store/eventStore';
 import type { ConnectionState } from '../transport/handshake';
 import type { EventDetailViewModel } from '../shell/EventDetailView';
@@ -32,7 +33,7 @@ export type EventViewInput = {
   eventId: string;
   /** The race of the address, the spectator's choice; `null` = none. */
   addressPhaseId: string | null;
-  /** The race of the address did not exist when the page was first read: "Závod nenalezen". */
+  /** The race of the address did not exist when the page was first read: "race not found". */
   raceMissing?: boolean;
   state: EventState;
   connection: ConnectionState;
@@ -46,6 +47,8 @@ export type EventViewInput = {
   favourites?: { isFavorite: (entryId: string) => boolean; count: number };
   /** The `status`, `receiving` and `imageUrl` of the event's calendar entry; `null` or absent = not known. */
   calendarEntry?: CalendarEntry | null;
+  /** The language of the page and its texts. */
+  i18n: I18n;
 };
 
 /** What the event page reads of its calendar entry (CONTRACTS §8.4): the state, `receiving` and the image. */
@@ -53,8 +56,8 @@ export type CalendarEntry = Pick<PublicEventSummary, 'status' | 'receiving' | 'i
 
 /**
  * The header badge from the calendar's `status` (#291, #334): live as running
- * ("Live"), upcoming as the start list, finished as "Dokončeno", official as
- * "Oficiální výsledky". Not known: running, so that the badge shows the
+ * ("Live"), upcoming as the start list, finished as "finished", official as
+ * "official results". Not known: running, so that the badge shows the
  * connection state.
  */
 const BADGE: Record<PublicEventSummary['status'], EventStatusView> = {
@@ -74,15 +77,15 @@ function initials(title: string): string {
  * Name; subtitle · venue when the details are known; the date range of the
  * Phases, else the details' dates (#277 choice 2; CONTRACTS §8.4).
  */
-function header(state: EventState, calendarEntry: CalendarEntry | null): EventHeaderView | null {
+function header(state: EventState, calendarEntry: CalendarEntry | null, i18n: I18n): EventHeaderView | null {
   const event = state.event;
   if (!event) return null;
   const dates = [...state.phases.values()].map((p) => p.date).sort();
   const details = event.details.state === 'known' ? event.details.value : null;
   const span =
     dates.length > 0
-      ? dateRangeLabel(dates[0]!, dates[dates.length - 1]!)
-      : dateRangeLabel(details?.startDate ?? null, details?.endDate ?? null);
+      ? dateRangeLabel(dates[0]!, dates[dates.length - 1]!, i18n)
+      : dateRangeLabel(details?.startDate ?? null, details?.endDate ?? null, i18n);
   const parts = [details?.subtitle, details?.venue, span].filter((p): p is string => Boolean(p));
   return {
     title: event.name,
@@ -123,12 +126,12 @@ type TableArea = Pick<
  */
 export function onCourseArea(
   state: EventState | null,
-  input: Pick<EventViewInput, 'live' | 'favourites' | 'connection' | 'calendarEntry'> | undefined,
+  input: Pick<EventViewInput, 'live' | 'favourites' | 'connection' | 'calendarEntry' | 'i18n'> | undefined,
   receivedAt: number | null,
 ): TableArea['onCourse'] {
   const onCourse =
     state && input?.live && input.calendarEntry?.status === 'live' && input.calendarEntry.receiving
-      ? selectOnCourse({ state, receipts: input.live.receipts, now: input.live.now, isFavorite: input.favourites?.isFavorite })
+      ? selectOnCourse({ state, receipts: input.live.receipts, now: input.live.now, isFavorite: input.favourites?.isFavorite, i18n: input.i18n })
       : null;
   return onCourse
     ? {
@@ -155,9 +158,10 @@ function tableArea(
   open: string | null,
   table: TableInput,
   receivedAt: number | null,
+  i18n: I18n,
   input?: Pick<EventViewInput, 'live' | 'favourites' | 'connection' | 'calendarEntry'>,
 ): { area: TableArea; catId: string | null } {
-  const selected = state && open !== null ? selectResults(state, open, table) : null;
+  const selected = state && open !== null ? selectResults(state, open, table, i18n) : null;
   const area: TableArea = {
     race: 'success',
     results: selected?.results.kind === 'list' ? { ...selected.results, receivedAt } : (selected?.results ?? { kind: 'empty' }),
@@ -167,7 +171,7 @@ function tableArea(
     expandedRows: table.expandedRows,
     detailedLoading: new Set(),
     favorites: { showOnly: table.showOnlyFavorites, count: input?.favourites?.count ?? 0 },
-    onCourse: onCourseArea(state, input, receivedAt),
+    onCourse: onCourseArea(state, input && { ...input, i18n }, receivedAt),
   };
   return { area, catId: selected?.catId ?? null };
 }
@@ -176,10 +180,11 @@ const EMPTY_NAV: EventDetailViewModel['nav'] = { days: [], classes: [], classesS
 const NO_SELECTION: EventDetailViewModel['selection'] = { day: null, classId: null, raceId: null, catId: null, raceClassId: null };
 
 export function selectEventView(input: EventViewInput): EventDetailViewModel {
-  const { eventId, state, connection, dataView } = input;
+  const { eventId, state, connection, dataView, i18n } = input;
+  const { t } = i18n;
   const chosen = input.table ?? NO_TABLE;
   const choices: TableInput = input.favourites ? { ...chosen, isFavorite: input.favourites.isFavorite } : chosen;
-  const table = tableArea(null, null, choices, null).area;
+  const table = tableArea(null, null, choices, null, i18n).area;
   const base: EventDetailViewModel = {
     page: 'loading',
     error: null,
@@ -202,7 +207,7 @@ export function selectEventView(input: EventViewInput): EventDetailViewModel {
     return {
       ...base,
       page: 'error',
-      error: { title: 'Závod nenalezen', description: 'Požadovaný závod nebyl nalezen.' },
+      error: { title: t('error.notFound.title'), description: t('error.notFound.description') },
     };
   }
   if (ofThisEvent && connection.status === 'unavailable') {
@@ -210,17 +215,17 @@ export function selectEventView(input: EventViewInput): EventDetailViewModel {
     return {
       ...base,
       page: 'error',
-      error: { title: 'Nepodařilo se načíst závod', description: 'Služba neodpovídá. Zkuste to za chvíli znovu.' },
+      error: { title: t('error.loadEvent.title'), description: t('error.loadEvent.description') },
     };
   }
   const ready =
     ofThisEvent && (connection.status === 'live' || connection.status === 'stale' || connection.status === 'read') && state.eventId === eventId && state.event !== null;
   if (!ready) return base;
   if (input.raceMissing) {
-    return { ...base, page: 'error', error: { title: 'Závod nenalezen', description: 'Požadovaný závod nebyl nalezen.' } };
+    return { ...base, page: 'error', error: { title: t('error.notFound.title'), description: t('error.notFound.description') } };
   }
 
-  const rounds = listedRounds(state);
+  const rounds = listedRounds(state, i18n);
   const open = openPhase(state, input.addressPhaseId);
   const openRound = rounds.find((r) => r.phaseId === open) ?? null;
   const days = eventDays(rounds);
@@ -232,16 +237,16 @@ export function selectEventView(input: EventViewInput): EventDetailViewModel {
   });
   const classId = openRound?.classId ?? null;
   const roundsOfClass = ofDay.filter((r) => r.classId === classId);
-  const { area, catId } = tableArea(state, open, choices, base.receivedAt, input);
+  const { area, catId } = tableArea(state, open, choices, base.receivedAt, i18n, input);
 
   return {
     ...base,
     ...area,
     onCourse: { ...area.onCourse, isOpen: input.onCourseOpen },
     page: 'ready',
-    header: header(state, input.calendarEntry ?? null),
+    header: header(state, input.calendarEntry ?? null, i18n),
     nav: {
-      days: days.length > 1 ? days.map((d) => ({ value: d, label: shortDayLabel(d) })) : [],
+      days: days.length > 1 ? days.map((d) => ({ value: d, label: shortDayLabel(d, i18n) })) : [],
       classes: isPerRaceView(dataView) && classes.length > 1 ? classes : [],
       classesStandalone: standalone(classes.map((c) => c.label)),
       rounds:
@@ -250,7 +255,7 @@ export function selectEventView(input: EventViewInput): EventDetailViewModel {
           : [],
     },
     selection: { day, classId, raceId: open, catId, raceClassId: classId },
-    programme: selectProgramme(state, open, catId),
+    programme: selectProgramme(state, open, catId, i18n),
     noRaces: rounds.length === 0,
   };
 }

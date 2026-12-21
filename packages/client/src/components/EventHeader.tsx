@@ -6,6 +6,7 @@ import {
   StatusBadge,
 } from '@czechcanoe/rvp-design-system';
 import type { ConnectionStateView, EventHeaderView } from '../view/types';
+import { useI18n } from '../i18n';
 import { eventStatusBadge, liveConnection } from '../utils/eventHeader';
 
 interface EventHeaderProps {
@@ -33,10 +34,11 @@ function EventHeaderImpl({
   condensed = false,
   headerRef,
 }: EventHeaderProps) {
+  const i18n = useI18n();
   const { connection, stale } = live
     ? liveConnection(connectionState, hasConnected)
     : { connection: undefined, stale: false };
-  const badge = eventStatusBadge(event.status, stale);
+  const badge = eventStatusBadge(event.status, stale, i18n);
   const initials = event.initials;
 
   return (

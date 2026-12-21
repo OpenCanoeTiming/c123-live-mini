@@ -4,11 +4,12 @@
  * them stays presentational.
  */
 import type { DataAgeConnection, StatusBadgeState } from '@czechcanoe/rvp-design-system';
+import type { I18n } from '../i18n';
 import type { ConnectionStateView, EventStatusView } from '../view/types';
 
 export interface EventStatusBadge {
   state: StatusBadgeState;
-  /** Czech label; omitted = the DS default for the state ("Live", "Zastaveno"). */
+  /** Label in the language of the page; omitted = the DS default for the state ("Live", "Zastaveno"). */
   label?: string;
 }
 
@@ -16,19 +17,19 @@ export interface EventStatusBadge {
  * Header badge of the event status. `stale` (no live connection) turns a running
  * event into "Zastaveno"; the other states keep their badge.
  */
-export function eventStatusBadge(status: EventStatusView, stale: boolean): EventStatusBadge | null {
+export function eventStatusBadge(status: EventStatusView, stale: boolean, { t }: I18n): EventStatusBadge | null {
   if (stale && status === 'running') return { state: 'stale' };
   switch (status) {
     case 'running':
       return { state: 'live' };
     case 'finished':
       // Finished, not yet official; the label of the old badge is kept.
-      return { state: 'provisional', label: 'Dokončeno' };
+      return { state: 'provisional', label: t('eventStatus.finished') };
     case 'official':
-      return { state: 'official', label: 'Oficiální výsledky' };
+      return { state: 'official', label: t('eventStatus.official') };
     case 'startlist':
       // The DS has no neutral "start list" state; `unknown` with a label is the nearest.
-      return { state: 'unknown', label: 'Startovní listina' };
+      return { state: 'unknown', label: t('eventStatus.startlist') };
     default:
       return null;
   }

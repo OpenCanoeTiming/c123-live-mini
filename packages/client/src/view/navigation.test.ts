@@ -10,10 +10,13 @@ import { createHarness } from '../fixture/harness';
 import twoDay from '../fixture/fixtures/slalom-two-day-two-classes.json';
 import { AT, attempt, fixture, klass, known, notYet, phase, reads, standing } from '../test/builders';
 import { classIds, eventDays, listedRounds, openPhase, roundOf } from './navigation';
-import { phaseLabel } from './labels';
+import { phaseLabel as phaseLabelIn } from './labels';
+import { CZECH } from '../i18n';
+
+const phaseLabel = (p: Parameters<typeof phaseLabelIn>[0]) => phaseLabelIn(p, CZECH);
 
 const labels = (state: Parameters<typeof listedRounds>[0], classId: string) =>
-  listedRounds(state)
+  listedRounds(state, CZECH)
     .filter((r) => r.classId === classId)
     .map((r) => [r.phaseId, r.label]);
 
@@ -23,7 +26,7 @@ describe('days', () => {
     const s = h.store.getState();
     // The details name one day; the Phases run on two.
     expect(s.event?.details).toMatchObject({ value: { startDate: '2026-09-19', endDate: '2026-09-19' } });
-    expect(eventDays(listedRounds(s))).toEqual(['2026-09-19', '2026-09-20']);
+    expect(eventDays(listedRounds(s, CZECH))).toEqual(['2026-09-19', '2026-09-20']);
   });
 });
 
@@ -31,7 +34,7 @@ describe('class tabs and rounds', () => {
   it('lists the classes in programme order, without a Kayak Cross class', () => {
     const s = createHarness(twoDay).store.getState();
     // K1M's first run, at the head of the programme, is listed as its pair's round.
-    expect(classIds(s, listedRounds(s))).toEqual(['K1M', 'C1Z']);
+    expect(classIds(s, listedRounds(s, CZECH))).toEqual(['K1M', 'C1Z']);
   });
 
   it('labels every round from its fields, never from its opaque id', () => {
@@ -66,8 +69,8 @@ describe('class tabs and rounds', () => {
 
   it('lists no classification Phase', () => {
     const s = createHarness(twoDay).store.getState();
-    expect(listedRounds(s).map((r) => r.phaseId)).not.toContain('p-d02');
-    expect(listedRounds(s).map((r) => r.phaseId)).not.toContain('p-x08');
+    expect(listedRounds(s, CZECH).map((r) => r.phaseId)).not.toContain('p-d02');
+    expect(listedRounds(s, CZECH).map((r) => r.phaseId)).not.toContain('p-x08');
   });
 
   it('keeps a first run listed while no Phase names it, and drops it once its second run does', () => {

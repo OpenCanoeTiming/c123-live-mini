@@ -1,4 +1,5 @@
 import { Avatar, Badge, Card, Icon, StatusBadge } from '@czechcanoe/rvp-design-system';
+import { useI18n } from '../i18n';
 import type { EventCardView } from '../view/types';
 import styles from './EventList.module.css';
 
@@ -10,6 +11,7 @@ interface EventListProps {
 
 /** Event cards; each one is a real link to the event's detail route. */
 export function EventList({ events, emphasised = false }: EventListProps) {
+  const { t } = useI18n();
   return (
     <div className={styles.list}>
       {events.map((event) => {
@@ -44,13 +46,13 @@ export function EventList({ events, emphasised = false }: EventListProps) {
                   <div className={styles.meta}>
                     {event.location && (
                       <span className={styles.metaItem}>
-                        <Icon name="map-pin" size="sm" aria-label="Místo" className={styles.fixed} />
+                        <Icon name="map-pin" size="sm" aria-label={t('card.place')} className={styles.fixed} />
                         {event.location}
                       </span>
                     )}
                     {dateLabel && (
                       <span className={styles.metaItem}>
-                        <Icon name="calendar" size="sm" aria-label="Datum" className={styles.fixed} />
+                        <Icon name="calendar" size="sm" aria-label={t('card.date')} className={styles.fixed} />
                         {dateLabel}
                       </span>
                     )}
