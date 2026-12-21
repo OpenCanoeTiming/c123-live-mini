@@ -9,6 +9,7 @@
  */
 import type { Clock } from '@czechcanoe/rvp-design-system';
 import type { AttemptStatus } from '@opencanoetiming/c123-contract';
+import type { I18n } from '../i18n';
 import type { EventState } from '../store/eventStore';
 import { FAVOURITE_COOLDOWN_MS } from './livePolicy';
 import { attemptsOf, entryOf } from './results';
@@ -90,14 +91,15 @@ export function favouriteAlerts(
   prev: ReadonlyMap<string, CourseRider>,
   next: ReadonlyMap<string, CourseRider>,
   isFavourite: (entryId: string) => boolean,
+  { t }: I18n,
 ): FavouriteAlert[] {
   const alerts: FavouriteAlert[] = [];
   for (const [attemptId, r] of next) {
     if (r.entryId === null || !isFavourite(r.entryId)) continue;
     const before = prev.get(attemptId)?.status ?? null;
     if (r.status === before) continue;
-    if (r.status === 'on-course') alerts.push({ kind: 'start', tag: `start-${attemptId}`, title: `${r.name} startuje`, body: r.club ?? '' });
-    else if (r.status === 'finished') alerts.push({ kind: 'finish', tag: `finish-${attemptId}`, title: `${r.name} v cíli`, body: '' });
+    if (r.status === 'on-course') alerts.push({ kind: 'start', tag: `start-${attemptId}`, title: t('favourite.alert.start', { name: r.name }), body: r.club ?? '' });
+    else if (r.status === 'finished') alerts.push({ kind: 'finish', tag: `finish-${attemptId}`, title: t('favourite.alert.finish', { name: r.name }), body: '' });
   }
   return alerts;
 }

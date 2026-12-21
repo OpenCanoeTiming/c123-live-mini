@@ -5,6 +5,7 @@ import {
   type SegmentedControlItem,
   type TabItem,
 } from '@czechcanoe/rvp-design-system';
+import { useI18n } from '../i18n';
 import { DATA_VIEWS, isDataView, type DataView } from '../utils/dataView';
 import { DESKTOP_QUERY, WIDE_QUERY, useMediaQuery } from '../hooks/useMediaQuery';
 import styles from './EventNav.module.css';
@@ -28,8 +29,6 @@ export interface EventNavProps {
   onViewChange: (view: DataView) => void;
 }
 
-const VIEW_ITEMS: SegmentedControlItem[] = DATA_VIEWS.map((v) => ({ value: v.id, label: v.label }));
-
 /**
  * Navigation band under the EventHeader (MIGRATION note c): one grey band with
  * days · classes · view on desktop. On phones the view switch is the BottomBar
@@ -50,6 +49,8 @@ function EventNavImpl({
   view,
   onViewChange,
 }: EventNavProps) {
+  const { t } = useI18n();
+  const viewItems: SegmentedControlItem[] = DATA_VIEWS.map((v) => ({ value: v.id, label: t(v.labelKey) }));
   const desktop = useMediaQuery(DESKTOP_QUERY);
   const wide = useMediaQuery(WIDE_QUERY);
   const classesInline = wide && !classesStandalone;
@@ -57,7 +58,7 @@ function EventNavImpl({
   const classTabs = classes.length > 0 && (
     <div className={`${styles.classes} ${classesInline ? styles.classesInline : ''}`}>
       <Tabs
-        aria-label="Třída"
+        aria-label={t('nav.class')}
         variant="nav"
         size="sm"
         overflow={desktop ? 'wrap' : 'carousel'}
@@ -77,7 +78,7 @@ function EventNavImpl({
               <div className={styles.days}>
                 <SegmentedControl
                   size="sm"
-                  aria-label="Den"
+                  aria-label={t('nav.day')}
                   items={days}
                   value={selectedDay ?? String(days[0].value)}
                   onChange={onDayChange}
@@ -88,8 +89,8 @@ function EventNavImpl({
             <div className={styles.view}>
               <SegmentedControl
                 size="sm"
-                aria-label="Zobrazení dat"
-                items={VIEW_ITEMS}
+                aria-label={t('nav.viewSwitch')}
+                items={viewItems}
                 value={view}
                 onChange={(value) => {
                   if (isDataView(value)) onViewChange(value);
@@ -102,7 +103,7 @@ function EventNavImpl({
             <div className={styles.rounds}>
               <SegmentedControl
                 size="sm"
-                aria-label="Kolo"
+                aria-label={t('nav.round')}
                 items={rounds}
                 value={selectedRaceId ?? ''}
                 onChange={onRoundChange}

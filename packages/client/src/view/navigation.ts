@@ -6,6 +6,7 @@
  * Structure comes only from the Phase's own fields; no id is parsed.
  */
 import type { LivePhase, PublicStanding } from '@opencanoetiming/c123-contract';
+import type { I18n } from '../i18n';
 import type { EventState } from '../store/eventStore';
 import { phaseLabel } from './labels';
 
@@ -40,13 +41,18 @@ function shown(state: Structure, p: LivePhase): boolean {
   return true;
 }
 
-/** Every listed round of the event, in programme order (a round without one last). */
-export function listedRounds(state: Structure): Round[] {
+/** The Phases listed as rounds, in programme order (a round without one last). */
+function listedPhases(state: Structure): LivePhase[] {
   return [...state.phases.values()]
     .filter((p) => shown(state, p))
     .map((p, i) => ({ p, i }))
     .sort((a, b) => order(a.p) - order(b.p) || a.i - b.i)
-    .map(({ p }) => ({ phaseId: p.phaseId, classId: p.classId, date: p.date, label: phaseLabel(p), phase: p }));
+    .map(({ p }) => p);
+}
+
+/** Every listed round of the event, in programme order (a round without one last). */
+export function listedRounds(state: Structure, i18n: I18n): Round[] {
+  return listedPhases(state).map((p) => ({ phaseId: p.phaseId, classId: p.classId, date: p.date, label: phaseLabel(p, i18n), phase: p }));
 }
 
 /** The listed round a Phase belongs to: itself, or the second run naming it; `null` if none. */
@@ -103,7 +109,7 @@ export function openPhase(state: EventState, addressPhaseId: string | null): str
     const round = roundOf(state, scopePhaseId(s.scope));
     if (round) return round;
   }
-  return listedRounds(state)[0]?.phaseId ?? null;
+  return listedPhases(state)[0]?.phaseId ?? null;
 }
 
 /** The round a day switch opens: the class's first round that day, else the day's first round. */

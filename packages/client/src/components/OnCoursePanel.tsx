@@ -7,7 +7,7 @@ import { RUNNING_STALE_AFTER_MS } from '../view/livePolicy';
 
 interface OnCoursePanelProps {
   riders: OnCourseRiderView[];
-  /** Race of the riders, e.g. "K1 muži · 2. jízda". */
+  /** Race of the riders, e.g. "K1 men · 2nd run". */
   phaseLabel?: string;
   isOpen: boolean;
   onToggle: () => void;

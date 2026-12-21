@@ -4,6 +4,7 @@ import { useHashLocation } from 'wouter/use-hash-location';
 import { LiveRoutes, NetworkRoutes } from './live/LiveRoutes';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { fixtureName } from './live/fixtureMode';
+import { I18nProvider } from './i18n';
 
 /** The admin page is loaded on demand: the public bundle carries none of it, and no public page links to it. */
 const AdminRoute = lazy(() => import('./admin/AdminRoute'));
@@ -17,18 +18,20 @@ const AdminRoute = lazy(() => import('./admin/AdminRoute'));
 function App() {
   const fixture = fixtureName(window.location.search);
   return (
-    <ErrorBoundary>
-      <Router hook={useHashLocation}>
-        <Switch>
-          <Route path="/admin">
-            <Suspense fallback={null}>
-              <AdminRoute />
-            </Suspense>
-          </Route>
-          <Route>{fixture !== null ? <LiveRoutes fixture={fixture} /> : <NetworkRoutes />}</Route>
-        </Switch>
-      </Router>
-    </ErrorBoundary>
+    <I18nProvider>
+      <ErrorBoundary>
+        <Router hook={useHashLocation}>
+          <Switch>
+            <Route path="/admin">
+              <Suspense fallback={null}>
+                <AdminRoute />
+              </Suspense>
+            </Route>
+            <Route>{fixture !== null ? <LiveRoutes fixture={fixture} /> : <NetworkRoutes />}</Route>
+          </Switch>
+        </Router>
+      </ErrorBoundary>
+    </I18nProvider>
   );
 }
 

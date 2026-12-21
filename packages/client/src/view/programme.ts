@@ -5,6 +5,7 @@
  * open race.
  */
 import type { LivePhase } from '@opencanoetiming/c123-contract';
+import type { I18n } from '../i18n';
 import type { EventState } from '../store/eventStore';
 import type { ScheduleDayView } from './types';
 import { classLabel, longDayLabel, phaseStatusLook, runLabel } from './labels';
@@ -28,20 +29,20 @@ type Run = { phase: LivePhase; round: Round; label: string; i: number };
 
 const orderOf = (p: LivePhase): number => (p.programmeOrder.state === 'known' ? p.programmeOrder.value : Number.POSITIVE_INFINITY);
 
-function runsOfRound(state: EventState, r: Round): Run[] {
+function runsOfRound(state: EventState, r: Round, i18n: I18n): Run[] {
   const sib = r.phase.pair?.role === 'second' ? r.phase.pair.siblingPhaseId : null;
   const first = sib !== null ? state.phases.get(sib) : undefined;
-  const own: Run = { phase: r.phase, round: r, label: first ? runLabel(r.phase) : r.label, i: 0 };
-  return first ? [{ phase: first, round: r, label: runLabel(first), i: 0 }, own] : [own];
+  const own: Run = { phase: r.phase, round: r, label: first ? runLabel(r.phase, i18n) : r.label, i: 0 };
+  return first ? [{ phase: first, round: r, label: runLabel(first, i18n), i: 0 }, own] : [own];
 }
 
 /** The open race carries its progress (`roundProgress`), only without a category, as today. */
-export function selectProgramme(state: EventState, open: string | null, catId: string | null = null): ScheduleDayView[] {
+export function selectProgramme(state: EventState, open: string | null, catId: string | null, i18n: I18n): ScheduleDayView[] {
   const eventId = state.eventId ?? '';
-  const runs = listedRounds(state).flatMap((r) => runsOfRound(state, r)).map((run, i) => ({ ...run, i }));
+  const runs = listedRounds(state, i18n).flatMap((r) => runsOfRound(state, r, i18n)).map((run, i) => ({ ...run, i }));
   const days = [...new Set(runs.map((x) => x.phase.date))].sort();
   return days.map((day) => ({
-    label: longDayLabel(day),
+    label: longDayLabel(day, i18n),
     items: runs
       .filter((x) => x.phase.date === day)
       .sort((a, b) => orderOf(a.phase) - orderOf(b.phase) || a.i - b.i)
@@ -53,7 +54,7 @@ export function selectProgramme(state: EventState, open: string | null, catId: s
           time: startTime(phase),
           title: c ? classLabel(c) : r.classId,
           subtitle: label,
-          ...phaseStatusLook(phase.status),
+          ...phaseStatusLook(phase.status, i18n),
           href: `#${racePath(eventId, r.phaseId)}`,
           current,
           progress: current && catId === null ? roundProgress(state, r.phaseId, null) : undefined,

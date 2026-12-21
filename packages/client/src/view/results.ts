@@ -14,6 +14,7 @@ import type { Mark, Observed, ResultRow, RunCell, StatusBadgeState } from '@czec
 import type { Attempt, AttemptStatus, LivePhase, PublicEntry, PublicStanding, StandingEntry } from '@opencanoetiming/c123-contract';
 import type { EventState } from '../store/eventStore';
 import type { ResultsPanelView } from '../shell/EventDetailView';
+import type { I18n } from '../i18n';
 import type { CategoryOptionView, ResultRowView, RunDetailView } from './types';
 import { phaseLabel } from './labels';
 import { markOf, outcomeOf, runBlock } from './runDetail';
@@ -30,7 +31,7 @@ export type TableChoices = {
 const NOT_KNOWN: Observed<number> = { state: 'not-yet' };
 const known = (value: number): Observed<number> => ({ state: 'known', value });
 
-/** "v cíli": a run time or a finish mark, not a DNS and not a run still open. */
+/** Finished: a run time or a finish mark, not a DNS and not a run still open. */
 const NOT_DONE: ReadonlySet<AttemptStatus> = new Set(['not-started', 'at-start', 'on-course', 'left-without-finish', 'dns']);
 
 /** The runs of a round: the open Phase and, for a linked pair, its first run. */
@@ -83,12 +84,12 @@ export function roundProgress(state: EventState, phaseId: string, catId: string 
   return { done, total: boats.size };
 }
 
-function progressText(state: EventState, round: Round, catId: string | null): string {
+function progressText(state: EventState, round: Round, catId: string | null, i18n: I18n): string {
   const role = round.open.pair?.role;
-  const phase = role === 'second' ? 'po 2. jízdě' : role === 'first' ? 'po 1. jízdě' : phaseLabel(round.open);
+  const phase = role === 'second' ? i18n.t('run.afterSecond') : role === 'first' ? i18n.t('run.afterFirst') : phaseLabel(round.open, i18n);
   const counts = roundProgress(state, round.open.phaseId, catId);
   if (!counts) return phase;
-  const count = `${counts.done} z ${counts.total} v cíli`;
+  const count = i18n.t('results.progress.finished', { done: counts.done, total: counts.total });
   return phase ? `${phase} · ${count}` : count;
 }
 
@@ -126,6 +127,7 @@ function shownStatus(a: Attempt | undefined): AttemptStatus | null {
 }
 
 type RowContext = {
+  i18n: I18n;
   state: EventState;
   round: Round;
   byBib: Map<string, Attempt>;
@@ -168,14 +170,14 @@ function toRow(ctx: RowContext, se: StandingEntry): ResultRowView {
     runs = [pairCell(run1, counting === 1), pairCell(run2, counting === 2)];
     if (pair.role === 'first') result = o?.kind === 'duration' ? known(o.totalSeconds) : NOT_KNOWN;
     else result = a?.pairTotal.state === 'known' && a.pairTotal.value !== null ? known(a.pairTotal.value) : NOT_KNOWN;
-    detailRuns = [runBlock(state, '1. jízda', run1, counting === 1), runBlock(state, '2. jízda', run2, counting === 2)];
+    detailRuns = [runBlock(state, ctx.i18n.t('run.first'), run1, counting === 1), runBlock(state, ctx.i18n.t('run.second'), run2, counting === 2)];
   } else {
     mark = markOf(o) ?? (shownStatus(a) === 'non-ranked' ? 'NR' : undefined);
-    note = o?.kind === 'no-result' && o.status === 'other' ? 'Jiný stav' : undefined;
+    note = o?.kind === 'no-result' && o.status === 'other' ? ctx.i18n.t('status.other') : undefined;
     const timed = o?.kind === 'duration' ? o : null;
     runs = o?.kind === 'no-result' ? [] : [{ time: timed?.runSeconds ?? null, penalty: timed ? penaltyShown(timed.penaltySeconds) : undefined }];
     result = timed ? known(timed.totalSeconds) : NOT_KNOWN;
-    detailRuns = [runBlock(state, 'Jízda', a, false)];
+    detailRuns = [runBlock(state, ctx.i18n.t('stage.run'), a, false)];
   }
 
   const rank = se.rank;
@@ -223,7 +225,7 @@ export type ResultsSelection = {
   catId: string | null;
 };
 
-export function selectResults(state: EventState, phaseId: string, choices: TableChoices): ResultsSelection {
+export function selectResults(state: EventState, phaseId: string, choices: TableChoices, i18n: I18n): ResultsSelection {
   const round = roundOf(state, phaseId);
   if (!round) return { results: { kind: 'empty' }, categories: [], catId: null };
 
@@ -247,6 +249,7 @@ export function selectResults(state: EventState, phaseId: string, choices: Table
   if (!standing) return { results: catId ? { kind: 'emptyCategory' } : { kind: 'empty' }, categories, catId };
 
   const ctx: RowContext = {
+    i18n,
     state,
     round,
     byBib: new Map(attemptsOf(state, round.open.phaseId).map((a) => [a.bib, a])),
@@ -263,7 +266,7 @@ export function selectResults(state: EventState, phaseId: string, choices: Table
       kind: 'list',
       view: { rows, columns: round.open.pair ? 'pair' : 'single' },
       state: panelState(round.open),
-      progress: progressText(state, round, catId),
+      progress: progressText(state, round, catId, i18n),
     },
     categories,
     catId,

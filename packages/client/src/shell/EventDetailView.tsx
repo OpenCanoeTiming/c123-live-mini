@@ -17,6 +17,7 @@ import type {
   ScheduleDayView,
   StartlistView,
 } from '../view/types';
+import { useI18n } from '../i18n';
 import { isPerRaceView, type DataView } from '../utils/dataView';
 import { AppShell } from '../components/AppShell';
 import { EventHeader } from '../components/EventHeader';
@@ -132,6 +133,7 @@ export function EventDetailView({
   onToggleOnCourse,
   onProgrammeRaceClick,
 }: EventDetailViewProps) {
+  const { t } = useI18n();
   const headerRef = useRef<HTMLElement>(null);
   const headerCondensed = useCondensedOnScroll(headerRef);
 
@@ -141,9 +143,9 @@ export function EventDetailView({
         <section>
           <Card>
             <EmptyState
-              title={view.error?.title ?? 'Chyba'}
-              description={view.error?.description ?? 'Neznámá chyba'}
-              action={<Button onClick={onBack}>Zpět na přehled závodů</Button>}
+              title={view.error?.title ?? t('detail.error.title')}
+              description={view.error?.description ?? t('detail.error.unknown')}
+              action={<Button onClick={onBack}>{t('detail.back')}</Button>}
             />
           </Card>
         </section>
@@ -211,8 +213,8 @@ export function EventDetailView({
         {dataView === 'oncourse' && view.onCourse.started === 0 && (
           <Card>
             <EmptyState
-              title="Na trati nikdo není"
-              description="Jakmile závodník vyjede, objeví se tady."
+              title={t('oncourse.empty.title')}
+              description={t('oncourse.empty.description')}
             />
           </Card>
         )}
@@ -222,8 +224,8 @@ export function EventDetailView({
         {perRaceView && view.race === 'error' && (
           <Card>
             <EmptyState
-              title="Chyba načítání"
-              description="Nepodařilo se načíst výsledky ani startovní listinu."
+              title={t('detail.loadError.title')}
+              description={t('detail.loadError.description')}
             />
           </Card>
         )}
@@ -255,8 +257,8 @@ export function EventDetailView({
         {raceLoaded && dataView === 'results' && results.kind === 'emptyCategory' && (
           <Card>
             <EmptyState
-              title="V této kategorii nejsou žádní závodníci v tomto závodě"
-              description="Zkuste vybrat jinou kategorii nebo zrušte filtr."
+              title={t('results.emptyCategory.title')}
+              description={t('results.emptyCategory.description')}
             />
           </Card>
         )}
@@ -264,8 +266,8 @@ export function EventDetailView({
         {raceLoaded && dataView === 'results' && results.kind === 'empty' && (
           <Card>
             <EmptyState
-              title="Zatím žádné výsledky"
-              description="Výsledky se zobrazí po zahájení závodu."
+              title={t('results.none.title')}
+              description={t('results.none.description')}
             />
           </Card>
         )}
@@ -288,8 +290,8 @@ export function EventDetailView({
         {raceLoaded && dataView === 'startlist' && !startlist && (
           <Card>
             <EmptyState
-              title="Startovní listina není k dispozici"
-              description="Startovní listina pro tento závod zatím nebyla zveřejněna."
+              title={t('startlist.unavailable.title')}
+              description={t('startlist.unavailable.description')}
             />
           </Card>
         )}
@@ -299,8 +301,8 @@ export function EventDetailView({
         {view.noRaces && view.race !== 'loading' && (
           <Card>
             <EmptyState
-              title="Žádné závody"
-              description="Pro tuto akci nebyly naplánovány žádné závody."
+              title={t('detail.noRaces.title')}
+              description={t('detail.noRaces.description')}
             />
           </Card>
         )}

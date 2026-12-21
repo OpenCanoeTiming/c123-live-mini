@@ -12,7 +12,7 @@ interface ScheduleViewProps {
 /**
  * Event programme (DS ProgramList): one block per day, one row per race (time ·
  * class and round · state), every row a real link to the race; the race the page
- * shows is the current item ("Aktuální", `aria-current="page"`).
+ * shows is the current item (`aria-current="page"`).
  */
 function ScheduleViewImpl({ days, onRaceClick }: ScheduleViewProps) {
   return (
