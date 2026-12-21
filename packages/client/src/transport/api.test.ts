@@ -6,14 +6,21 @@
  */
 import { describe, expect, it } from 'vitest';
 import type { ErrorEnvelope, PublicEventsResponse, PublicEventSummary } from '@opencanoetiming/c123-contract';
+import { createTestClock } from '@czechcanoe/rvp-design-system';
+import { READ_TIMEOUT_MS } from '../view/livePolicy';
 import { createPublicApi, type FetchLike, type FetchResponse } from './api';
 
 function summary(eventId: string): PublicEventSummary {
   return { eventId, organiserName: 'TJ Test', name: eventId, subtitle: null, venue: null, dateRange: null, status: 'upcoming', receiving: false, imageUrl: null };
 }
 
-function respond(status: number, body: PublicEventsResponse | ErrorEnvelope | null): FetchResponse {
-  return { ok: status >= 200 && status < 300, status, json: async () => body };
+function respond(status: number, body: PublicEventsResponse | ErrorEnvelope | null, headers: Record<string, string> = {}): FetchResponse {
+  return {
+    ok: status >= 200 && status < 300,
+    status,
+    json: async () => body,
+    headers: { get: (name) => headers[name.toLowerCase()] ?? null },
+  };
 }
 
 /** An error envelope whose `message` records every read (§1.4: only `code` is read). */
@@ -85,6 +92,30 @@ describe('calendar: listEvents pages with cursor until nextCursor is null (§8.4
   });
 });
 
+describe('calendar: paging ends where the server stops giving anything new (#365)', () => {
+  const page = (events: string[], nextCursor: string | null | undefined) => ({ asOfSeq: 1, events: events.map(summary), nextCursor });
+  const serve = (answer: (cursor: string | null) => unknown) => {
+    let reads = 0;
+    const { fetch, urls } = fakeFetch((url) => {
+      // A paging that does not end would never return: fail the read instead of hanging the suite.
+      if (++reads > 20) throw new Error('paged for ever');
+      return respond(200, answer(new URL(url, 'http://x').searchParams.get('cursor')));
+    });
+    return { fetch, urls };
+  };
+
+  it.each([
+    ['a cursor that repeats', (c: string | null) => (c === null ? page(['e1'], 'c1') : c === 'c1' ? page(['e2'], 'c1') : page(['e9'], null)), ['e1', 'e2']],
+    ['a page with nothing new', (c: string | null) => (c === null ? page(['e1', 'e2'], 'c1') : page(['e1', 'e2'], 'c2')), ['e1', 'e2']],
+    ['a page without nextCursor', (c: string | null) => (c === null ? page(['e1'], 'c1') : page(['e2'], undefined)), ['e1', 'e2']],
+  ])('%s ends the paging with what was read', async (_name, answer, ids) => {
+    const { fetch, urls } = serve(answer);
+    const result = await createPublicApi({ fetch }).listEvents();
+    expect(result).toEqual({ kind: 'ok', body: ids.map(summary) });
+    expect(urls.length).toBeLessThanOrEqual(3);
+  });
+});
+
 describe('errors: only error.code is read (§1.4; CO L32, L310)', () => {
   it('turns the three not-found codes into typed results', async () => {
     const reads: string[] = [];
@@ -151,5 +182,74 @@ describe('read paths (§8.4)', () => {
       '/public/events/evt%201/phases/K1M_BR1/attempts',
       '/public/events/evt%201/oncourse',
     ]);
+  });
+});
+
+describe('a 2xx whose body is not JSON is a failed read (#364)', () => {
+  const html = (): FetchResponse => ({
+    ok: true,
+    status: 200,
+    json: async () => Promise.reject(new SyntaxError('Unexpected token <')),
+  });
+
+  it('on the event read', async () => {
+    const { fetch } = fakeFetch(() => html());
+    expect(await createPublicApi({ fetch }).event('e1')).toEqual({ kind: 'failed', status: 200, code: null });
+  });
+
+  it('on the calendar read, the first page', async () => {
+    const { fetch } = fakeFetch(() => html());
+    expect(await createPublicApi({ fetch }).listEvents()).toEqual({ kind: 'failed', status: 200, code: null });
+  });
+});
+
+describe('a read that never answers has a time limit (#364)', () => {
+  const hang: FetchLike = () => new Promise(() => {});
+
+  it('the calendar read is a network failure after READ_TIMEOUT_MS on the Clock', async () => {
+    const clock = createTestClock({ now: 0 });
+    const result = createPublicApi({ fetch: hang, clock }).listEvents();
+    clock.advance(READ_TIMEOUT_MS - 1);
+    let settled = false;
+    void result.then(() => (settled = true));
+    await Promise.resolve();
+    expect(settled).toBe(false);
+    clock.advance(1);
+    expect(await result).toEqual({ kind: 'network' });
+  });
+
+  it('aborts the request it gave up on', async () => {
+    const clock = createTestClock({ now: 0 });
+    let signal: AbortSignal | undefined;
+    const fetch: FetchLike = (_url, init) => {
+      signal = init?.signal;
+      return new Promise(() => {});
+    };
+    const result = createPublicApi({ fetch, clock }).event('e1');
+    clock.advance(READ_TIMEOUT_MS);
+    await result;
+    expect(signal?.aborted).toBe(true);
+  });
+});
+
+describe('a 429 carries Retry-After in seconds (CONTRACTS §1.4, §8.4; CO R-39)', () => {
+  const answer = (headers: Record<string, string>) => fakeFetch(() => respond(429, envelope('rate-limited', []), headers));
+
+  it('the read is failed with the wait in seconds', async () => {
+    const { fetch } = answer({ 'retry-after': '7' });
+    expect(await createPublicApi({ fetch }).event('e1')).toEqual({ kind: 'failed', status: 429, code: 'rate-limited', retryAfter: 7 });
+  });
+
+  it('the calendar read carries it too', async () => {
+    const { fetch } = answer({ 'retry-after': '3' });
+    expect(await createPublicApi({ fetch }).listEvents()).toEqual({ kind: 'failed', status: 429, code: 'rate-limited', retryAfter: 3 });
+  });
+
+  it('a missing or unusable header carries no wait', async () => {
+    for (const headers of [{}, { 'retry-after': 'soon' }, { 'retry-after': '-4' }]) {
+      const result = await createPublicApi({ fetch: answer(headers).fetch }).event('e1');
+      expect(result).toEqual({ kind: 'failed', status: 429, code: 'rate-limited' });
+      expect('retryAfter' in result).toBe(false);
+    }
   });
 });

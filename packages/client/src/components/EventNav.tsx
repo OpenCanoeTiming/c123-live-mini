@@ -1,9 +1,11 @@
+import { memo } from 'react';
 import {
   SegmentedControl,
   Tabs,
   type SegmentedControlItem,
   type TabItem,
 } from '@czechcanoe/rvp-design-system';
+import { useI18n } from '../i18n';
 import { DATA_VIEWS, isDataView, type DataView } from '../utils/dataView';
 import { DESKTOP_QUERY, WIDE_QUERY, useMediaQuery } from '../hooks/useMediaQuery';
 import styles from './EventNav.module.css';
@@ -27,15 +29,13 @@ export interface EventNavProps {
   onViewChange: (view: DataView) => void;
 }
 
-const VIEW_ITEMS: SegmentedControlItem[] = DATA_VIEWS.map((v) => ({ value: v.id, label: v.label }));
-
 /**
  * Navigation band under the EventHeader (MIGRATION note c): one grey band with
  * days · classes · view on desktop. On phones the view switch is the BottomBar
  * (the band's own switch is hidden by a container query at the same 768 px), and
  * the class tabs are a carousel instead of wrapping.
  */
-export function EventNav({
+function EventNavImpl({
   days,
   selectedDay,
   onDayChange,
@@ -49,6 +49,8 @@ export function EventNav({
   view,
   onViewChange,
 }: EventNavProps) {
+  const { t } = useI18n();
+  const viewItems: SegmentedControlItem[] = DATA_VIEWS.map((v) => ({ value: v.id, label: t(v.labelKey) }));
   const desktop = useMediaQuery(DESKTOP_QUERY);
   const wide = useMediaQuery(WIDE_QUERY);
   const classesInline = wide && !classesStandalone;
@@ -56,7 +58,7 @@ export function EventNav({
   const classTabs = classes.length > 0 && (
     <div className={`${styles.classes} ${classesInline ? styles.classesInline : ''}`}>
       <Tabs
-        aria-label="Třída"
+        aria-label={t('nav.class')}
         variant="nav"
         size="sm"
         overflow={desktop ? 'wrap' : 'carousel'}
@@ -76,7 +78,7 @@ export function EventNav({
               <div className={styles.days}>
                 <SegmentedControl
                   size="sm"
-                  aria-label="Den"
+                  aria-label={t('nav.day')}
                   items={days}
                   value={selectedDay ?? String(days[0].value)}
                   onChange={onDayChange}
@@ -87,8 +89,8 @@ export function EventNav({
             <div className={styles.view}>
               <SegmentedControl
                 size="sm"
-                aria-label="Zobrazení dat"
-                items={VIEW_ITEMS}
+                aria-label={t('nav.viewSwitch')}
+                items={viewItems}
                 value={view}
                 onChange={(value) => {
                   if (isDataView(value)) onViewChange(value);
@@ -101,7 +103,7 @@ export function EventNav({
             <div className={styles.rounds}>
               <SegmentedControl
                 size="sm"
-                aria-label="Kolo"
+                aria-label={t('nav.round')}
                 items={rounds}
                 value={selectedRaceId ?? ''}
                 onChange={onRoundChange}
@@ -113,3 +115,6 @@ export function EventNav({
     </div>
   );
 }
+
+/** Re-rendered only when a prop changes, so that a Clock tick leaves it alone (#365). */
+export const EventNav = memo(EventNavImpl);

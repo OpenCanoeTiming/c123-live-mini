@@ -12,12 +12,15 @@
  *  - L133: no tier-1 test.
  *  - L123: a fake `Clock` in tests, never a global fake-timer patch.
  *  - live-mini-client L333: nothing of the on-site-only message kinds.
+ *  - #372: every text the public site shows comes from the message catalogue.
  */
 import { describe, expect, it } from 'vitest';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import ts from 'typescript';
 import lintConfig from '../eslint.config.js';
+import { cs } from './i18n/cs';
 import pkg from '../package.json';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
@@ -268,5 +271,72 @@ describe('repository guards of the client', () => {
       const found = checked.filter((f) => !isTest(f) && f.startsWith(SRC)).filter((f) => ONSITE_ONLY.test(read(f))).map(rel);
       expect(found).toEqual([]);
     });
+  });
+});
+
+/**
+ * #372: the texts of the public site live in the catalogue (`i18n/cs.ts`), nowhere else. A string
+ * literal, a template's text or a JSX text with a Czech letter, or one that is a text of the
+ * catalogue, is a text left in the code.
+ */
+const CZECH_LETTER = /[áčďéěíňóřšťúůýžÁČĎÉĚÍŇÓŘŠŤÚŮÝŽ]/;
+
+/** The texts of the code of one file: string literals, the static parts of templates, JSX texts. */
+export function codeTexts(source: string): string[] {
+  const file = ts.createSourceFile('x.tsx', source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  const out: string[] = [];
+  const visit = (node: ts.Node) => {
+    if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) out.push(node.text);
+    else if (ts.isTemplateHead(node) || ts.isTemplateMiddle(node) || ts.isTemplateTail(node)) out.push(node.text);
+    else if (ts.isJsxText(node)) out.push(node.text);
+    ts.forEachChild(node, visit);
+  };
+  visit(file);
+  return out.map((t) => t.trim()).filter((t) => t !== '');
+}
+
+/** The texts of the catalogue: every value, and every value cut at its placeholders. */
+const CATALOGUE_TEXTS: ReadonlySet<string> = new Set(
+  Object.values(cs)
+    .flatMap((m) => (typeof m === 'string' ? [m] : Object.values(m)))
+    .flatMap((v) => [v, ...v.split(/\{\w+\}/)])
+    .map((t) => t.trim())
+    .filter((t) => t.length >= 2 && /\p{L}/u.test(t)),
+);
+
+/** The texts of a source that belong in the catalogue. */
+export function untranslated(source: string): string[] {
+  return codeTexts(source).filter((t) => CZECH_LETTER.test(t) || CATALOGUE_TEXTS.has(t));
+}
+
+/** What the guard reads: the code of the public client, but for the catalogue itself and the admin page. */
+const PUBLIC = checked.filter((f) => f.startsWith(SRC) && !isTest(f)).filter((f) => !/^(i18n|admin)$/.test(rel(f).split(sep)[1] ?? ''));
+
+describe('#372: every text of the public site comes from the catalogue', () => {
+  it('flags a Czech literal, a text of the catalogue and a JSX text', () => {
+    expect(untranslated("const a = 'Závod nenalezen';")).toEqual(['Závod nenalezen']);
+    expect(untranslated('const a = `${n} závodů`;')).toEqual(['závodů']);
+    expect(untranslated("const a = <Button label=\"Program\" />;")).toEqual(['Program']);
+    expect(untranslated('const a = <p>Powered by c123-live-mini v{v}</p>;')).toEqual(['Powered by c123-live-mini v']);
+    expect(untranslated("const a = { title: 'Vše' };")).toEqual(['Vše']);
+  });
+
+  it('leaves identifiers, ids, marks and the texts of the data alone', () => {
+    expect(untranslated("const a = ['results', 'time-trial', 'DNS', 'live-favourites:', '#/events/', '—', ' · '];")).toEqual([]);
+    expect(untranslated('// Závod nenalezen\nconst a = 1; /* Výsledky */')).toEqual([]);
+    expect(untranslated("const a = <div className={styles.row}>{name}</div>;")).toEqual([]);
+  });
+
+  it('reads every directory of the client but the catalogue and the admin page', () => {
+    const dirs = new Set(PUBLIC.map((f) => rel(f).split(sep)[1]).filter((d) => !d?.includes('.')));
+    // `contract` holds one test and no code.
+    const all = readdirSync(SRC).filter((d) => statSync(join(SRC, d)).isDirectory() && !['i18n', 'admin', 'contract'].includes(d));
+    expect([...dirs].sort()).toEqual(all.sort());
+    expect(PUBLIC.map(rel)).toEqual(expect.arrayContaining([join('src', 'view', 'labels.ts'), join('src', 'shell', 'EventDetailView.tsx'), join('src', 'components', 'ResultList.tsx'), join('src', 'App.tsx')]));
+  });
+
+  it('no file of the public client holds a text of its own', () => {
+    const found = PUBLIC.flatMap((file) => untranslated(read(file)).map((t) => `${rel(file)}: ${t}`));
+    expect(found).toEqual([]);
   });
 });

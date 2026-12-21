@@ -26,7 +26,7 @@ import type { EventSourceLike } from './stream';
 import { createTransport, type Transport } from './handshake';
 import { HEARTBEAT_INTERVAL_MS, RECONNECT_BACKOFF_MS, STALE_AFTER_MS } from './liveness';
 import { createReceiptBook, shownRunning } from '../view/runningTime';
-import { TICK_MS } from '../view/livePolicy';
+import { PROBE_TIMEOUT_MS, READ_TIMEOUT_MS, TICK_MS } from '../view/livePolicy';
 
 // ---------------------------------------------------------------- fakes
 
@@ -37,10 +37,10 @@ type Body =
   | PublicAttemptsResponse
   | PublicOnCourseResponse
   | PublicEventsResponse;
-type Route = { status: 200; body: Body } | { status: 404; body: ErrorEnvelope };
+type Route = { status: 200; body: Body } | { status: 429; body: ErrorEnvelope; retryAfter: string } | { status: 404; body: ErrorEnvelope } | { status: 200; html: string };
 
 /** An error envelope whose `message` records every read (CONTRACTS §1.4: only `code` is read). */
-function envelope(code: 'event-not-found' | 'class-not-found' | 'phase-not-found', reads: string[]): ErrorEnvelope {
+function envelope(code: 'event-not-found' | 'class-not-found' | 'phase-not-found' | 'rate-limited', reads: string[]): ErrorEnvelope {
   const error = { code } as { code: typeof code; message: string };
   Object.defineProperty(error, 'message', {
     enumerable: true,
@@ -91,8 +91,15 @@ function createFakeServer(routes: Record<string, Route>, log: string[]) {
     if (!network) return Promise.reject(new TypeError('network down'));
     const route = routes[url];
     const respond = (): FetchResponse =>
-      route
-        ? { ok: route.status === 200, status: route.status, json: async () => route.body }
+      route && 'html' in route
+        ? { ok: true, status: 200, json: async () => Promise.reject(new SyntaxError('Unexpected token <')) }
+        : route
+        ? {
+            ok: route.status === 200,
+            status: route.status,
+            json: async () => route.body,
+            headers: { get: (name: string) => (route.status === 429 && name.toLowerCase() === 'retry-after' ? route.retryAfter : null) },
+          }
         : { ok: false, status: 500, json: async () => null };
     if (held) {
       const queue = held;
@@ -594,5 +601,128 @@ describe('a running value from a read (RULINGS R-31; CONTRACTS §2.6 "On live, a
     expect(shown()).toEqual({ seconds: 15, ticking: false, stale: true, ageMs: null });
     clock.advance(TICK_MS);
     expect(shown()).toEqual({ seconds: 15, ticking: false, stale: true, ageMs: null });
+  });
+});
+
+describe('a response or a probe the client cannot use does not leave the page stuck (#364)', () => {
+  const HTML = { status: 200, html: '<!doctype html><title>Gateway</title>' } as const;
+
+  it('a 2xx with an HTML body on the event read is a failed read: unavailable, then the handshake is repeated', async () => {
+    setup(routesOf(A, (r) => (r[EVENT] = HTML)));
+    transport.open(A);
+    last().open();
+    await settle();
+    expect(transport.getState()).toEqual({ status: 'unavailable', eventId: A });
+    expect(calls).toEqual([`reset ${A}`]);
+    clock.advance(RECONNECT_BACKOFF_MS[0]);
+    expect(streams).toHaveLength(2);
+  });
+
+  it('a 2xx with an HTML body on the probe read after a stream error backs off and retries', async () => {
+    const routes = routesOf(A);
+    setup(routes);
+    await openLive();
+    routes[EVENT] = HTML;
+    last().fail();
+    await settle();
+    expect(transport.getState().status).toBe('stale');
+    clock.advance(RECONNECT_BACKOFF_MS[0]);
+    expect(streams).toHaveLength(2);
+  });
+
+  it('a probe that never answers has a time limit; the reconnect is scheduled after it', async () => {
+    await openLive();
+    server.hold();
+    last().fail();
+    await settle();
+    clock.advance(PROBE_TIMEOUT_MS - 1);
+    clock.advance(RECONNECT_BACKOFF_MS[0]);
+    expect(streams).toHaveLength(1);
+    clock.advance(1);
+    await settle();
+    expect(transport.getState().status).toBe('stale');
+    clock.advance(RECONNECT_BACKOFF_MS[0]);
+    expect(streams).toHaveLength(2);
+  });
+
+  it('a hydration read that never answers while heartbeats keep coming: the attempt fails and is repeated', async () => {
+    setup(routesOf(A));
+    server.hold();
+    transport.open(A);
+    last().open();
+    await settle();
+    expect(transport.getState()).toEqual({ status: 'connecting', eventId: A });
+    for (let elapsed = 0; elapsed < READ_TIMEOUT_MS; elapsed += HEARTBEAT_INTERVAL_MS / 3) {
+      last().send(heartbeat);
+      clock.advance(Math.min(HEARTBEAT_INTERVAL_MS / 3, READ_TIMEOUT_MS - elapsed));
+    }
+    await settle();
+    expect(transport.getState()).toEqual({ status: 'unavailable', eventId: A });
+    clock.advance(RECONNECT_BACKOFF_MS[0]);
+    expect(streams).toHaveLength(2);
+  });
+});
+
+describe('a 429 on a read: nothing is sent until Retry-After has passed (CONTRACTS §8.4; CO R-39)', () => {
+  const limited = (retryAfter: string): Route => ({ status: 429, body: envelope('rate-limited', []), retryAfter });
+
+  it('a 429 on a hydration read: the rows stay, marked stale, and the handshake waits the 7 s', async () => {
+    const routes = routesOf(A);
+    setup(routes);
+    await openLive();
+    const shown = store.getState();
+    routes[`${EVENT}/classes/K1M/standings`] = limited('7');
+    clock.advance(STALE_AFTER_MS);
+    clock.advance(RECONNECT_BACKOFF_MS[0]);
+    expect(streams).toHaveLength(2);
+    last().open();
+    await settle();
+    expect(transport.getState().status).toBe('stale');
+    expect(store.getState()).toBe(shown);
+    clock.advance(RECONNECT_BACKOFF_MS[0]);
+    expect(streams).toHaveLength(2);
+    clock.advance(6_999 - RECONNECT_BACKOFF_MS[0]);
+    expect(streams).toHaveLength(2);
+    clock.advance(1);
+    expect(streams).toHaveLength(3);
+    expect(store.getState()).toBe(shown);
+  });
+
+  it('a 429 on the read after a stream error waits as well', async () => {
+    const routes = routesOf(A);
+    setup(routes);
+    await openLive();
+    routes[EVENT] = limited('7');
+    last().fail();
+    await settle();
+    expect(transport.getState().status).toBe('stale');
+    clock.advance(6_999);
+    expect(streams).toHaveLength(1);
+    clock.advance(1);
+    expect(streams).toHaveLength(2);
+  });
+
+  it('the wait is capped at 60 s', async () => {
+    const routes = routesOf(A);
+    setup(routes);
+    transport.open(A);
+    routes[EVENT] = limited('3600');
+    last().open();
+    await settle();
+    clock.advance(59_999);
+    expect(streams).toHaveLength(1);
+    clock.advance(1);
+    expect(streams).toHaveLength(2);
+  });
+
+  it('a 429 without a usable Retry-After is an ordinary failed read, with the ordinary backoff', async () => {
+    const routes = routesOf(A);
+    setup(routes);
+    transport.open(A);
+    routes[EVENT] = limited('soon');
+    last().open();
+    await settle();
+    clock.advance(RECONNECT_BACKOFF_MS[0]);
+    expect(streams).toHaveLength(2);
   });
 });

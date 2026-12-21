@@ -14,11 +14,12 @@ import type { Transport } from '../transport/handshake';
 import type { EventDetailViewModel } from '../shell/EventDetailView';
 import { isPerRaceView, type DataView } from '../utils/dataView';
 import type { ViewMode } from '../components/ResultList';
-import { selectEventView, type CalendarEntry, type TableInput } from '../view/selectEventView';
+import { onCourseArea, selectEventView, type CalendarEntry, type TableInput } from '../view/selectEventView';
 import { listedRounds, roundForClass, roundForDay } from '../view/navigation';
 import { racePath } from '../view/programme';
 import { createReceiptBook } from '../view/runningTime';
-import { branding } from '../config/branding';
+import { useI18n } from '../i18n';
+import { brandingOf } from '../config/branding';
 import { favouriteEntry } from '../view/favourites';
 import { TICK_MS } from '../view/livePolicy';
 import { useFavourites } from './useFavourites';
@@ -53,6 +54,7 @@ export function useEventView(
 ): { view: EventDetailViewModel; handlers: EventViewHandlers } {
   const [, navigate] = useLocation();
   const clock = useClock();
+  const i18n = useI18n();
   // Every running value is stamped at its receipt, store change by store change.
   const book = useMemo(() => createReceiptBook(clock), [clock]);
   useEffect(() => {
@@ -107,7 +109,8 @@ export function useEventView(
   }
   const raceMissing = checked?.key === addressKey && checked.missing;
 
-  const view = useMemo(
+  // Everything but the on-course list is computed without the Clock, so a tick does not touch it.
+  const base = useMemo(
     () =>
       selectEventView({
         eventId,
@@ -118,36 +121,46 @@ export function useEventView(
         dataView,
         onCourseOpen,
         table,
-        live: { receipts, now: viewNow },
         favourites: { isFavorite: favourites.isFavorite, count: favourites.count },
         calendarEntry,
+        i18n,
       }),
-    [
-      eventId,
-      raceId,
-      raceMissing,
-      state,
-      connection,
-      dataView,
-      onCourseOpen,
-      table,
-      receipts,
-      viewNow,
-      favourites.isFavorite,
-      favourites.count,
-      calendarEntry,
-    ],
+    [eventId, raceId, raceMissing, state, connection, dataView, onCourseOpen, table, favourites.isFavorite, favourites.count, calendarEntry, i18n],
+  );
+  const view = useMemo<EventDetailViewModel>(
+    () =>
+      base.page === 'ready'
+        ? {
+            ...base,
+            onCourse: {
+              ...onCourseArea(
+                state,
+                {
+                  live: { receipts, now: viewNow },
+                  favourites: { isFavorite: favourites.isFavorite, count: favourites.count },
+                  connection,
+                  calendarEntry,
+                  i18n,
+                },
+                base.receivedAt,
+              ),
+              isOpen: onCourseOpen,
+            },
+          }
+        : base,
+    [base, state, receipts, viewNow, favourites.isFavorite, favourites.count, connection, calendarEntry, onCourseOpen, i18n],
   );
 
   // The tab names the event.
   const title = view.header?.title;
   useEffect(() => {
     if (!title) return;
-    document.title = `${title} — ${branding.appName}`;
+    const { appName } = brandingOf(i18n);
+    document.title = i18n.t('app.documentTitle', { event: title, app: appName });
     return () => {
-      document.title = branding.appName;
+      document.title = appName;
     };
-  }, [title]);
+  }, [title, i18n]);
 
   // A freshly opened race with a start list and no result opens on the start list (as before).
   const shownRace = view.selection.raceId;
@@ -171,8 +184,8 @@ export function useEventView(
   const handlers = useMemo<EventViewHandlers>(
     () => ({
       onBack: () => navigate('/'),
-      onDayChange: (next) => go(roundForDay(listedRounds(store.getState()), next, classId)),
-      onClassChange: (next) => go(roundForClass(listedRounds(store.getState()), next, day)),
+      onDayChange: (next) => go(roundForDay(listedRounds(store.getState(), i18n), next, classId)),
+      onClassChange: (next) => go(roundForClass(listedRounds(store.getState(), i18n), next, day)),
       onRoundChange: (phaseId) => go(phaseId),
       onViewChange: (next) => {
         setDataView(next);
@@ -198,7 +211,7 @@ export function useEventView(
       },
       onShowOnlyFavoritesChange: setShowOnly,
     }),
-    [navigate, go, store, day, classId, currentKey, openRace, toggleFavourite, setShowOnly],
+    [navigate, go, store, i18n, day, classId, currentKey, openRace, toggleFavourite, setShowOnly],
   );
 
   return { view, handlers };

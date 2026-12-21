@@ -4,6 +4,8 @@
  * The password is asked for at each call: while there is none, nothing leaves (`no-password`).
  * Every call resolves to a result, never throws; of an error body `error.code`, `message` and `details` are read.
  */
+import type { Clock } from '@czechcanoe/rvp-design-system';
+import { withReadLimit } from '../transport/readLimit';
 import type {
   AdminEventCreate,
   AdminEventCreateResponse,
@@ -16,7 +18,7 @@ import type {
 
 export type AdminFetch = (
   url: string,
-  init: { method: string; headers: Record<string, string>; body?: string | Blob },
+  init: { method: string; headers: Record<string, string>; body?: string | Blob; signal?: AbortSignal },
 ) => Promise<{ ok: boolean; status: number; json(): Promise<unknown> }>;
 
 export type AdminResult<T> =
@@ -60,10 +62,19 @@ function errorCode(body: unknown): ErrorCode | null {
   return typeof code === 'string' ? (code as ErrorCode) : null;
 }
 
-export function createAdminApi(options: { fetch: AdminFetch; password: () => string | null; baseUrl?: string }): AdminApi {
-  const { fetch, password, baseUrl = '' } = options;
+/**
+ * With a `clock`, the list read has the time limit of the public reads (`READ_TIMEOUT_MS`): one that
+ * passes it is aborted and is a `network` result. Writes have none: one that is slow may still land.
+ */
+export function createAdminApi(options: { fetch: AdminFetch; password: () => string | null; baseUrl?: string; clock?: Clock }): AdminApi {
+  const { fetch, password, baseUrl = '', clock } = options;
 
-  async function call<T>(method: string, path: string, payload?: { json: unknown } | { image: Blob }): Promise<AdminResult<T>> {
+  function call<T>(method: string, path: string, payload?: { json: unknown } | { image: Blob }): Promise<AdminResult<T>> {
+    if (!clock || method !== 'GET') return send<T>(method, path, payload);
+    return withReadLimit<AdminResult<T>>(clock, undefined, { kind: 'network' }, (signal) => send<T>(method, path, payload, signal));
+  }
+
+  async function send<T>(method: string, path: string, payload?: { json: unknown } | { image: Blob }, signal?: AbortSignal): Promise<AdminResult<T>> {
     const key = password();
     if (!key) return { kind: 'no-password' };
     const headers: Record<string, string> = { 'X-Master-Key': key, Accept: 'application/json' };
@@ -78,7 +89,7 @@ export function createAdminApi(options: { fetch: AdminFetch; password: () => str
     let response;
     let answer: unknown;
     try {
-      response = await fetch(baseUrl + path, { method, headers, body });
+      response = await fetch(baseUrl + path, { method, headers, body, signal });
       answer = await response.json().catch(() => null);
     } catch {
       return { kind: 'network' };

@@ -8,7 +8,8 @@ import {
 import type { EventCardView } from '../view/types';
 import { AppShell } from '../components/AppShell';
 import { EventList } from '../components/EventList';
-import { branding } from '../config/branding';
+import { useI18n } from '../i18n';
+import { brandingOf } from '../config/branding';
 import styles from './EventListView.module.css';
 
 /** One state group of the list (running, upcoming, finished) that has events. */
@@ -40,6 +41,9 @@ export interface EventListViewProps {
 
 /** The event list: presentational, props only. */
 export function EventListView({ view, onRetry }: EventListViewProps) {
+  const i18n = useI18n();
+  const { t } = i18n;
+  const branding = brandingOf(i18n);
   return (
     <AppShell maxWidth="md">
       <div className={styles.page}>
@@ -47,29 +51,29 @@ export function EventListView({ view, onRetry }: EventListViewProps) {
           title={branding.appSubtitle}
           badges={
             view.liveCount > 0 ? (
-              <StatusBadge state="live" label={`LIVE • ${view.liveCount}`} />
+              <StatusBadge state="live" label={t('calendar.liveBadge', { count: view.liveCount })} />
             ) : undefined
           }
         />
 
         {view.page === 'loading' && (
-          <SkeletonCard hasImage={false} lines={2} aria-label="Načítám závody" />
+          <SkeletonCard hasImage={false} lines={2} aria-label={t('calendar.loading')} />
         )}
 
         {view.page === 'error' && (
           <EmptyState
             variant="card"
-            title="Chyba připojení"
-            description={view.error ?? 'Nepodařilo se připojit k serveru'}
-            action={<Button onClick={onRetry}>Zkusit znovu</Button>}
+            title={t('calendar.error.title')}
+            description={view.error ?? t('calendar.error.fallback')}
+            action={<Button onClick={onRetry}>{t('calendar.retry')}</Button>}
           />
         )}
 
         {view.page === 'ready' && view.sections.length === 0 && (
           <EmptyState
             variant="card"
-            title="Žádné závody nejsou k dispozici"
-            description="Momentálně nejsou vypsány žádné závody."
+            title={t('calendar.empty.title')}
+            description={t('calendar.empty.description')}
           />
         )}
 

@@ -3,15 +3,18 @@ import type { Kysely } from 'kysely'
 import type { Database } from '../db/schema.js'
 import { createLiveBus, type LiveBus } from './bus.js'
 import { systemClock, type Clock } from './clock.js'
+import { createCalendarGenerations, type CalendarGenerations } from './calendar-generations.js'
 import { createLiveStore, type LiveStore } from './store.js'
 import { registerIngestEntities } from './ingest-entities.js'
 import { registerIngestAttempts } from './ingest-attempts.js'
 import { registerIngestEvent } from './ingest-event.js'
 import { registerPublicReads } from './public-reads.js'
 import { registerCalendar } from './calendar.js'
-import { registerStream } from './stream.js'
+import { registerStream, type StreamLimits } from './stream.js'
 import { registerAdmin } from './admin.js'
 import { registerImage } from './image.js'
+import type { RateLimit } from './address-limiter.js'
+import { registerPublicLimit } from './public-limit.js'
 
 /** What every live registrar receives. */
 export interface LiveContext {
@@ -19,6 +22,22 @@ export interface LiveContext {
   store: LiveStore
   bus: LiveBus
   clock: Clock
+  /** The calendar's snapshots of the order (CONTRACTS §8.4). */
+  calendarGenerations: CalendarGenerations
+  /** Overrides of the per-address limits; unset means the defaults. */
+  limits?: LiveLimits
+}
+
+/** The per-address limits of the service (RULINGS R-39): settings, not contract. */
+export interface LiveLimits {
+  /** Public reads and the opening of the stream. */
+  publicRead?: RateLimit
+  /** Requests with an unknown or revoked ingest key. */
+  badKey?: RateLimit
+  /** Open streams, and when a slow reader is dropped. */
+  stream?: StreamLimits
+  /** Addresses each table holds. */
+  maxAddresses?: number
 }
 
 export interface LiveOptions {
@@ -27,6 +46,7 @@ export interface LiveOptions {
   bus?: LiveBus
   /** The service's master secrets (CONTRACTS §8.1); none leaves every master route `401`. */
   masterPasswords?: readonly string[]
+  limits?: LiveLimits
 }
 
 /**
@@ -39,7 +59,10 @@ export function registerLive(app: FastifyInstance, options: LiveOptions): LiveCo
     store: createLiveStore(options.db),
     bus: options.bus ?? createLiveBus(),
     clock: options.clock ?? systemClock,
+    calendarGenerations: createCalendarGenerations(),
+    limits: options.limits,
   }
+  registerPublicLimit(app, ctx)
   registerIngestEntities(app, ctx)
   registerIngestAttempts(app, ctx)
   registerIngestEvent(app, ctx)

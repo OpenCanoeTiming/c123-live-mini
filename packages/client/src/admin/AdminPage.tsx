@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useRef, useState, type FormEvent } from 'react';
-import { Badge, Button, Card, Input, Modal, Notice, Select } from '@czechcanoe/rvp-design-system';
+import { Badge, Button, Card, Input, Modal, Notice, Select, useClock } from '@czechcanoe/rvp-design-system';
 import type { AdminEvent, EventStatus } from '@opencanoetiming/c123-contract';
 import { createAdminApi, type AdminFetch, type AdminResult } from './adminApi';
 import {
@@ -32,7 +32,8 @@ import styles from './AdminPage.module.css';
  */
 export function AdminPage({ fetch }: { fetch: AdminFetch }) {
   const passwordRef = useRef<string | null>(null);
-  const api = useMemo(() => createAdminApi({ fetch, password: () => passwordRef.current }), [fetch]);
+  const clock = useClock();
+  const api = useMemo(() => createAdminApi({ fetch, password: () => passwordRef.current, clock }), [fetch, clock]);
 
   const [events, setEvents] = useState<AdminEvent[] | null>(null);
   const [typed, setTyped] = useState('');
@@ -78,6 +79,7 @@ export function AdminPage({ fetch }: { fetch: AdminFetch }) {
     passwordRef.current = typed;
     setTyped('');
     setLoginNote(null);
+    setProblem(null);
     await refresh();
   };
 
@@ -86,6 +88,7 @@ export function AdminPage({ fetch }: { fetch: AdminFetch }) {
       <main className={styles.page}>
         <h1>Events</h1>
         {loginNote && <Notice tone="error">{loginNote}</Notice>}
+        {problem && <Notice tone="error">{problem}</Notice>}
         <form className={styles.form} onSubmit={signIn}>
           <Input label="Password" type="password" autoComplete="off" value={typed} onChange={(e) => setTyped(e.target.value)} />
           <div>
@@ -317,10 +320,12 @@ function EventCard({ event, onPatch, onSetOfficial, onIssueKey, onRevoke, onDele
   const served = formOf(event);
   const servedKey = JSON.stringify(served);
   const [edit, setEdit] = useState<{ base: string; form: EventForm }>({ base: servedKey, form: served });
-  const [state, setState] = useState<EventStatus>(event.status);
+  const [picked, setPicked] = useState<{ base: EventStatus; state: EventStatus }>({ base: event.status, state: event.status });
   const [imageNote, setImageNote] = useState<string | null>(null);
   // An edit started on an earlier read is dropped when the event has changed under it.
   const form = edit.base === servedKey ? edit.form : served;
+  // A state picked on an earlier read is dropped when the event's state has changed under it.
+  const state = picked.base === event.status ? picked.state : event.status;
   const details = event.details.state === 'known' ? event.details.value : null;
   const unsaved = detailsNeedDates(form, served);
 
@@ -360,7 +365,7 @@ function EventCard({ event, onPatch, onSetOfficial, onIssueKey, onRevoke, onDele
             <Select
               label="State"
               value={state}
-              onChange={(e) => setState(e.target.value as EventStatus)}
+              onChange={(e) => setPicked({ base: event.status, state: e.target.value as EventStatus })}
               options={STATES.map((value) => ({ value, label: value }))}
             />
             <Button

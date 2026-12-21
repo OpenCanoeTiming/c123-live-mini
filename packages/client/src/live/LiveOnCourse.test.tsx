@@ -6,7 +6,7 @@
  * test Clock (TEST-ARCHITECTURE §3.3, §5; RULINGS R-27, R-31). CO L53, L308,
  * L313, L315, L317; CONTRACTS §8.4; #277 choices 6, 9.
  */
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route, Router, Switch } from 'wouter';
@@ -90,6 +90,25 @@ describe('the on-course panel', () => {
 });
 
 describe('favourites', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it.each(['works', 'throws'])('keeps the race live when the notification constructor %s', (behaviour) => {
+    const notify = vi.fn(function () {
+      if (behaviour === 'throws') throw new TypeError('Illegal constructor');
+    });
+    vi.stubGlobal('Notification', Object.assign(notify, { permission: 'granted' }));
+    localStorage.setItem('live-favourites:evt_oncourse', JSON.stringify({ entryIds: ['e-beta'] }));
+    const h = mount(splitHold, '/events/evt_oncourse/race/K1M_BR1');
+    expect(notify).not.toHaveBeenCalled();
+
+    act(() => h.clock.advance(6_000)); // BETA Bruno finishes
+    expect(notify).toHaveBeenCalledTimes(1);
+    expect(notify).toHaveBeenCalledWith('BETA Bruno v cíli', { body: '', tag: 'finish-K1M_BR1:2' });
+
+    act(() => h.clock.advance(21_000)); // the next on-course set drops the finisher
+    expect(riderNames()).toEqual(['GAMA Cyril']);
+  });
+
   it('stars a competitor in the results and keeps the star per event under the new key', async () => {
     mount(splitHold, '/events/evt_oncourse/race/K1M_BR1');
     const table = screen.getByRole('table', { name: 'Výsledky' });

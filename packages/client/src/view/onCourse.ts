@@ -11,6 +11,7 @@
  */
 import type { Attempt, AttemptStatus } from '@opencanoetiming/c123-contract';
 import type { EventState } from '../store/eventStore';
+import type { I18n } from '../i18n';
 import type { OnCourseRiderView } from './types';
 import { classLabel, phaseLabel } from './labels';
 import { entryOf } from './results';
@@ -23,6 +24,7 @@ export type OnCourseInput = {
   /** `clock.now()` of the view. */
   now: number;
   isFavorite?: (entryId: string) => boolean;
+  i18n: I18n;
 };
 
 export type OnCourseSelection = {
@@ -37,6 +39,7 @@ export type OnCourseSelection = {
 /** Not on the water yet, or gone from it without a finish. */
 const NOT_LISTED: ReadonlySet<AttemptStatus> = new Set(['not-started', 'at-start', 'left-without-finish']);
 
+/** The mark of a finisher without a time; `other` is a text of the catalogue. */
 const MARK: Partial<Record<AttemptStatus, string>> = {
   'non-ranked': 'NR',
   dns: 'DNS',
@@ -46,16 +49,15 @@ const MARK: Partial<Record<AttemptStatus, string>> = {
   dqb: 'DQB',
   cap: 'CAP',
   ral: 'RAL',
-  other: 'Jiný stav',
 };
 
 const sum = (a: number, b: number) => Math.round((a + b) * 1000) / 1000;
 
-function roundLabel(state: EventState, phaseId: string): string | undefined {
+function roundLabel(state: EventState, phaseId: string, i18n: I18n): string | undefined {
   const phase = state.phases.get(phaseId);
   if (!phase) return undefined;
   const c = state.classes.get(phase.classId);
-  return [c ? classLabel(c) : phase.classId, phaseLabel(phase)].filter(Boolean).join(' · ');
+  return [c ? classLabel(c) : phase.classId, phaseLabel(phase, i18n)].filter(Boolean).join(' · ');
 }
 
 function rider(input: OnCourseInput, a: Attempt, status: AttemptStatus): OnCourseRiderView {
@@ -66,7 +68,7 @@ function rider(input: OnCourseInput, a: Attempt, status: AttemptStatus): OnCours
   const onCourse = status === 'on-course';
   const base: OnCourseRiderView = {
     key: a.attemptId,
-    bib: Number(a.bib),
+    bib: /^\d+$/.test(a.bib) ? Number(a.bib) : a.bib,
     name: e?.displayName.state === 'known' ? e.displayName.value : '—',
     club: e?.club.state === 'known' ? e.club.value : undefined,
     running: false,
@@ -96,7 +98,7 @@ function rider(input: OnCourseInput, a: Attempt, status: AttemptStatus): OnCours
       total: outcome.totalSeconds,
     };
   }
-  return { ...base, mark: MARK[status] };
+  return { ...base, mark: status === 'other' ? input.i18n.t('status.other') : MARK[status] };
 }
 
 export function selectOnCourse(input: OnCourseInput): OnCourseSelection {
@@ -109,9 +111,9 @@ export function selectOnCourse(input: OnCourseInput): OnCourseSelection {
   const first = listed[0]!;
   const riders = listed.map((a, i) => {
     const r = rider(input, a, (a.status as { value: AttemptStatus }).value);
-    const tag = a.phaseId !== first.phaseId ? roundLabel(state, a.phaseId) : undefined;
+    const tag = a.phaseId !== first.phaseId ? roundLabel(state, a.phaseId, input.i18n) : undefined;
     return { ...r, featured: i === 0, ...(tag ? { tag } : {}) };
   });
-  const label = roundLabel(state, first.phaseId);
+  const label = roundLabel(state, first.phaseId, input.i18n);
   return { riders, ...(label ? { phaseLabel: label } : {}), asOf: state.onCourse.asOf, started: riders.length };
 }

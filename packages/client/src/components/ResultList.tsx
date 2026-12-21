@@ -1,4 +1,4 @@
-import { useCallback, useMemo, type ReactNode } from 'react';
+import { memo, useCallback, useMemo, type ReactNode } from 'react';
 import {
   DataAge,
   EmptyState,
@@ -12,20 +12,12 @@ import {
   type ResultRowId,
   type StatusBadgeState,
 } from '@czechcanoe/rvp-design-system';
+import { useI18n } from '../i18n';
 import type { CategoryOptionView, ResultRowView, ResultsView } from '../view/types';
 import { CategoryFilter } from './CategoryFilter';
 
-/** "Detailní" off: rows expand one by one; on: every row is expanded. */
+/** "Detailed" off: rows expand one by one; on: every row is expanded. */
 export type ViewMode = 'simple' | 'detailed';
-
-const NO_ROWS = <EmptyState size="sm" title="Žádné výsledky" description="Zkuste upravit hledání nebo filtry." />;
-const NO_ROWS_IN_CATEGORY = (
-  <EmptyState
-    size="sm"
-    title="V této kategorii nejsou žádní závodníci v tomto závodě"
-    description="Zkuste vybrat jinou kategorii nebo zrušte filtr."
-  />
-);
 
 interface ResultListProps {
   /** Rows (with their details) and columns of the shown results. */
@@ -54,7 +46,7 @@ interface ResultListProps {
   // Status line (MIGRATION note d)
   /** State of the shown results (`raceState`). */
   state?: StatusBadgeState;
-  /** Progress note, e.g. „po 2. jízdě · 8 z 24 v cíli“ (`resultsProgress`). */
+  /** Progress note, e.g. "after the 2nd run · 8 of 24 finished" (`resultsProgress`). */
   progress?: string;
   /** Data age in the status line; `undefined` = the page does not follow the event live. */
   receivedAt?: number | null;
@@ -67,7 +59,7 @@ const EMPTY_SET = new Set<string>();
  * ResultsTable whose expanded rows show a RunDetail. Presentational: rows and
  * details come as view types (view/types.ts), all state from the page.
  */
-export function ResultList({
+function ResultListImpl({
   view,
   selectedCatId = null,
   expandedRows = EMPTY_SET,
@@ -88,6 +80,7 @@ export function ResultList({
   progress,
   receivedAt,
 }: ResultListProps) {
+  const { t } = useI18n();
   const rows = useMemo(() => view.rows.map((m) => m.row), [view.rows]);
   const viewById = useMemo(() => {
     const map = new Map<ResultRowId, ResultRowView>();
@@ -126,8 +119,8 @@ export function ResultList({
     return (
       <EmptyState
         variant="card"
-        title="Zatím žádné výsledky"
-        description="Výsledky se zobrazí po zahájení závodu."
+        title={t('results.none.title')}
+        description={t('results.none.description')}
       />
     );
   }
@@ -151,8 +144,8 @@ export function ResultList({
             key={searchResetKey}
             size="sm"
             fullWidth
-            aria-label="Hledat závodníka"
-            placeholder="Hledat závodníka..."
+            aria-label={t('search.label')}
+            placeholder={t('search.placeholder')}
             onChange={onSearchChange}
             debounceMs={200}
           />
@@ -172,7 +165,7 @@ export function ResultList({
           <FavoritesToggle
             pressed={showOnlyFavorites}
             count={favoritesCount}
-            label="Jen oblíbení"
+            label={t('favourites.only')}
             onPressedChange={onShowOnlyFavoritesChange}
           />
         ) : undefined
@@ -181,7 +174,7 @@ export function ResultList({
         onViewModeChange && (
           <Switch
             size="sm"
-            label="Detailní"
+            label={t('results.detailed')}
             labelPosition="left"
             checked={viewMode === 'detailed'}
             onChange={(e) => onViewModeChange(e.target.checked ? 'detailed' : 'simple')}
@@ -192,13 +185,22 @@ export function ResultList({
       <ResultsTable
         rows={rows}
         columns={view.columns}
-        caption="Výsledky"
+        caption={t('results.caption')}
         expandedId={expandedId}
         onToggle={onToggleExpand ? (id) => onToggleExpand(String(id)) : undefined}
         renderDetail={renderDetail}
         onFavoriteChange={onToggleFavorite && raceClassId ? handleFavoriteChange : undefined}
-        emptyState={selectedCatId ? NO_ROWS_IN_CATEGORY : NO_ROWS}
+        emptyState={
+          selectedCatId ? (
+            <EmptyState size="sm" title={t('results.emptyCategory.title')} description={t('results.emptyCategory.description')} />
+          ) : (
+            <EmptyState size="sm" title={t('results.noRows.title')} description={t('results.noRows.description')} />
+          )
+        }
       />
     </ResultsPanel>
   );
 }
+
+/** Re-rendered only when a prop changes, so that a Clock tick leaves it alone (#365). */
+export const ResultList = memo(ResultListImpl);

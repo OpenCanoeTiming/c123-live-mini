@@ -1,4 +1,6 @@
+import { memo } from 'react';
 import { EmptyState, FavoritesToggle, ResultsPanel, SearchInput } from '@czechcanoe/rvp-design-system';
+import { useI18n } from '../i18n';
 import type { StartlistView } from '../view/types';
 import { StartlistTable } from './StartlistTable';
 
@@ -22,10 +24,10 @@ interface StartlistPanelProps {
 
 /**
  * Start list in the same DS ResultsPanel as the results: toolbar (search,
- * favourites), the table, and "Zobrazeno N z M" while a filter is on. A filter
+ * favourites), the table, and "shown N of M" while a filter is on. A filter
  * that matches nobody keeps the toolbar, so it can be cleared in place.
  */
-export function StartlistPanel({
+function StartlistPanelImpl({
   view,
   total,
   filtered,
@@ -37,18 +39,19 @@ export function StartlistPanel({
   onShowOnlyFavoritesChange,
   favoritesCount = 0,
 }: StartlistPanelProps) {
+  const { t } = useI18n();
   const showFavorites = Boolean(onShowOnlyFavoritesChange) && (favoritesCount > 0 || showOnlyFavorites);
 
   return (
     <ResultsPanel
-      toolbarLabel="Filtry startovní listiny"
+      toolbarLabel={t('startlist.toolbar')}
       search={
         <SearchInput
           key={searchResetKey}
           size="sm"
           fullWidth
-          aria-label="Hledat závodníka"
-          placeholder="Hledat závodníka..."
+          aria-label={t('search.label')}
+          placeholder={t('search.placeholder')}
           onChange={onSearchChange}
           debounceMs={200}
         />
@@ -58,12 +61,12 @@ export function StartlistPanel({
           <FavoritesToggle
             pressed={showOnlyFavorites}
             count={favoritesCount}
-            label="Jen oblíbení"
+            label={t('favourites.only')}
             onPressedChange={onShowOnlyFavoritesChange}
           />
         ) : undefined
       }
-      footer={filtered ? `Zobrazeno ${view.rows.length} z ${total}` : undefined}
+      footer={filtered ? t('startlist.shown', { shown: view.rows.length, total }) : undefined}
     >
       {view.rows.length > 0 ? (
         <StartlistTable
@@ -74,10 +77,13 @@ export function StartlistPanel({
       ) : (
         <EmptyState
           size="sm"
-          title={showOnlyFavorites ? 'Žádní oblíbení v této startovce' : 'Žádný závodník neodpovídá hledání'}
-          description="Zkuste upravit filtry nebo hledání."
+          title={showOnlyFavorites ? t('startlist.noFavourites.title') : t('startlist.noMatch.title')}
+          description={t('startlist.adjust')}
         />
       )}
     </ResultsPanel>
   );
 }
+
+/** Re-rendered only when a prop changes, so that a Clock tick leaves it alone (#365). */
+export const StartlistPanel = memo(StartlistPanelImpl);

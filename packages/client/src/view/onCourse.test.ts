@@ -17,8 +17,11 @@ import { fixture, phase, reads } from '../test/builders';
 import { RUNNING_STALE_AFTER_MS, TICK_MS } from './livePolicy';
 import { createReceiptBook } from './runningTime';
 import { selectOnCourse } from './onCourse';
-import { selectResults } from './results';
+import { selectResults as selectResultsIn } from './results';
 import type { OnCourseRiderView } from './types';
+import { CZECH } from '../i18n';
+
+const selectResults = (...args: [Parameters<typeof selectResultsIn>[0], string, Parameters<typeof selectResultsIn>[2]]) => selectResultsIn(...args, CZECH);
 
 const HOUR = 3_600_000;
 
@@ -27,7 +30,7 @@ function play(raw: unknown) {
   const book = createReceiptBook(h.clock);
   book.observe(h.store.getState());
   h.store.subscribe(() => book.observe(h.store.getState()));
-  const view = () => selectOnCourse({ state: h.store.getState(), receipts: book.receipts(), now: h.clock.now() });
+  const view = () => selectOnCourse({ state: h.store.getState(), receipts: book.receipts(), now: h.clock.now(), i18n: CZECH });
   const rider = (bib: number): OnCourseRiderView | undefined => view().riders.find((r) => r.bib === bib);
   const shown = (bib: number) => {
     const r = rider(bib);
@@ -36,6 +39,14 @@ function play(raw: unknown) {
   };
   return { h, view, rider, shown };
 }
+
+describe('a bib that is not a number (#365)', () => {
+  it('is shown as it is, never as NaN, and a numeric one stays a number', () => {
+    const raw = JSON.parse(JSON.stringify(splitHold).replace(/"bib":\s*"1"/g, '"bib": "T1"').replace(/K1M_BR1:1"/g, 'K1M_BR1:T1"'));
+    const { view } = play(raw);
+    expect(view().riders.map((r) => r.bib)).toEqual([2, 3, 'T1']);
+  });
+});
 
 describe('who is listed', () => {
   it('lists the set in the pushed order, never by courseOrder or bib, and features the first', () => {

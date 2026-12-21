@@ -355,6 +355,17 @@ describe('ingest v2 Attempt-level resources', () => {
     it('refuses a body without featuredByUpstream', async () => {
       expectRefused(await h.put('oncourse', { attemptIds: [] }))
     })
+
+    it.each([
+      ['an attemptId without ":"', { attemptIds: ['K1M_BR1:12', 'K1M_BR112'], featuredByUpstream: null }],
+      ['a featured attemptId without ":"', { attemptIds: [], featuredByUpstream: 'K1M_BR112' }],
+      ['an attemptId with an empty bib', { attemptIds: ['K1M_BR1:'], featuredByUpstream: null }],
+      ['an attemptId with an empty phaseId', { attemptIds: [':12'], featuredByUpstream: null }],
+    ])('refuses %s (CONTRACTS §2 attemptId = phaseId:bib) and stores nothing', async (_name, body) => {
+      const error = expectRefused(await h.put('oncourse', body))
+      expect(error.details).toEqual(expect.arrayContaining([expect.objectContaining({ issue: expect.any(String) })]))
+      expect(await h.live.store.getOnCourse(h.a.eventId)).toBeUndefined()
+    })
   })
 
   describe('PUT /ingest/v2/phases/{phaseId}/classification', () => {

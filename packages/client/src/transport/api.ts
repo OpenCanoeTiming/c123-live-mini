@@ -5,6 +5,8 @@
  * typed results, a network error is its own kind. Of an error body only
  * `error.code` is read (§1.4).
  */
+import type { Clock } from '@czechcanoe/rvp-design-system';
+import { withReadLimit } from './readLimit';
 import type {
   ErrorCode,
   PublicAttemptsResponse,
@@ -17,7 +19,13 @@ import type {
   PublicStandingsResponse,
 } from '@opencanoetiming/c123-contract';
 
-export type FetchResponse = { ok: boolean; status: number; json(): Promise<unknown> };
+export type FetchResponse = {
+  ok: boolean;
+  status: number;
+  json(): Promise<unknown>;
+  /** Read only for `Retry-After` on a `429`. */
+  headers?: { get(name: string): string | null };
+};
 export type FetchLike = (
   url: string,
   init?: { signal?: AbortSignal; headers?: Record<string, string> },
@@ -29,8 +37,8 @@ export type ReadResult<T> =
   | { kind: 'ok'; body: T }
   /** The event is gone, or that class or Phase is (§8.4). */
   | { kind: 'not-found'; code: NotFoundCode }
-  /** Any other HTTP error; `code` is `null` when the body carries no envelope. */
-  | { kind: 'failed'; status: number; code: ErrorCode | null }
+  /** Any other HTTP error; `code` is `null` when the body carries no envelope. `retryAfter`: seconds, from a `429`'s `Retry-After`. */
+  | { kind: 'failed'; status: number; code: ErrorCode | null; retryAfter?: number }
   /** No answer: the network, or the read was cancelled. */
   | { kind: 'network' };
 
@@ -55,28 +63,52 @@ function errorCode(body: unknown): ErrorCode | null {
   return typeof code === 'string' ? (code as ErrorCode) : null;
 }
 
+/** `Retry-After` of a response in whole seconds, when it is one (§1.4 sends seconds). */
+function retryAfterSeconds(response: FetchResponse): number | undefined {
+  const value = response.headers?.get('Retry-After');
+  if (value == null || !/^\d+$/.test(value.trim())) return undefined;
+  return Number(value.trim());
+}
+
 export function eventPath(eventId: string): string {
   return `/public/events/${encodeURIComponent(eventId)}`;
 }
 
-export function createPublicApi(options: { fetch: FetchLike; baseUrl?: string }): PublicApi {
-  const { fetch, baseUrl = '' } = options;
+/**
+ * With a `clock`, every read has a time limit (`READ_TIMEOUT_MS`): one that passes it is aborted
+ * and is a `network` result, like any read that gets no answer.
+ */
+export function createPublicApi(options: { fetch: FetchLike; baseUrl?: string; clock?: Clock }): PublicApi {
+  const { fetch, baseUrl = '', clock } = options;
 
-  async function read<T>(path: string, signal?: AbortSignal): Promise<ReadResult<T>> {
+  function read<T>(path: string, signal?: AbortSignal): Promise<ReadResult<T>> {
+    if (!clock) return readOnce<T>(path, signal);
+    return withReadLimit<ReadResult<T>>(clock, signal, { kind: 'network' }, (limited) => readOnce<T>(path, limited));
+  }
+
+  async function readOnce<T>(path: string, signal?: AbortSignal): Promise<ReadResult<T>> {
     let response: FetchResponse;
     let body: unknown;
+    let json = true;
     try {
       response = await fetch(baseUrl + path, { signal, headers: { Accept: 'application/json' } });
-      body = await response.json().catch(() => null);
+      body = await response.json().catch(() => {
+        json = false;
+        return null;
+      });
     } catch {
       return { kind: 'network' };
     }
-    if (response.ok) return { kind: 'ok', body: body as T };
+    // A 2xx whose body is not JSON (a proxy's page) is a failed read, not a success with nothing in it.
+    if (response.ok) return json ? { kind: 'ok', body: body as T } : { kind: 'failed', status: response.status, code: null };
     const code = errorCode(body);
     if (response.status === 404 && code !== null && NOT_FOUND.has(code)) {
       return { kind: 'not-found', code: code as NotFoundCode };
     }
-    return { kind: 'failed', status: response.status, code };
+    const failed: ReadResult<T> = { kind: 'failed', status: response.status, code };
+    const retryAfter = response.status === 429 ? retryAfterSeconds(response) : undefined;
+    if (retryAfter !== undefined) failed.retryAfter = retryAfter;
+    return failed;
   }
 
   const id = encodeURIComponent;
@@ -90,6 +122,8 @@ export function createPublicApi(options: { fetch: FetchLike; baseUrl?: string })
 
     async listEvents(query = {}, signal) {
       const events: PublicEventSummary[] = [];
+      const seen = new Set(events.map((e) => e.eventId));
+      const asked = new Set<string>();
       let cursor: string | null | undefined = query.cursor;
       do {
         const params = new URLSearchParams();
@@ -99,8 +133,13 @@ export function createPublicApi(options: { fetch: FetchLike; baseUrl?: string })
         const search = params.toString();
         const page = await read<PublicEventsResponse>(`/public/events${search ? `?${search}` : ''}`, signal);
         if (page.kind !== 'ok') return page;
-        events.push(...page.body.events);
-        cursor = page.body.nextCursor;
+        const fresh = page.body.events.filter((e) => !seen.has(e.eventId));
+        for (const e of fresh) seen.add(e.eventId);
+        events.push(...fresh);
+        if (cursor !== undefined) asked.add(cursor);
+        // The paging ends at `null`; a missing or repeated cursor, or a page with nothing new, ends it too.
+        const next: unknown = page.body.nextCursor;
+        cursor = typeof next === 'string' && !asked.has(next) && fresh.length > 0 ? next : null;
       } while (cursor !== null);
       return { kind: 'ok', body: events };
     },

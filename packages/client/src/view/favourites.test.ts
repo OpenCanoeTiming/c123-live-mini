@@ -21,8 +21,11 @@ import {
   saveFavourites,
   toggleFavourite,
 } from './favourites';
-import { selectResults, type TableChoices } from './results';
+import { selectResults as selectResultsIn, type TableChoices } from './results';
 import { selectStartlist } from './startlist';
+import { CZECH } from '../i18n';
+
+const selectResults = (...args: [Parameters<typeof selectResultsIn>[0], string, TableChoices]) => selectResultsIn(...args, CZECH);
 
 function memoryStorage(): Storage {
   const data = new Map<string, string>();
@@ -119,7 +122,7 @@ describe('the highlight of a favourite', () => {
     const seen: string[] = [];
     h.store.subscribe(() => {
       const next = courseSnapshot(h.store.getState());
-      seen.push(...favouriteAlerts(prev, next, isFav).map((a) => a.kind));
+      seen.push(...favouriteAlerts(prev, next, isFav, CZECH).map((a) => a.kind));
       prev = next;
     });
     h.next();
@@ -138,7 +141,7 @@ describe('the highlight of a favourite', () => {
     const after = new Map(before);
     const beta = before.get('K1M_BR1:2')!;
     before.set('K1M_BR1:2', { ...beta, status: 'at-start' });
-    const alerts = favouriteAlerts(before, after, (id) => id === 'e-beta');
+    const alerts = favouriteAlerts(before, after, (id) => id === 'e-beta', CZECH);
     expect(alerts).toEqual([expect.objectContaining({ kind: 'start', tag: 'start-K1M_BR1:2', title: 'BETA Bruno startuje' })]);
   });
 

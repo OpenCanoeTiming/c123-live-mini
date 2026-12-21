@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import { ProgramList } from '@czechcanoe/rvp-design-system';
 import type { ScheduleDayView } from '../view/types';
 
@@ -11,9 +12,9 @@ interface ScheduleViewProps {
 /**
  * Event programme (DS ProgramList): one block per day, one row per race (time ·
  * class and round · state), every row a real link to the race; the race the page
- * shows is the current item ("Aktuální", `aria-current="page"`).
+ * shows is the current item (`aria-current="page"`).
  */
-export function ScheduleView({ days, onRaceClick }: ScheduleViewProps) {
+function ScheduleViewImpl({ days, onRaceClick }: ScheduleViewProps) {
   return (
     <ProgramList
       days={days}
@@ -29,3 +30,6 @@ export function ScheduleView({ days, onRaceClick }: ScheduleViewProps) {
     />
   );
 }
+
+/** Re-rendered only when a prop changes, so that a Clock tick leaves it alone (#365). */
+export const ScheduleView = memo(ScheduleViewImpl);

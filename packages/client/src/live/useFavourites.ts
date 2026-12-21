@@ -7,6 +7,7 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useClock } from '@czechcanoe/rvp-design-system';
+import { useI18n } from '../i18n';
 import type { EventState } from '../store/eventStore';
 import {
   courseSnapshot,
@@ -37,6 +38,7 @@ export type FavouritesHandle = {
 
 export function useFavourites(eventId: string, state: EventState): FavouritesHandle {
   const clock = useClock();
+  const i18n = useI18n();
   const [held, setHeld] = useState<{ eventId: string; favourites: Favourites }>(() => ({
     eventId,
     favourites: loadFavourites(storage(), eventId),
@@ -77,10 +79,15 @@ export function useFavourites(eventId: string, state: EventState): FavouritesHan
     previous.current = { eventId, hydrated, riders };
     if (!prev || !prev.hydrated || prev.eventId !== eventId || !hydrated) return;
     if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
-    for (const alert of favouriteAlerts(prev.riders, riders, isFavorite)) {
-      if (cooldown.allow(alert.tag)) new Notification(alert.title, { body: alert.body, tag: alert.tag });
+    for (const alert of favouriteAlerts(prev.riders, riders, isFavorite, i18n)) {
+      if (!cooldown.allow(alert.tag)) continue;
+      try {
+        new Notification(alert.title, { body: alert.body, tag: alert.tag });
+      } catch {
+        // Some mobile browsers grant permission but reject the Notification constructor.
+      }
     }
-  }, [eventId, state, isFavorite, cooldown]);
+  }, [eventId, state, isFavorite, cooldown, i18n]);
 
   return { isFavorite, count: favourites.entryIds.size, showOnly: favourites.showOnly, toggle, setShowOnly };
 }

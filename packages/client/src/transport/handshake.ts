@@ -15,6 +15,7 @@ import type { PublicStreamMessage } from '@opencanoetiming/c123-contract';
 import type { EventStore, HydrationBodies } from '../store/eventStore';
 import { createPublicApi, type FetchLike, type ReadResult } from './api';
 import { backoffDelay, watchLiveness, type Liveness } from './liveness';
+import { PROBE_TIMEOUT_MS } from '../view/livePolicy';
 import { parseFrame, streamPath, type EventSourceLike, type OpenStream } from './stream';
 
 /** What the shell's header shows (#293). `lastFrameAt` is on the Clock. */
@@ -57,6 +58,8 @@ type Session = {
   retry: ClockHandle | null;
   /** The event read after a stream error, while it is pending. */
   probe: AbortController | null;
+  /** The time limit of the probe. */
+  probeTimer: ClockHandle | null;
 };
 
 type Attempt = {
@@ -68,13 +71,22 @@ type Attempt = {
   hydrated: boolean;
 };
 
+/** The longest wait a `Retry-After` may impose (CONTRACTS §8.4, RULINGS R-39). */
+const RETRY_AFTER_CAP_MS = 60_000;
+
+/** The wait the `429`s among `results` ask for: the longest, capped; `undefined` when none carries one. */
+function retryAfterMs(results: ReadResult<unknown>[]): number | undefined {
+  const waits = results.flatMap((r) => (r.kind === 'failed' && r.status === 429 && r.retryAfter !== undefined ? [r.retryAfter * 1000] : []));
+  return waits.length === 0 ? undefined : Math.min(RETRY_AFTER_CAP_MS, Math.max(...waits));
+}
+
 function oks<T>(results: ReadResult<T>[]): T[] {
   return results.flatMap((r) => (r.kind === 'ok' ? [r.body] : []));
 }
 
 export function createTransport(options: TransportOptions): Transport {
   const { fetch, openStream, clock, store, baseUrl = '' } = options;
-  const api = createPublicApi({ fetch, baseUrl });
+  const api = createPublicApi({ fetch, baseUrl, clock });
   const listeners = new Set<() => void>();
   let state: ConnectionState = { status: 'idle' };
   let session: Session | null = null;
@@ -112,17 +124,18 @@ export function createTransport(options: TransportOptions): Transport {
     endAttempt();
     if (session?.retry != null) clock.clearTimeout(session.retry);
     session?.probe?.abort();
+    if (session?.probeTimer != null) clock.clearTimeout(session.probeTimer);
     session = null;
   }
 
-  function fail(s: Session) {
+  function fail(s: Session, waitMs?: number) {
     endAttempt();
-    backOff(s);
+    backOff(s, waitMs);
     set(waiting(s));
   }
 
-  function backOff(s: Session) {
-    const delay = backoffDelay(s.failures);
+  function backOff(s: Session, waitMs?: number) {
+    const delay = waitMs ?? backoffDelay(s.failures);
     s.failures += 1;
     s.retry = clock.setTimeout(() => {
       s.retry = null;
@@ -140,15 +153,36 @@ export function createTransport(options: TransportOptions): Transport {
     const mine = token;
     const probe = new AbortController();
     s.probe = probe;
-    void api.event(s.eventId, probe.signal).then((result) => {
-      if (mine !== token || session !== s) return;
+    let over = false;
+    // Whichever of the answer and the time limit comes first decides; the other does nothing.
+    const finish = (): boolean => {
+      if (over || mine !== token || session !== s) return false;
+      over = true;
       s.probe = null;
-      if (result.kind === 'not-found' && result.code === 'event-not-found') gone(s);
-      else {
-        backOff(s);
-        set(waiting(s));
-      }
-    });
+      if (s.probeTimer != null) clock.clearTimeout(s.probeTimer);
+      s.probeTimer = null;
+      return true;
+    };
+    const retry = (waitMs?: number) => {
+      backOff(s, waitMs);
+      set(waiting(s));
+    };
+    s.probeTimer = clock.setTimeout(() => {
+      s.probeTimer = null;
+      if (!finish()) return;
+      probe.abort();
+      retry();
+    }, PROBE_TIMEOUT_MS);
+    api.event(s.eventId, probe.signal).then(
+      (result) => {
+        if (!finish()) return;
+        if (result.kind === 'not-found' && result.code === 'event-not-found') gone(s);
+        else retry(retryAfterMs([result]));
+      },
+      () => {
+        if (finish()) retry();
+      },
+    );
   }
 
   function gone(s: Session) {
@@ -183,7 +217,10 @@ export function createTransport(options: TransportOptions): Transport {
       if (!current() || a.started) return;
       a.started = true;
       frame(s, a);
-      void hydrate(s, a, current);
+      hydrate(s, a, current).catch(() => {
+        // A body that cannot be used ends the attempt like a failed read.
+        if (current()) fail(s);
+      });
     };
     a.stream.onmessage = (ev) => {
       if (!current()) return;
@@ -204,7 +241,7 @@ export function createTransport(options: TransportOptions): Transport {
     const event = await api.event(eventId, signal);
     if (!current()) return;
     if (event.kind === 'not-found') return gone(s);
-    if (event.kind !== 'ok') return fail(s);
+    if (event.kind !== 'ok') return fail(s, retryAfterMs([event]));
 
     const classIds = event.body.classes.map((c) => c.classId);
     const phaseIds = event.body.phases.map((p) => p.phaseId);
@@ -218,7 +255,7 @@ export function createTransport(options: TransportOptions): Transport {
     const all: ReadResult<unknown>[] = [...entries, ...standings, ...attempts, onCourse];
     if (all.some((r) => r.kind === 'not-found' && r.code === 'event-not-found')) return gone(s);
     // A class-not-found or phase-not-found skips that class or Phase; anything else retries.
-    if (all.some((r) => r.kind === 'failed' || r.kind === 'network')) return fail(s);
+    if (all.some((r) => r.kind === 'failed' || r.kind === 'network')) return fail(s, retryAfterMs(all));
 
     const bodies: HydrationBodies = {
       event: event.body,
@@ -245,7 +282,7 @@ export function createTransport(options: TransportOptions): Transport {
     open(eventId) {
       leave();
       store.reset(eventId);
-      session = { eventId, shown: false, failures: 0, lastFrameAt: null, retry: null, probe: null };
+      session = { eventId, shown: false, failures: 0, lastFrameAt: null, retry: null, probe: null, probeTimer: null };
       connect(session);
     },
 

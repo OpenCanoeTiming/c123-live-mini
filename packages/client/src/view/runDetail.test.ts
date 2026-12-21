@@ -11,7 +11,10 @@ import final from '../fixture/fixtures/slalom-final-categories-retraction.json';
 import twoRuns from '../fixture/fixtures/slalom-two-runs-marks.json';
 import { attempt, course, entry, fixture, known, phase, reads, standing } from '../test/builders';
 import type { RunDetailView } from './types';
-import { selectResults, type TableChoices } from './results';
+import { selectResults as selectResultsIn, type TableChoices } from './results';
+import { CZECH } from '../i18n';
+
+const selectResults = (...args: [Parameters<typeof selectResultsIn>[0], string, TableChoices]) => selectResultsIn(...args, CZECH);
 
 const NONE: TableChoices = { catId: null, query: '', showOnlyFavorites: false };
 

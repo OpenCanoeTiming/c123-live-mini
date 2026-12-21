@@ -112,7 +112,8 @@ export type ScheduleDayView = ProgramDay;
 
 export interface OnCourseRiderView {
   key: string;
-  bib: number;
+  /** A number, or the bib as it is when it is not one. */
+  bib: number | string;
   name: string;
   club?: string;
   /** Class (or round) of the rider, only when the riders come from several races. */

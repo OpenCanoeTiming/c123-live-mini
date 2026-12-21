@@ -7,6 +7,7 @@ import {
   Table,
   type ColumnDef,
 } from '@czechcanoe/rvp-design-system';
+import { useI18n } from '../i18n';
 import type { StartColumnView, StartlistRowView, StartlistView } from '../view/types';
 import styles from './StartlistTable.module.css';
 
@@ -18,10 +19,6 @@ interface StartlistTableProps {
 
 /** Column as narrow as its content; the name column takes the rest. */
 const SHRINK = '1%';
-
-const EMPTY = (
-  <EmptyState size="sm" title="Startovní listina je prázdná" description="Zatím nebyli přiřazeni žádní závodníci." />
-);
 
 function StartCell({ starts, column }: { starts: string[]; column: StartColumnView }) {
   if (column === 'single') return <span className={styles.time}>{starts[0]}</span>;
@@ -38,7 +35,7 @@ function StartCell({ starts, column }: { starts: string[]; column: StartColumnVi
 }
 
 /**
- * Start list on the generic DS Table: Poř. · St. č. · ★ Závodník (club, category tag) · Start.
+ * Start list on the generic DS Table: order · bib · ★ competitor (club, category tag) · start.
  * The star sits in the name cell, so a 390 px phone keeps room for the name.
  *
  * Interim until DS StartlistTable can leave out its Start column (see #270, G4): its
@@ -46,14 +43,15 @@ function StartCell({ starts, column }: { starts: string[]; column: StartColumnVi
  * and AthleteName, and the Start column appears only when some entry has a start time.
  */
 export function StartlistTable({ view, onToggleFavorite, raceClassId = null }: StartlistTableProps) {
+  const { t } = useI18n();
   const { rows, start } = view;
 
   const columns = useMemo(() => {
     const cols: ColumnDef<StartlistRowView>[] = [
-      { key: 'order', header: 'Poř.', align: 'right', width: SHRINK, cell: (row) => row.order },
+      { key: 'order', header: t('startlist.col.order'), align: 'right', width: SHRINK, cell: (row) => row.order },
       {
         key: 'bib',
-        header: 'St. č.',
+        header: t('startlist.col.bib'),
         width: SHRINK,
         cell: (row) => (row.bib != null ? <BibBadge bib={row.bib} /> : '–'),
       },
@@ -61,7 +59,7 @@ export function StartlistTable({ view, onToggleFavorite, raceClassId = null }: S
     const withStar = Boolean(onToggleFavorite && raceClassId);
     cols.push({
       key: 'name',
-      header: 'Závodník',
+      header: t('startlist.col.name'),
       width: '100%',
       cell: (row) => (
         <span className={styles.athlete}>
@@ -69,7 +67,7 @@ export function StartlistTable({ view, onToggleFavorite, raceClassId = null }: S
             <span className={styles.star}>
               <StarButton
                 pressed={row.favorite}
-                label={`Oblíbený: ${row.name}`}
+                label={t('favourite.label', { name: row.name })}
                 onPressedChange={() => onToggleFavorite!(row.bib!, raceClassId!)}
               />
             </span>
@@ -86,13 +84,13 @@ export function StartlistTable({ view, onToggleFavorite, raceClassId = null }: S
     if (start !== 'none') {
       cols.push({
         key: 'start',
-        header: 'Start',
+        header: t('startlist.col.start'),
         width: SHRINK,
         cell: (row) => <StartCell starts={row.starts} column={start} />,
       });
     }
     return cols;
-  }, [onToggleFavorite, raceClassId, start]);
+  }, [onToggleFavorite, raceClassId, start, t]);
 
   return (
     <Table
@@ -100,8 +98,8 @@ export function StartlistTable({ view, onToggleFavorite, raceClassId = null }: S
       data={rows}
       rowKey="id"
       size="sm"
-      caption="Startovní listina"
-      emptyState={EMPTY}
+      caption={t('startlist.caption')}
+      emptyState={<EmptyState size="sm" title={t('startlist.empty.title')} description={t('startlist.empty.description')} />}
     />
   );
 }
