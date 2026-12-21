@@ -49,7 +49,7 @@ function FilterSheet({ clubs, club, onClubChange, categories = [], selectedCatId
   const catOptions = [{ value: '', label: t('category.all') }, ...categories.map((c) => ({ value: c.id, label: c.label }))];
   return (
     <>
-      <TableToolbarButton pressed={count > 0} onClick={() => setOpen(true)} aria-haspopup="dialog">
+      <TableToolbarButton onClick={() => setOpen(true)} aria-haspopup="dialog" aria-expanded={open}>
         {count > 0 ? t('filter.buttonCount', { count }) : t('filter.button')}
       </TableToolbarButton>
       <Modal

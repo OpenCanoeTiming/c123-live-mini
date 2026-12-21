@@ -81,7 +81,7 @@ function StartlistPanelImpl({
           />
         ) : undefined
       }
-      footer={filtered ? t('startlist.shown', { shown: view.rows.length, total }) : undefined}
+      footer={filtered ? t('list.shown', { shown: view.rows.length, total }) : undefined}
     >
       {view.rows.length > 0 ? (
         <StartlistTable view={view} onToggleFavorite={onToggleFavorite} raceClassId={raceClassId} />

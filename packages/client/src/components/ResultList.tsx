@@ -196,7 +196,7 @@ function ResultListImpl({
           />
         )
       }
-      footer={club && total !== undefined ? t('startlist.shown', { shown: rows.length, total }) : undefined}
+      footer={club && total !== undefined ? t('list.shown', { shown: rows.length, total }) : undefined}
     >
       <ResultsTable
         rows={rows}

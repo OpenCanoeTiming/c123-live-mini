@@ -84,7 +84,9 @@ export function useEventView(
   const [onCourseOpen, setOnCourseOpen] = useState(true);
   const [catId, setCatId] = useState<string | null>(null);
   // The club filter is a choice of the spectator for the whole event, kept over a class or race change.
-  const [club, setClub] = useState<string | null>(null);
+  // It belongs to the event it was chosen in: another event in the same tab starts without it.
+  const [chosenClub, setClub] = useState<{ eventId: string; club: string | null }>({ eventId, club: null });
+  const club = chosenClub.eventId === eventId ? chosenClub.club : null;
   const [search, setSearch] = useState({ key: '', query: '' });
   const [viewMode, setViewMode] = useState<ViewMode>('simple');
   const [expandedRows, setExpandedRows] = useState<Set<string>>(() => new Set());
@@ -200,7 +202,7 @@ export function useEventView(
         go(phaseId);
       },
       onCategoryChange: setCatId,
-      onClubChange: setClub,
+      onClubChange: (next) => setClub({ eventId, club: next }),
       onSearchChange: (next) => setSearch({ key: currentKey, query: next }),
       onToggleExpand: (key) =>
         setExpandedRows((rows) => {
