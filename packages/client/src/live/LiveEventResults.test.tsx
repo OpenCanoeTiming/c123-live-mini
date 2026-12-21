@@ -84,8 +84,10 @@ describe('the results of the open race', () => {
 
   it('shows the category Standing under the filter, with its own ranks', async () => {
     mount(final, '/events/evt_final/race/f-31');
-    await userEvent.click(screen.getByRole('button', { name: /Kategorie/ }));
-    await userEvent.click(screen.getByRole('menuitem', { name: /Do 23 let/ }));
+    // On a phone the category is chosen in the sheet of the "Filtr" button.
+    await userEvent.click(screen.getByRole('button', { name: 'Filtr' }));
+    await userEvent.selectOptions(within(screen.getByRole('dialog')).getByLabelText('Kategorie'), 'U23');
+    await userEvent.click(screen.getByRole('button', { name: 'Hotovo' }));
     const rows = resultRows();
     expect(rows).toHaveLength(7);
     expect(rows[4]).toMatch(/^5/);
