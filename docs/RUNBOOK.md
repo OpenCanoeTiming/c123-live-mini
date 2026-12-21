@@ -478,7 +478,7 @@ It starts the on-site process on a fresh data directory, waits until the bridge 
 
 **The check.** Open the printed address: the calendar entry has the name, dates and organiser given and the state asked for; open a class, a result page of a single-run class and of a two-run class, and the run detail of one athlete.
 
-**What the loaded event shows that a live one does not.** Its "as of" is the time of the load, not of the race. Nothing is on course, and the event is not "receiving". Event ids and addresses of any earlier live event are not kept: the loaded event has a new id and a new address, and an old address is not redirected.
+**What the loaded event shows that a live one does not.** The "as of" of its results is the time of the load, not of the race, and the event reads as "receiving" for a short while after the load (seen on staging, #378). Nothing is on course. Event ids and addresses of any earlier live event are not kept: the loaded event has a new id and a new address, and an old address is not redirected.
 
 **A file that does not load cleanly** (a refused push, a failure, or a page that looks wrong): leave the event out, note the file and the output in #304, spend no effort on repairing it. A test event loaded by mistake is removed with `DELETE $URL/admin/v1/events/<eventId>` (see "Delete an event"); a partly loaded one is loaded again into a new event.
 
