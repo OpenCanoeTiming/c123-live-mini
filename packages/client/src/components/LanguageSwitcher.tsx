@@ -3,8 +3,8 @@ import { LANGUAGES, LANGUAGE_NAMES, useI18n, useLanguage } from '../i18n';
 
 /**
  * One pill with the current code; it opens the list of the languages by their names, the current one
- * ticked. The pill is named "Language: <current language>" in the page's language, since the tick
- * is only seen.
+ * ticked. The pill is named "EN, Language: English": its visible code first, then the
+ * word in the page's language and the current language, since the tick is only seen.
  */
 export function LanguageSwitcher() {
   const { t } = useI18n();
@@ -18,7 +18,7 @@ export function LanguageSwitcher() {
   }));
   return (
     <Dropdown
-      trigger={<DropdownButton variant="pill" aria-label={`${t('lang.switch')}: ${LANGUAGE_NAMES[lang]}`}>
+      trigger={<DropdownButton variant="pill" aria-label={`${lang.toUpperCase()}, ${t('lang.switch')}: ${LANGUAGE_NAMES[lang]}`}>
           {lang.toUpperCase()}
         </DropdownButton>}
       items={items}

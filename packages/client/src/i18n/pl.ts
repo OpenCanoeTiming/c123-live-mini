@@ -120,7 +120,7 @@ export const pl: Catalogue = {
   // Start list
   'startlist.caption': 'Lista startowa',
   'startlist.toolbar': 'Filtry listy startowej',
-  'startlist.col.order': 'Msc.',
+  'startlist.col.order': 'Lp.',
   'startlist.col.bib': 'Nr st.',
   'startlist.col.name': 'Zawodnik',
   'startlist.col.start': 'Start',
