@@ -216,3 +216,18 @@ describe('a slow reader', () => {
     expect(written.length).toBe(writes)
   })
 })
+
+describe('a stream whose reads fail', () => {
+  it.each(['getEvent', 'currentSeq'] as const)('leaves no slot reserved when %s throws', async (failing) => {
+    const ctx = makeCtx(LIMITS)
+    ;(ctx.store as unknown as Record<string, () => Promise<unknown>>)[failing] = async () => {
+      throw new Error('database down')
+    }
+    const app = Fastify({ logger: false })
+    registerStream(app, ctx)
+    const res = await app.inject({ method: 'GET', url: '/public/events/e1/stream' })
+    expect(res.statusCode).toBe(500)
+    expect(openStreamCount(ctx)).toBe(0)
+    await app.close()
+  })
+})
