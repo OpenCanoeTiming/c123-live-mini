@@ -13,6 +13,8 @@ import { registerCalendar } from './calendar.js'
 import { registerStream } from './stream.js'
 import { registerAdmin } from './admin.js'
 import { registerImage } from './image.js'
+import type { RateLimit } from './address-limiter.js'
+import { registerPublicLimit } from './public-limit.js'
 
 /** What every live registrar receives. */
 export interface LiveContext {
@@ -22,6 +24,18 @@ export interface LiveContext {
   clock: Clock
   /** The calendar's snapshots of the order (CONTRACTS §8.4). */
   calendarGenerations: CalendarGenerations
+  /** Overrides of the per-address limits; unset means the defaults. */
+  limits?: LiveLimits
+}
+
+/** The per-address limits of the service (RULINGS R-39): settings, not contract. */
+export interface LiveLimits {
+  /** Public reads and the opening of the stream. */
+  publicRead?: RateLimit
+  /** Requests with an unknown or revoked ingest key. */
+  badKey?: RateLimit
+  /** Addresses each table holds. */
+  maxAddresses?: number
 }
 
 export interface LiveOptions {
@@ -30,6 +44,7 @@ export interface LiveOptions {
   bus?: LiveBus
   /** The service's master secrets (CONTRACTS §8.1); none leaves every master route `401`. */
   masterPasswords?: readonly string[]
+  limits?: LiveLimits
 }
 
 /**
@@ -43,7 +58,9 @@ export function registerLive(app: FastifyInstance, options: LiveOptions): LiveCo
     bus: options.bus ?? createLiveBus(),
     clock: options.clock ?? systemClock,
     calendarGenerations: createCalendarGenerations(),
+    limits: options.limits,
   }
+  registerPublicLimit(app, ctx)
   registerIngestEntities(app, ctx)
   registerIngestAttempts(app, ctx)
   registerIngestEvent(app, ctx)

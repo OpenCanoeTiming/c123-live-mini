@@ -358,6 +358,9 @@ Both staging and production share the same set; values differ only for `MASTER_P
 | `NODE_AUTH_TOKEN=<GH PAT>` | Build-phase GitHub Packages auth for `@czechcanoe/rvp-design-system`. Same value across environments. | Manual |
 | `NPM_CONFIG_INCLUDE=dev,optional` | Forces `npm ci` to install devDependencies (TypeScript, Vite, etc.) during the Nixpacks build phase even with `NODE_ENV=production`. Required since Railway's V3 build environment (rolled out 2026-04-29) strictly honours NODE_ENV during install. | Manual |
 | `LOG_LEVEL=info` | Fastify logger level | Manual |
+| `TRUST_PROXY_HOPS` (default `1`) | Proxies in front of the process whose `X-Forwarded-For` is trusted, so the client address is the visitor's and not the host proxy's; the per-address limits depend on it. `0` trusts none. Not set on Railway: the default is the host's one proxy. | Code default |
+| `PUBLIC_RATE_BURST`, `PUBLIC_RATE_PER_SECOND` (defaults `3000`, `100`) | Public reads and stream opening per client address; `429 rate-limited` with `Retry-After` beyond it (CONTRACTS 8.4). | Code default |
+| `BAD_KEY_BURST`, `BAD_KEY_PER_SECOND` (defaults `20`, `1`) | Requests with an unknown or revoked ingest key per client address, answered `429` before the key lookup once spent. | Code default |
 | `RAILWAY_*` | Service metadata (private domain, volume mount, etc.) | Railway-injected, read-only |
 
 Note: `NIXPACKS_NODE_VERSION` was tried during the Railway debugging session and **removed** — the vite override fix made it unnecessary. `NPM_CONFIG_INCLUDE=dev,optional` was added back on 2026-04-29 after Railway rolled the build environment onto V3, which strictly honours `NODE_ENV=production` during `npm ci` and skips devDependencies (including TypeScript). See DEVLOG 2026-04-10 (rolldown bundler) and 2026-04-29 (V3 buildEnvironment / devDeps).

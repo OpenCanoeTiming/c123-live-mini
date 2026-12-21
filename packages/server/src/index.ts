@@ -1,5 +1,13 @@
 import { createDatabase, runMigrations } from './db/database.js';
 import { createApp } from './app.js';
+import { PUBLIC_READ_LIMIT } from './live/public-limit.js';
+import { BAD_KEY_LIMIT } from './live/auth.js';
+
+/** A positive number from the environment, or the default when unset or unusable. */
+function numberFrom(name: string, fallback: number): number {
+  const value = Number(process.env[name]);
+  return Number.isFinite(value) && value > 0 ? value : fallback;
+}
 
 const start = async () => {
   try {
@@ -30,7 +38,23 @@ const start = async () => {
     }
 
     // Create and configure app
-    const app = createApp({ db, logger: true, masterPasswords });
+    // Per-address limits (RULINGS R-39) and the host's proxy hops, so `request.ip` is the visitor's.
+    const app = createApp({
+      db,
+      logger: true,
+      masterPasswords,
+      trustProxyHops: Math.floor(Number(process.env.TRUST_PROXY_HOPS ?? '1')) || 0,
+      limits: {
+        publicRead: {
+          burst: numberFrom('PUBLIC_RATE_BURST', PUBLIC_READ_LIMIT.burst),
+          perSecond: numberFrom('PUBLIC_RATE_PER_SECOND', PUBLIC_READ_LIMIT.perSecond),
+        },
+        badKey: {
+          burst: numberFrom('BAD_KEY_BURST', BAD_KEY_LIMIT.burst),
+          perSecond: numberFrom('BAD_KEY_PER_SECOND', BAD_KEY_LIMIT.perSecond),
+        },
+      },
+    });
 
     // Start server
     const port = parseInt(process.env.PORT ?? '3000', 10);
