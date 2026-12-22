@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import fs from 'node:fs'
+import os from 'node:os'
 import { CATALOGUES, LANGUAGES } from '../packages/client/src/i18n/language'
 import {
   HEADER,
   applyCell,
   buildRows,
   cellOf,
+  loadCatalogues,
   diffTable,
   parseCell,
   parseCsv,
@@ -28,6 +30,13 @@ describe('texts table: cells', () => {
     expect(parseCell(cellOf(message))).toEqual(message)
   })
 
+  it('reads a plural with any spaces around the bars and the colons, and with none', () => {
+    const message = { one: '{count} Rennen', other: '{count} Rennen' }
+    expect(parseCell('one: {count} Rennen |other: {count} Rennen')).toEqual(message)
+    expect(parseCell('one:{count} Rennen|other:{count} Rennen')).toEqual(message)
+    expect(parseCell('  one : {count} Rennen  |  other : {count} Rennen ')).toEqual(message)
+  })
+
   it('reads a plain text as it is, even one that holds a colon', () => {
     expect(parseCell('Gate 3: 2 s')).toBe('Gate 3: 2 s')
     expect(parseCell(cellOf('{event} — {app}'))).toBe('{event} — {app}')
@@ -46,6 +55,36 @@ describe('texts table: csv', () => {
     const text = toCsv(table)
     expect(text.startsWith('﻿"key","where it shows"')).toBe(true)
     expect(parseCsv(text)).toEqual(table)
+  })
+})
+
+describe('texts table: a file saved by a spreadsheet', () => {
+  const table = [HEADER, ['k', 'where', 'cs', 'a, b', 'c', 'd', 'e', 'n']]
+  const joined = (sep, quote) => table.map((r) => r.map((f) => (quote ? `"${f}"` : f)).join(sep)).join('\r\n') + '\r\n'
+
+  it.each([
+    ['a comma', ','],
+    ['a semicolon, as a Czech spreadsheet saves it', ';'],
+    ['a tab', '\t'],
+  ])('reads a file with %s as the separator, quoted or not', (_, sep) => {
+    for (const quote of [true, false]) {
+      const text = joined(sep, quote)
+      // an unquoted field cannot hold its own separator
+      const read = readTable(quote || sep !== ',' ? text : text.replace('a, b', 'a b'))
+      expect(read).toHaveLength(1)
+      expect(read[0].key).toBe('k')
+      expect(read[0].en).toBe(quote || sep !== ',' ? 'a, b' : 'a b')
+    }
+  })
+
+  it('says once, in one message, that the header is not the table of texts', () => {
+    expect(() => readTable('"a","b"\n"1","2"\n')).toThrow(/columns/)
+    try {
+      readTable('"a","b"\n"1","2"\n')
+    } catch (e) {
+      expect(e.message.split('\n')).toHaveLength(1)
+      expect(e.message).toContain('key')
+    }
   })
 })
 
@@ -103,7 +142,7 @@ describe('texts table: reading a corrected file back', () => {
   const file = () => readTable(toCsv([HEADER, ...rows()]))
 
   it('reports no difference for the table as written', () => {
-    expect(diffTable(file(), CATALOGUES)).toEqual({ changed: [], unknown: [], missing: [], problems: [] })
+    expect(diffTable(file(), CATALOGUES)).toEqual({ changed: [], unknown: [], missing: [], problems: [], duplicates: [] })
   })
 
   it('reports a corrected cell by key and language, with both texts', () => {
@@ -143,6 +182,64 @@ describe('texts table: reading a corrected file back', () => {
     expect(report.problems.map((p) => `${p.key} ${p.lang}`).sort()).toEqual(['list.shown en', 'search.label cs', 'stage.final it'])
     expect(report.unknown).toEqual(['no.such.key'])
     expect(report.missing).toEqual(['run.first'])
+  })
+})
+
+describe('texts table: a cell that is not the shape of its catalogue text', () => {
+  const file = () => readTable(toCsv([HEADER, ...rows()]))
+  const cell = (table, key, lang, text) => {
+    table.find((r) => r.key === key)[lang] = text
+    return diffTable(table, CATALOGUES)
+  }
+
+  it('forgives spaces around the bars of a plural', () => {
+    expect(cell(file(), 'calendar.races', 'de', 'one: {count} Rennen |other:{count} Rennen').problems).toEqual([])
+  })
+
+  it('reports a plural cell that no longer parses as forms, and applies nothing for it', () => {
+    const report = cell(file(), 'calendar.races', 'de', 'one: {count} Rennen, other: {count} Rennen')
+    expect(report.changed).toEqual([])
+    expect(report.problems).toEqual([{ key: 'calendar.races', lang: 'de', reason: expect.stringContaining('plural') }])
+  })
+
+  it('reports a plain text written where the catalogue has a plural, and a plural where it has a text', () => {
+    expect(cell(file(), 'calendar.races', 'en', '{count} races').problems.map((p) => p.key)).toEqual(['calendar.races'])
+    expect(cell(file(), 'stage.run', 'en', 'one: Run | other: Runs').problems.map((p) => p.key)).toEqual(['stage.run'])
+  })
+
+  it('reports a plural that lacks a form its language needs or has one it never uses', () => {
+    const noFew = cell(file(), 'calendar.races', 'pl', 'one: {count} zawody | many: {count} zawodów | other: {count} zawodów')
+    expect(noFew.problems[0].reason).toContain('few')
+    const extra = cell(file(), 'calendar.races', 'de', 'one: {count} Rennen | few: {count} Rennen | other: {count} Rennen')
+    expect(extra.problems[0].reason).toContain('few')
+  })
+
+  it('reports a line break in a cell, which a one-line label never holds', () => {
+    const report = cell(file(), 'stage.run', 'de', 'Lauf\nzwei')
+    expect(report.problems).toEqual([{ key: 'stage.run', lang: 'de', reason: expect.stringContaining('line break') }])
+    expect(report.changed).toEqual([])
+  })
+
+  it('refuses to write a line break into the source', () => {
+    expect(() => applyCell("  'stage.run': 'Lauf',\n", 'stage.run', 'a\nb')).toThrow(/line break/)
+  })
+
+  it('refuses a key that stands twice, naming the key and both lines', () => {
+    const text = toCsv([HEADER, ...rows()])
+    const lines = text.split('\n')
+    const again = text + lines[2] + '\n'
+    const report = diffTable(readTable(again), CATALOGUES)
+    const key = rows()[1][0]
+    expect(report.duplicates).toEqual([{ key, lines: [3, lines.length] }])
+  })
+})
+
+describe('texts table: leaves nothing behind', () => {
+  it('loads the catalogue without a temporary folder', async () => {
+    const before = fs.readdirSync(os.tmpdir()).filter((n) => n.startsWith('texts-'))
+    const loaded = await loadCatalogues()
+    expect(Object.keys(loaded)).toEqual(LANGUAGES)
+    expect(fs.readdirSync(os.tmpdir()).filter((n) => n.startsWith('texts-'))).toEqual(before)
   })
 })
 
