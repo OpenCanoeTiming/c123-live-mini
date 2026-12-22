@@ -133,7 +133,7 @@
  },
  "calendar.races": {
   "where": "Count line under a section heading of the calendar (\"1 race running right now\")",
-  "note": "Plural by the rules of each language (Intl.PluralRules). UNSURE (de): \"Rennen\" is both singular and plural; \"Wettkampf/Wettkämpfe\" is the alternative. UNSURE (pl): \"zawody\" is a plural-only noun, so the forms for 1 and 2 (\"1 zawody\") are awkward; no better form found. UNSURE (it): \"gara\"."
+  "note": "UNSURE (de): \"Rennen\" is both singular and plural; \"Wettkampf/Wettkämpfe\" is the alternative. UNSURE (pl): \"zawody\" is a plural-only noun, so the forms for 1 and 2 (\"1 zawody\") are awkward; no better form found. UNSURE (it): \"gara\"."
  },
  "calendar.live.title": {
   "where": "Calendar: heading of the running events",
