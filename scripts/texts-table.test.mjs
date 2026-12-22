@@ -98,7 +98,7 @@ describe('texts table: rows from the catalogue', () => {
 })
 
 describe('texts table: reading a corrected file back', () => {
-  const file = () => readTable(toCsv(rows()))
+  const file = () => readTable(toCsv([HEADER, ...rows()]))
 
   it('reports no difference for the table as written', () => {
     expect(diffTable(file(), CATALOGUES)).toEqual({ changed: [], unknown: [], missing: [], problems: [] })
