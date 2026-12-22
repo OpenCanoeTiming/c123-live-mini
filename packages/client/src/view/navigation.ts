@@ -35,6 +35,7 @@ function namingSecond(state: Structure, phaseId: string): LivePhase | undefined 
 
 function shown(state: Structure, p: LivePhase): boolean {
   if (p.kind === 'classification') return false;
+  // Kayak Cross races are not listed: Kayak Cross on live is not built yet.
   if (state.classes.get(p.classId)?.discipline === 'cross') return false;
   // As today: the first run is one round with its second once a second run names it.
   if (p.pair?.role === 'first' && namingSecond(state, p.phaseId)) return false;

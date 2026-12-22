@@ -2,7 +2,7 @@
  * The calendar (CO L311, L312; CONTRACTS §8.4): the
  * groups from the delivered `status`, in the delivered order, `finished` and
  * `official` together; a card shows the event's name, subtitle, place and
- * `dateRange`. An empty list is "no events match".
+ * `dateRange`; an event nobody has pushed to yet is listed under `upcoming`. An empty list is "no events match".
  */
 import type { PublicEventSummary } from '@opencanoetiming/c123-contract';
 import type { ReadResult } from '../transport/api';

@@ -3,6 +3,9 @@
  * and the transport's state: header, navigation, the open race, programme.
  * CO L66 (the indicator), L73, L111, L310, L312.
  *
+ * The form of the address (`/#/events/<id>`, `/race/<id>`) is the old site's; only the ids are
+ * new, so a saved link of the old line finds no event.
+ *
  * The table area is `tableArea` below: the results and the start list of the
  * open race, the on-course panel and the favourites.
  */

@@ -8,7 +8,9 @@
  * delivered order and rank; the client computes no rank and no order. Each
  * row's runs come from its Attempts as the store holds them, so a mark, a
  * retraction or a contradicted finish shows at once, and a half-correction
- * shows exactly what was delivered.
+ * shows exactly what was delivered. A provisional or under-review result arrives on every
+ * row and is deliberately not marked, as on the site before. Under an age category the list is
+ * the category's own, as Canoe123 numbers it, its unranked competitors after the ranked ones.
  */
 import type { Mark, Observed, ResultRow, RunCell, StatusBadgeState } from '@czechcanoe/rvp-design-system';
 import type { Attempt, AttemptStatus, LivePhase, PublicEntry, PublicStanding, StandingEntry } from '@opencanoetiming/c123-contract';

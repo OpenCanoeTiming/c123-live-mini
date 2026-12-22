@@ -1,7 +1,8 @@
 /**
  * Fixture mode: the new path runs only behind
- * `?source=fixture&fixture=<name>`, the name of a bundled fixture file, until
- * the site reads the network.
+ * `?source=fixture&fixture=<name>`, the name of a bundled fixture file. It is an opt-in
+ * for development and tests: the pages run on a recorded event without a service; the live site
+ * never uses it.
  */
 const FIXTURES = import.meta.glob<unknown>('../fixture/fixtures/*.json', { import: 'default' });
 

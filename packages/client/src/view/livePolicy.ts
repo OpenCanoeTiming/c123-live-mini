@@ -25,7 +25,7 @@ export const RECONNECT_BACKOFF_MS = [1_000, 2_000, 4_000, 8_000, 15_000, 30_000]
  * The calendar `status` (CO L311) is re-read on the Clock with this
  * period, every page of `GET /public/events`, while the calendar or an event
  * page is mounted: the list's groups and the header's badge follow the server,
- * whose status windows are 5 min (a longer period would show a change late).
+ * whose status windows are 5 min (so a change shows within a minute).
  */
 export const CALENDAR_REFRESH_MS = 60_000;
 

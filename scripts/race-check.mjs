@@ -468,7 +468,7 @@ async function main() {
     }
     return names.get(entryId) ?? '—'
   }
-  // The bridge's first push burst (about 1180 resources, one request at a time; a full re-push measured 19.7 s, which is the bridge's own pace) delays everything behind it, the on-course set included, by more than the tolerance at this speed.
+  // The bridge's first push burst (about 1180 resources, one request at a time; a full re-push measured 19.7 s, which is bound by the request count, about 20 s at any replay speed, and well under a minute) delays everything behind it, the on-course set included, by more than the tolerance at this speed.
   // Membership is therefore judged only for samples taken after the bridge first reports pendingResources 0 (after it has
   // reported some); the earlier samples are counted and skipped. The tolerance is not widened and no rider is special-cased.
   let sawPending = false
