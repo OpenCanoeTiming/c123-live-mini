@@ -94,6 +94,8 @@ describe('texts table: rows from the catalogue', () => {
   it('lists the placeholders and the plural rule of a text in its note', () => {
     expect(byKey('club.empty.title')[HEADER.indexOf('note')]).toContain('Placeholders: {club}.')
     expect(byKey('calendar.races')[HEADER.indexOf('note')]).toContain('Plural forms by the rules of each language')
+    // said once: the rule is written by the script, not repeated in the notes carried over
+    expect(rows().filter((r) => r[HEADER.indexOf('note')].match(/Intl\.PluralRules/g)?.length > 1)).toEqual([])
   })
 })
 
