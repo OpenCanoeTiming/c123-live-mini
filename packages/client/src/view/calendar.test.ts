@@ -2,7 +2,7 @@
  * @vitest-environment node
  *
  * The calendar from typed responses of `GET /public/events` (CO L311, L312;
- * CONTRACTS §8.4; #277 choices 1, 2, 13).
+ * CONTRACTS §8.4).
  */
 import { describe, expect, it } from 'vitest';
 import type { PublicEventSummary } from '@opencanoetiming/c123-contract';

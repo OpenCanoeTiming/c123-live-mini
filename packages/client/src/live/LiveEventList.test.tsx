@@ -1,7 +1,7 @@
 /**
  * @vitest-environment jsdom
  *
- * The real calendar shell from typed responses (CO L311, L312; #277 choices 1, 2, 13).
+ * The real calendar shell from typed responses (CO L311, L312).
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen, within } from '@testing-library/react';
@@ -98,7 +98,7 @@ describe('the calendar', () => {
   });
 });
 
-describe('a calendar read the client cannot use (#364)', () => {
+describe('a calendar read the client cannot use', () => {
   it('a 2xx with an HTML body shows the error card with a retry, not the skeleton', async () => {
     const fetch: FetchLike = async () => ({ ok: true, status: 200, json: async () => Promise.reject(new SyntaxError('Unexpected token <')) });
     const api = createPublicApi({ fetch });

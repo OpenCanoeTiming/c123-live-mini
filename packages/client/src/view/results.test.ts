@@ -2,8 +2,8 @@
  * @vitest-environment node
  *
  * Tier 3: the results table of the open race from the store (CO L41, L50,
- * L54, L57, L58, L68-L71, L74, L81, L84-L89, L114, L116, L117; #277 choices
- * 4, 5, 8), on synthetic fixtures (RULINGS R-27).
+ * L54, L57, L58, L68-L71, L74, L81, L84-L89, L114, L116, L117),
+ * on synthetic fixtures (RULINGS R-27).
  */
 import { describe, expect, it } from 'vitest';
 import type { Observed } from '@czechcanoe/rvp-design-system';

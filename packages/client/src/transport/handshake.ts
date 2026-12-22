@@ -18,7 +18,7 @@ import { backoffDelay, watchLiveness, type Liveness } from './liveness';
 import { PROBE_TIMEOUT_MS } from '../view/livePolicy';
 import { parseFrame, streamPath, type EventSourceLike, type OpenStream } from './stream';
 
-/** What the shell's header shows (#293). `lastFrameAt` is on the Clock. */
+/** What the shell's header shows. `lastFrameAt` is on the Clock. */
 export type ConnectionState =
   | { status: 'idle' }
   | { status: 'connecting'; eventId: string }
@@ -67,9 +67,18 @@ type Attempt = {
   abort: AbortController;
   liveness: Liveness;
   buffer: StateMessage[];
+  /** Messages applied after the hydration, held until the next animation frame. */
+  queue: StateMessage[];
+  /** The animation frame that applies the queue and publishes the data age; `null` when none is waiting. */
+  frameHandle: ClockHandle | null;
+  /** The same, for a page whose frames are paused (a tab in the background): the queue stays short. */
+  frameTimer: ClockHandle | null;
   started: boolean;
   hydrated: boolean;
 };
+
+/** Frames do not come to a page in the background: its messages are applied after this long all the same. */
+const FRAME_PAUSED_MS = 500;
 
 /** The longest wait a `Retry-After` may impose (CONTRACTS §8.4, RULINGS R-39). */
 const RETRY_AFTER_CAP_MS = 60_000;
@@ -111,6 +120,11 @@ export function createTransport(options: TransportOptions): Transport {
     token += 1;
     if (!attempt) return;
     const { stream, abort, liveness } = attempt;
+    if (attempt.frameHandle !== null) clock.cancelFrame(attempt.frameHandle);
+    if (attempt.frameTimer !== null) clock.clearTimeout(attempt.frameTimer);
+    // What the stream delivered before it ended stays on the display (CO L66).
+    if (attempt.queue.length > 0 && session !== null) store.applyAll(session.eventId, attempt.queue);
+    attempt.queue = [];
     stream.onopen = null;
     stream.onmessage = null;
     stream.onerror = null;
@@ -196,6 +210,33 @@ export function createTransport(options: TransportOptions): Transport {
     if (state.status === 'live') set({ ...state, lastFrameAt: s.lastFrameAt });
   }
 
+  /**
+   * A frame of the stream after the first: the silence watch starts again and the receipt is
+   * noted at once, but the store and the data age are told once per animation frame, however
+   * many frames came in between. The page redraws once for them all; a page that redrew for
+   * each could not keep up with a stream that delivers more than it can draw (a fast replay).
+   */
+  function received(s: Session, a: Attempt, message: StateMessage | null) {
+    a.liveness.frame();
+    s.lastFrameAt = clock.now();
+    if (message !== null) a.queue.push(message);
+    if (a.frameHandle !== null) return;
+    const publish = () => {
+      if (a.frameHandle !== null) clock.cancelFrame(a.frameHandle);
+      if (a.frameTimer !== null) clock.clearTimeout(a.frameTimer);
+      a.frameHandle = null;
+      a.frameTimer = null;
+      if (a.queue.length > 0) {
+        const queued = a.queue;
+        a.queue = [];
+        store.applyAll(s.eventId, queued);
+      }
+      if (state.status === 'live') set({ ...state, lastFrameAt: s.lastFrameAt ?? clock.now() });
+    };
+    a.frameHandle = clock.requestFrame(publish);
+    a.frameTimer = clock.setTimeout(publish, FRAME_PAUSED_MS);
+  }
+
   function connect(s: Session) {
     endAttempt();
     const mine = token;
@@ -207,6 +248,9 @@ export function createTransport(options: TransportOptions): Transport {
         if (current()) fail(s);
       }),
       buffer: [],
+      queue: [],
+      frameHandle: null,
+      frameTimer: null,
       started: false,
       hydrated: false,
     };
@@ -224,11 +268,14 @@ export function createTransport(options: TransportOptions): Transport {
     };
     a.stream.onmessage = (ev) => {
       if (!current()) return;
-      frame(s, a);
       const message = parseFrame(ev.data);
-      if (!message || message.type === 'heartbeat') return;
-      if (a.hydrated) store.apply(s.eventId, message);
-      else a.buffer.push(message);
+      const state = message && message.type !== 'heartbeat' ? message : null;
+      if (!a.hydrated) {
+        frame(s, a);
+        if (state) a.buffer.push(state);
+        return;
+      }
+      received(s, a, state);
     };
     a.stream.onerror = () => {
       if (current()) streamFailed(s);

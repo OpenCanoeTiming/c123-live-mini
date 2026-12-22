@@ -33,7 +33,7 @@ interface ResultListProps {
   onSearchChange?: (q: string) => void;
   /** Forces SearchInput to remount, resetting its uncontrolled internal value. Change this
    *  when the filter context changes (e.g. class/category switch) so a stale query can't
-   *  stay in the DOM input while the parent state has moved on. See #149. */
+   *  stay in the DOM input while the parent state has moved on. */
   searchResetKey?: string;
   // Category
   categories?: CategoryOptionView[];
@@ -50,7 +50,7 @@ interface ResultListProps {
   showOnlyFavorites?: boolean;
   onShowOnlyFavoritesChange?: (showOnly: boolean) => void;
   favoritesCount?: number;
-  // Status line (MIGRATION note d)
+  // Status line
   /** State of the shown results (`raceState`). */
   state?: StatusBadgeState;
   /** Progress note, e.g. "after the 2nd run · 8 of 24 finished" (`resultsProgress`). */
@@ -225,5 +225,5 @@ function ResultListImpl({
   );
 }
 
-/** Re-rendered only when a prop changes, so that a Clock tick leaves it alone (#365). */
+/** Re-rendered only when a prop changes, so that a Clock tick leaves it alone. */
 export const ResultList = memo(ResultListImpl);

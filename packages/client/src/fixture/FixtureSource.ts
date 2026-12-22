@@ -1,5 +1,5 @@
 /**
- * Plays a fixture into a store through a Clock, for the pages (#293): the
+ * Plays a fixture into a store through a Clock, for the pages: the
  * hydration at `start()`, then each step after its gap from the one before.
  */
 import type { Clock, ClockHandle } from '@czechcanoe/rvp-design-system';

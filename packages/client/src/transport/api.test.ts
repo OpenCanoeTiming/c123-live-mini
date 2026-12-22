@@ -92,7 +92,7 @@ describe('calendar: listEvents pages with cursor until nextCursor is null (§8.4
   });
 });
 
-describe('calendar: paging ends where the server stops giving anything new (#365)', () => {
+describe('calendar: paging ends where the server stops giving anything new', () => {
   const page = (events: string[], nextCursor: string | null | undefined) => ({ asOfSeq: 1, events: events.map(summary), nextCursor });
   const serve = (answer: (cursor: string | null) => unknown) => {
     let reads = 0;
@@ -185,7 +185,7 @@ describe('read paths (§8.4)', () => {
   });
 });
 
-describe('a 2xx whose body is not JSON is a failed read (#364)', () => {
+describe('a 2xx whose body is not JSON is a failed read', () => {
   const html = (): FetchResponse => ({
     ok: true,
     status: 200,
@@ -203,7 +203,7 @@ describe('a 2xx whose body is not JSON is a failed read (#364)', () => {
   });
 });
 
-describe('a read that never answers has a time limit (#364)', () => {
+describe('a read that never answers has a time limit', () => {
   const hang: FetchLike = () => new Promise(() => {});
 
   it('the calendar read is a network failure after READ_TIMEOUT_MS on the Clock', async () => {

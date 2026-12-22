@@ -12,7 +12,7 @@ interface CategoryFilterProps {
 const CHECK = <Icon name="check" size="sm" />;
 
 /**
- * Category filter as a pill menu ("Category ▾", MIGRATION T19): "All" clears the
+ * Category filter as a pill menu ("Category ▾"): "All" clears the
  * filter, then the categories present in the race. The trigger names the current
  * category, so another one is one step away.
  */

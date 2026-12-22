@@ -1,7 +1,7 @@
 /**
  * @vitest-environment node
  *
- * The public bundle does not carry the admin page (#337): the page is one lazy chunk, and the entry
+ * The public bundle does not carry the admin page: the page is one lazy chunk, and the entry
  * chunk, with everything it imports statically, holds none of its code. Asserted on a build's manifest;
  * the build is made here, into a temporary directory, so the test needs no earlier `npm run build`.
  */
@@ -36,6 +36,17 @@ describe('the public bundle', () => {
     expect(entry).toBeDefined();
     expect(admin?.isDynamicEntry).toBe(true);
     expect(entry?.dynamicImports?.some((k) => manifest[k]?.src?.startsWith('src/admin/'))).toBe(true);
+  });
+
+  it("carries React's production build, whatever NODE_ENV the build runs under", () => {
+    // The development build of React draws the page about twice as slowly; it names the frame
+    // of its component stack, the production build does not.
+    const entry = Object.values(manifest).find((c) => c.isEntry) as Chunk;
+    const code = readText(join(out, entry.file));
+    expect(code).not.toContain('react-stack-top-frame');
+    // The JSX of the page is compiled for the same build of React: the development form of it
+    // calls a function the production build does not have, and the page does not start.
+    expect(code).not.toContain('jsxDEV');
   });
 
   it('has none of the admin code in the entry chunk or in what it imports statically', () => {

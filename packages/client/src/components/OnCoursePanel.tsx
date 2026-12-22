@@ -20,7 +20,7 @@ interface OnCoursePanelProps {
 /**
  * A rider of the view as the DS draws it: on the water the time and the total tick from
  * the receipt and freeze `RUNNING_STALE_AFTER_MS` after it (livePolicy); after the finish they stand until the result arrives. The total and the
- * live rank are passed as delivered (G1 "time +pen = total", G2 "#N").
+ * live rank are passed as delivered ("time +pen = total" and "#N").
  */
 function toRiderData(rider: OnCourseRiderView, receivedAt: number | null): OnCourseRiderData {
   const base = {

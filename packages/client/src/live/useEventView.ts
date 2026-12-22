@@ -18,6 +18,7 @@ import { onCourseArea, selectEventView, type CalendarEntry, type TableInput } fr
 import { listedRounds, roundForClass, roundForDay } from '../view/navigation';
 import { racePath } from '../view/programme';
 import { createReceiptBook } from '../view/runningTime';
+import { keepIdentity } from '../view/keepIdentity';
 import { useI18n } from '../i18n';
 import { brandingOf } from '../config/branding';
 import { favouriteEntry } from '../view/favourites';
@@ -96,7 +97,7 @@ export function useEventView(
     return () => transport.close();
   }, [eventId, transport]);
 
-  // A query belongs to the class, category and data view it was typed in, as today (#149).
+  // A query belongs to the class, category and data view it was typed in, as today, so that a stale query cannot stay in the search box.
   const [searchKey, setSearchKey] = useState('');
   const query = search.key === searchKey ? search.query : '';
   const table = useMemo<TableInput>(
@@ -132,7 +133,7 @@ export function useEventView(
       }),
     [eventId, raceId, raceMissing, state, connection, dataView, onCourseOpen, table, favourites.isFavorite, favourites.count, calendarEntry, i18n],
   );
-  const view = useMemo<EventDetailViewModel>(
+  const built = useMemo<EventDetailViewModel>(
     () =>
       base.page === 'ready'
         ? {
@@ -155,6 +156,11 @@ export function useEventView(
         : base,
     [base, state, receipts, viewNow, favourites.isFavorite, favourites.count, connection, calendarEntry, onCourseOpen, i18n],
   );
+  // Every frame builds the view anew; the parts that did not change keep the objects of the last
+  // view, so the rows of the table that a frame did not touch are not rendered again.
+  const lastView = useMemo(() => ({ current: null as EventDetailViewModel | null }), []);
+  const view = keepIdentity(lastView.current, built);
+  lastView.current = view;
 
   // The tab names the event.
   const title = view.header?.title;

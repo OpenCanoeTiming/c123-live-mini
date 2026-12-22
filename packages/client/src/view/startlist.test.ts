@@ -2,7 +2,7 @@
  * @vitest-environment node
  *
  * Tier 3: the start list of the open race from the store (CO L50, L52, L57,
- * L322; #277 choice 10), on synthetic fixtures (RULINGS R-27).
+ * L322), on synthetic fixtures (RULINGS R-27).
  */
 import { describe, expect, it } from 'vitest';
 import { createHarness } from '../fixture/harness';
@@ -125,7 +125,7 @@ describe('start list', () => {
     expect(selectStartlist(pair('official', 'running'), 'r-2', NONE)!.view.start).toBe('pair');
   });
 
-  it('carries both start times of a two-run round on every row, as before M5', () => {
+  it('carries both start times of a two-run round on every row, as the site showed them before', () => {
     const run1 = '2026-09-19T08:30:00+02:00';
     const run2 = '2026-09-19T10:27:20+02:00';
     const s = createHarness(

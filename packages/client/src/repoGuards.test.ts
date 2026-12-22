@@ -1,7 +1,7 @@
 /**
  * @vitest-environment node
  *
- * Repository guards of the client (#302), each a CLIENT-OBLIGATIONS row proved by
+ * Repository guards of the client, each a CLIENT-OBLIGATIONS row proved by
  * absence: the test fails if the code returns.
  *  - Common L25: no interpretation logic from another repository; of the
  *    ecosystem only the pinned contract package, as types and data.
@@ -12,7 +12,7 @@
  *  - L133: no tier-1 test.
  *  - L123: a fake `Clock` in tests, never a global fake-timer patch.
  *  - live-mini-client L333: nothing of the on-site-only message kinds.
- *  - #372: every text the public site shows comes from the message catalogue.
+ *  - every text the public site shows comes from the message catalogue.
  */
 import { describe, expect, it } from 'vitest';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
@@ -275,7 +275,7 @@ describe('repository guards of the client', () => {
 });
 
 /**
- * #372: the texts of the public site live in the catalogue (`i18n/cs.ts`), nowhere else. A string
+ * The texts of the public site live in the catalogue (`i18n/cs.ts`), nowhere else. A string
  * literal, a template's text or a JSX text with a Czech letter, or one that is a text of the
  * catalogue, is a text left in the code.
  */
@@ -312,7 +312,7 @@ export function untranslated(source: string): string[] {
 /** What the guard reads: the code of the public client, but for the catalogue itself and the admin page. */
 const PUBLIC = checked.filter((f) => f.startsWith(SRC) && !isTest(f)).filter((f) => !/^(i18n|admin)$/.test(rel(f).split(sep)[1] ?? ''));
 
-describe('#372: every text of the public site comes from the catalogue', () => {
+describe('every text of the public site comes from the catalogue', () => {
   it('flags a Czech literal, a text of the catalogue and a JSX text', () => {
     expect(untranslated("const a = 'Závod nenalezen';")).toEqual(['Závod nenalezen']);
     expect(untranslated('const a = `${n} závodů`;')).toEqual(['závodů']);

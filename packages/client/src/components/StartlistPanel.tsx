@@ -14,7 +14,7 @@ interface StartlistPanelProps {
   filtered: boolean;
   /** Search (uncontrolled: only the callback). */
   onSearchChange: (q: string) => void;
-  /** Remounts the search so its value resets with the page state (#149). */
+  /** Remounts the search so its value resets with the page state. */
   searchResetKey?: string;
   onToggleFavorite?: (bib: number, classId: string) => void;
   raceClassId?: string | null;
@@ -97,5 +97,5 @@ function StartlistPanelImpl({
   );
 }
 
-/** Re-rendered only when a prop changes, so that a Clock tick leaves it alone (#365). */
+/** Re-rendered only when a prop changes, so that a Clock tick leaves it alone. */
 export const StartlistPanel = memo(StartlistPanelImpl);

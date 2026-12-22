@@ -2,7 +2,7 @@
  * @vitest-environment node
  *
  * Tier 3: the expanded row (run detail) from the Attempt's gates against the
- * Phase's Course (CO L57, L75, L77, L84, L85; #277 choice 16), on synthetic
+ * Phase's Course (CO L57, L75, L77, L84, L85), on synthetic
  * fixtures (RULINGS R-27).
  */
 import { describe, expect, it } from 'vitest';

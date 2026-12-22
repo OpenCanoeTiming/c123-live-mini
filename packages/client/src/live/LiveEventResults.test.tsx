@@ -4,7 +4,7 @@
  * Tier 3: the results table and the start list of the real event shell,
  * rendered from the store fed through the harness and the fixture transport
  * (TEST-ARCHITECTURE §3.3; RULINGS R-27). CO L41, L68, L70, L75, L86-L89,
- * L114; #277 choices 4, 5, 16.
+ * L114.
  */
 import { afterEach, describe, expect, it } from 'vitest';
 import { act, cleanup, render, screen, within } from '@testing-library/react';

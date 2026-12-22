@@ -12,7 +12,7 @@ const AdminRoute = lazy(() => import('./admin/AdminRoute'));
 /**
  * Routes only. Each route mounts a container, which renders its page shell
  * (src/shell); every shell renders its own AppShell (header, layout, footer).
- * The site reads the public reads and the stream of the same origin (#297);
+ * The site reads the public reads and the stream of the same origin;
  * with `?source=fixture&fixture=<name>` it runs on that fixture instead.
  */
 function App() {

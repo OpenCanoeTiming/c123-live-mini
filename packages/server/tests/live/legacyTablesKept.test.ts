@@ -16,7 +16,8 @@ import * as m011 from '../../src/db/migrations/011_remove_legacy_columns.js'
 import * as m012 from '../../src/db/migrations/012_add_status_changed_at.js'
 import * as m013 from '../../src/db/migrations/013_add_event_image.js'
 
-// The legacy tables stay in the database, untouched and unread (#301, choice 11 in #277): a
+// The legacy tables stay in the database, untouched and unread (the new site lists only events fed by the new line, and nothing
+// of the old line is lost): a
 // database that ran migrations 001–013 on the legacy line keeps every legacy row when the current
 // migrations run, and gains the live tables.
 

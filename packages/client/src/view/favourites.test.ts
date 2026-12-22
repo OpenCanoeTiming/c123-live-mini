@@ -3,7 +3,7 @@
  *
  * Tier 3: favourites per event, by competitor, and the highlight of a
  * favourite on course or newly finished with its cooldown on the test Clock
- * (CO L53, L121, L129; #277 choice 9), on synthetic fixtures (RULINGS R-27).
+ * (CO L53, L121, L129), on synthetic fixtures (RULINGS R-27).
  */
 import { describe, expect, it } from 'vitest';
 import { createTestClock } from '@czechcanoe/rvp-design-system';

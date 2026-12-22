@@ -3,7 +3,7 @@
  *
  * Tier 3: the rendered on-course panel of the real event shell freezes a
  * running value at the policy's `RUNNING_STALE_AFTER_MS`, so that a later
- * choice is a change of one number (CO L64, L65, L126; #277 choice 6). The
+ * choice is a change of one number (CO L64, L65, L126). The
  * policy's value is replaced for this file only.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';

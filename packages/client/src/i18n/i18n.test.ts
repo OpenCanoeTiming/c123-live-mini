@@ -1,7 +1,7 @@
 /**
  * @vitest-environment node
  *
- * The message catalogue (#372): placeholders, the three Czech plural forms, and the
+ * The message catalogue: placeholders, the three Czech plural forms, and the
  * one date helper. The catalogue is data; `t` reads the plural form from `Intl.PluralRules`
  * of the language it was made for.
  */

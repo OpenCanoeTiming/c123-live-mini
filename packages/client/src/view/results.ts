@@ -1,6 +1,6 @@
 /**
  * The results table of the open race (CO L41, L50, L54, L57, L58, L68-L71,
- * L74, L81, L84-L89, L114, L116, L117; #277 choices 4, 5, 8, 16).
+ * L74, L81, L84-L89, L114, L116, L117).
  *
  * Results are a Standing, as delivered: for a single run the Phase's `phase`
  * standing; for a pair the `pair` standing once the second run names its
@@ -8,7 +8,9 @@
  * delivered order and rank; the client computes no rank and no order. Each
  * row's runs come from its Attempts as the store holds them, so a mark, a
  * retraction or a contradicted finish shows at once, and a half-correction
- * shows exactly what was delivered.
+ * shows exactly what was delivered. A provisional or under-review result arrives on every
+ * row and is deliberately not marked, as on the site before. Under an age category the list is
+ * the category's own, as Canoe123 numbers it, its unranked competitors after the ranked ones.
  */
 import type { Mark, Observed, ResultRow, RunCell, StatusBadgeState } from '@czechcanoe/rvp-design-system';
 import type { Attempt, AttemptStatus, LivePhase, PublicEntry, PublicStanding, StandingEntry } from '@opencanoetiming/c123-contract';
@@ -46,8 +48,21 @@ function roundOf(state: EventState, phaseId: string): Round | null {
   return { open, first: sibling !== null ? (state.phases.get(sibling) ?? null) : null };
 }
 
-export function attemptsOf(state: EventState, phaseId: string): Attempt[] {
-  return [...state.attempts.values()].filter((a) => a.phaseId === phaseId);
+/** The Attempts of each Phase, built once for each state of the store, in the order the store holds them. */
+const attemptsByPhase = new WeakMap<ReadonlyMap<string, Attempt>, Map<string, Attempt[]>>();
+
+export function attemptsOf(state: EventState, phaseId: string): readonly Attempt[] {
+  let index = attemptsByPhase.get(state.attempts);
+  if (!index) {
+    index = new Map();
+    for (const a of state.attempts.values()) {
+      const held = index.get(a.phaseId);
+      if (held) held.push(a);
+      else index.set(a.phaseId, [a]);
+    }
+    attemptsByPhase.set(state.attempts, index);
+  }
+  return index.get(phaseId) ?? [];
 }
 
 export function entryOf(state: EventState, a: Attempt): PublicEntry | undefined {
@@ -133,7 +148,7 @@ type RowContext = {
   state: EventState;
   round: Round;
   byBib: Map<string, Attempt>;
-  firstRuns: Attempt[];
+  firstRuns: readonly Attempt[];
   isFavorite?: (entryId: string) => boolean;
 };
 

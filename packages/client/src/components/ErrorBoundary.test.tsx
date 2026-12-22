@@ -1,7 +1,7 @@
 /**
  * @vitest-environment jsdom
  *
- * An error thrown while rendering shows the site's error card instead of a blank page (#364).
+ * An error thrown while rendering shows the site's error card instead of a blank page.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen } from '@testing-library/react';

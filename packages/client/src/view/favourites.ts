@@ -1,5 +1,5 @@
 /**
- * Favourites (CO L53; #277 choice 9): kept per event in local storage and
+ * Favourites (CO L53): kept per event in local storage and
  * keyed by `entryId`, which identifies a competitor within one event only, so
  * a favourite survives a second run under another bib. Favourites saved by
  * the old site (bib and class) are not carried over. The highlight of a

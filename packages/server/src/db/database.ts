@@ -70,7 +70,7 @@ export function createDatabase(dbPath?: string): Kysely<Database> {
   sqliteDb.pragma('foreign_keys = ON');
   // WAL journal mode: reads and writes don't block each other, and a write
   // is one fsync instead of two. Massive win on Railway's network volume
-  // where fsync is ~30ms per call (#157). The pragma is persistent in the DB
+  // where fsync is ~30ms per call. The pragma is persistent in the DB
   // header, but we set it on every boot so a new DB starts in WAL too.
   sqliteDb.pragma('journal_mode = WAL');
   // synchronous=NORMAL keeps durability across app crashes (WAL is still
