@@ -1,0 +1,866 @@
+{
+ "brand.appName": {
+  "where": "Page header, beside the link back to kanoe.cz (every screen)",
+  "note": "Same in all three languages: the name of the application, not translated."
+ },
+ "brand.subtitle": {
+  "where": "Calendar: the page heading",
+  "note": ""
+ },
+ "brand.homeLinkLabel": {
+  "where": "Page header, link to kanoe.cz (every screen)",
+  "note": "Also the home link of the header the design system draws."
+ },
+ "app.footer": {
+  "where": "Page footer (every screen); {version} is the build number",
+  "note": "Same in all three languages; the product name stays English."
+ },
+ "lang.switch": {
+  "where": "Accessible name of the language pill: \"EN, Language: English\" (the visible code, this word, the current language)",
+  "note": ""
+ },
+ "app.documentTitle": {
+  "where": "Title of the browser tab on an event page; {event} is the event name, {app} the application name",
+  "note": ""
+ },
+ "date.shortDay": {
+  "where": "Day switch of an event (\"Sat 19/9\") and the day headings of the schedule",
+  "note": "UNSURE (en): \"Sat 19/9\" is day/month; an English reader may expect \"Sat 19 Sep\". Would need the month name passed in (a small code change). pl: no trailing dot after the month (\"sob. 19.9\"); it: \"sab 19/9\"."
+ },
+ "date.dayMonth": {
+  "where": "First half of a date range (\"19 September\" in \"19 September – 20 September 2026\")",
+  "note": ""
+ },
+ "date.dayMonthYear": {
+  "where": "A single date with the year (event card, event header)",
+  "note": "Month names come from the browser (Intl) per language, not from this list. UNSURE (en): \"19 September 2026\" (day first, as in ICF documents) versus \"September 19, 2026\"."
+ },
+ "date.range": {
+  "where": "Date range of an event under its name (calendar card, event header)",
+  "note": ""
+ },
+ "stage.run": {
+  "where": "Label of a round that is one run, when the organiser gave no title; also the heading of a run block in the opened row",
+  "note": ""
+ },
+ "stage.time-trial": {
+  "where": "Label of a time-trial round (round switch, results header)",
+  "note": "UNSURE: \"Time trial\" (ICF) / German \"Zeitfahren\" is the cycling word; slalom has no common German term. UNSURE (pl): \"Jazda na czas\". UNSURE (it): \"Prova a cronometro\"."
+ },
+ "stage.heats": {
+  "where": "Label of a heats round",
+  "note": "UNSURE (de): \"Vorläufe\" (heats before a final) assumed; \"Vorlauf\" is also used for the first run. UNSURE (pl): \"Eliminacje\". UNSURE (it): \"Batterie\"."
+ },
+ "stage.quarter-final": {
+  "where": "Label of a round",
+  "note": ""
+ },
+ "stage.semi-final": {
+  "where": "Label of a round",
+  "note": ""
+ },
+ "stage.final": {
+  "where": "Label of a round",
+  "note": ""
+ },
+ "stage.super-final": {
+  "where": "Label of a round",
+  "note": "UNSURE: ICF writes \"Final\" for the last round; \"Super final\" is the literal translation."
+ },
+ "stage.classification": {
+  "where": "Label of the round that ranks the whole class",
+  "note": "UNSURE: \"Overall ranking\" / \"Gesamtwertung\"; ICF documents say \"Overall Ranking\" for the combined list."
+ },
+ "round.best": {
+  "where": "Label of the round that joins two runs and ranks by the better one",
+  "note": "UNSURE: Czech \"Závod\" (the race) names the round that ranks by the better of two runs; \"Race\"/\"Rennen\" is literal and may be too vague. Alternatives: \"Best run\" / \"Bester Lauf\". UNSURE (pl): \"Wyścig\". UNSURE (it): \"Gara\"."
+ },
+ "round.sum": {
+  "where": "Label of the round that joins two runs and ranks by their sum",
+  "note": "UNSURE: \"Sum of runs\" / \"Summe der Läufe\"; ICF says \"Total of both runs\" in two-run races. UNSURE (pl): \"Suma przejazdów\". UNSURE (it): \"Somma delle manche\"."
+ },
+ "run.first": {
+  "where": "Heading of the first run in an opened row (\"1ST RUN\"); label of the first run when the organiser gave no title",
+  "note": "ICF: \"1st run\". German: \"1. Lauf\". Also the header of the first run in the results table (design system)."
+ },
+ "run.second": {
+  "where": "Heading of the second run in an opened row",
+  "note": "Also the header of the second run in the results table (design system)."
+ },
+ "run.afterFirst": {
+  "where": "Results status line: the table stands after the first run",
+  "note": ""
+ },
+ "run.afterSecond": {
+  "where": "Results status line: the table stands after the second run (\"after 2nd run\")",
+  "note": ""
+ },
+ "status.paused": {
+  "where": "Status badge of a run on the schedule",
+  "note": "UNSURE: \"Interrupted\" / \"Unterbrochen\" (race stopped); \"Paused\" is more literal."
+ },
+ "status.revised": {
+  "where": "Status badge of a run on the schedule",
+  "note": "UNSURE: Czech \"Revidováno\" = results changed after a review. \"Revised\" / German \"Korrigiert\" (alternative: \"Überprüft\"). UNSURE (pl): \"Skorygowano\". UNSURE (it): \"Rettificata\"."
+ },
+ "status.protested": {
+  "where": "Status badge of a run on the schedule",
+  "note": "A protest has been lodged. Same word in all three languages. UNSURE (it): \"Reclamo\"."
+ },
+ "status.postponed": {
+  "where": "Status badge of a run on the schedule",
+  "note": ""
+ },
+ "status.cancelled": {
+  "where": "Status badge of a run on the schedule",
+  "note": ""
+ },
+ "status.other": {
+  "where": "Status badge of a run on the schedule; the mark of an athlete with an unlisted outcome",
+  "note": ""
+ },
+ "eventStatus.finished": {
+  "where": "Badge in the event header: results are provisional",
+  "note": "Provisional results of a finished event, before they are official. it: feminine (\"Conclusa\") to agree with \"gara\"; the heading \"Concluse\" and the card state \"conclusa\" agree too."
+ },
+ "eventStatus.official": {
+  "where": "Badge in the event header: results are official",
+  "note": ""
+ },
+ "eventStatus.startlist": {
+  "where": "Badge in the event header: only the start list exists",
+  "note": ""
+ },
+ "calendar.races": {
+  "where": "Count line under a section heading of the calendar (\"1 race running right now\")",
+  "note": "Plural by the rules of each language (Intl.PluralRules). UNSURE (de): \"Rennen\" is both singular and plural; \"Wettkampf/Wettkämpfe\" is the alternative. UNSURE (pl): \"zawody\" is a plural-only noun, so the forms for 1 and 2 (\"1 zawody\") are awkward; no better form found. UNSURE (it): \"gara\"."
+ },
+ "calendar.live.title": {
+  "where": "Calendar: heading of the running events",
+  "note": ""
+ },
+ "calendar.live.describe": {
+  "where": "Calendar: line under it; {races} is the count above",
+  "note": "UNSURE (de): the word order differs (\"Gerade live: 1 Rennen\") so it reads right for every count."
+ },
+ "calendar.upcoming.title": {
+  "where": "Calendar: heading of the events to come",
+  "note": ""
+ },
+ "calendar.upcoming.describe": {
+  "where": "Calendar: line under it",
+  "note": "German word order differs, as above."
+ },
+ "calendar.finished.title": {
+  "where": "Calendar: heading of the finished events",
+  "note": ""
+ },
+ "calendar.finished.describe": {
+  "where": "Calendar: line under it",
+  "note": "German word order differs, as above."
+ },
+ "calendar.state.live": {
+  "where": "State label of an event card, red (\"PROBÍHÁ\" in Czech, \"LIVE\" in English)",
+  "note": "Lower case on purpose: a label on a card."
+ },
+ "calendar.state.upcoming": {
+  "where": "State label of an event card (grey, right)",
+  "note": ""
+ },
+ "calendar.state.finished": {
+  "where": "State label of an event card",
+  "note": "it: feminine to agree with \"gara\" (see eventStatus.finished)."
+ },
+ "calendar.error.network": {
+  "where": "Calendar when the service cannot be reached: the reason line",
+  "note": ""
+ },
+ "calendar.error.server": {
+  "where": "Calendar when the service answers with an error: the reason line; {status} is the HTTP status",
+  "note": ""
+ },
+ "calendar.error.title": {
+  "where": "Calendar error: heading",
+  "note": ""
+ },
+ "calendar.error.fallback": {
+  "where": "Calendar error: reason when none is known",
+  "note": ""
+ },
+ "calendar.loading": {
+  "where": "Accessible name of the loading placeholder of the calendar (not visible)",
+  "note": ""
+ },
+ "calendar.retry": {
+  "where": "Calendar error: button",
+  "note": ""
+ },
+ "calendar.empty.title": {
+  "where": "Calendar without any event: heading",
+  "note": ""
+ },
+ "calendar.empty.description": {
+  "where": "Calendar without any event: line under it",
+  "note": ""
+ },
+ "calendar.liveBadge": {
+  "where": "Calendar: red badge above the heading; {count} is the number of running events",
+  "note": ""
+ },
+ "card.place": {
+  "where": "Accessible name of the venue icon on an event card (not visible)",
+  "note": "UNSURE: \"Venue\" (place of the event)."
+ },
+ "card.date": {
+  "where": "Accessible name of the date icon on an event card (not visible)",
+  "note": ""
+ },
+ "view.results": {
+  "where": "Event page: first view of the switch (tab on desktop, bottom bar on a phone)",
+  "note": ""
+ },
+ "view.startlist": {
+  "where": "Event page: second view",
+  "note": ""
+ },
+ "view.oncourse": {
+  "where": "Event page: third view",
+  "note": "UNSURE: \"On course\" is the ICF term for an athlete currently running; German \"Auf der Strecke\" (alternative \"Im Lauf\"). Also the name of the on-course panel (design system). UNSURE (it): \"Sul percorso\"; \"In gara\" is the alternative. UNSURE (pl): \"Na trasie\"."
+ },
+ "view.schedule": {
+  "where": "Event page: fourth view",
+  "note": "UNSURE: Czech \"Program\". \"Schedule\" / German \"Zeitplan\" (alternative \"Programm\"). Also the heading of the schedule list (design system)."
+ },
+ "nav.viewSwitch": {
+  "where": "Accessible name of the view switch (not visible)",
+  "note": ""
+ },
+ "nav.class": {
+  "where": "Accessible name of the class tabs (not visible)",
+  "note": ""
+ },
+ "nav.day": {
+  "where": "Accessible name of the day switch (not visible)",
+  "note": ""
+ },
+ "nav.round": {
+  "where": "Accessible name of the round switch, which shows only for a class with several rounds (not visible)",
+  "note": "UNSURE (de): \"Runde\" for \"kolo\" (a group of runs); \"Lauf\" is a single run."
+ },
+ "detail.error.title": {
+  "where": "Event page: generic error heading, when the error carries none of its own",
+  "note": ""
+ },
+ "detail.error.unknown": {
+  "where": "Event page: generic error line",
+  "note": ""
+ },
+ "detail.back": {
+  "where": "Event page error: button back to the calendar",
+  "note": "Czech \"Zpět na přehled závodů\" = back to the list of races of the calendar."
+ },
+ "detail.loadError.title": {
+  "where": "Event page: heading when neither results nor start list can be read",
+  "note": ""
+ },
+ "detail.loadError.description": {
+  "where": "Event page: line under it",
+  "note": ""
+ },
+ "detail.noRaces.title": {
+  "where": "Event page of an event with no race: heading",
+  "note": ""
+ },
+ "detail.noRaces.description": {
+  "where": "Event page of an event with no race: line under it",
+  "note": ""
+ },
+ "error.notFound.title": {
+  "where": "Event page for an address that is no event: heading",
+  "note": "Czech \"závod\" here is the whole event (a competition), so \"Event\"."
+ },
+ "error.notFound.description": {
+  "where": "Event page for an address that is no event: line under it",
+  "note": ""
+ },
+ "error.loadEvent.title": {
+  "where": "Event page when the service cannot be read: heading",
+  "note": ""
+ },
+ "error.loadEvent.description": {
+  "where": "Event page when the service cannot be read: line under it",
+  "note": ""
+ },
+ "error.reload": {
+  "where": "Button on the page that replaces the site after an unexpected error",
+  "note": ""
+ },
+ "oncourse.empty.title": {
+  "where": "On course, nobody on the course: heading",
+  "note": ""
+ },
+ "oncourse.empty.description": {
+  "where": "On course, nobody on the course: line under it",
+  "note": "UNSURE: \"athlete\" (ICF) versus \"paddler\"/\"competitor\"; German \"Starter\" (alternatives \"Fahrer\", \"Paddler\")."
+ },
+ "results.caption": {
+  "where": "Caption of the results table, read by screen readers (not visible)",
+  "note": ""
+ },
+ "results.detailed": {
+  "where": "Results: label of the switch that opens every row",
+  "note": "The switch that opens the details (run times, gates) of every row."
+ },
+ "results.progress.finished": {
+  "where": "Results status line: {done} athletes of {total} have a result (\"62 of 63 finished\")",
+  "note": "UNSURE (de): \"im Ziel\" (at the finish) matches the Czech \"v cíli\". Also the \"N of M finished\" of the schedule rows (design system)."
+ },
+ "results.noRows.title": {
+  "where": "Results when the search or the filters match nobody: heading",
+  "note": "Also the empty message of the results table and of the search box (design system)."
+ },
+ "results.noRows.description": {
+  "where": "Results when the search or the filters match nobody: line under it",
+  "note": ""
+ },
+ "results.emptyCategory.title": {
+  "where": "Results when the chosen category has nobody in this race: heading",
+  "note": "UNSURE (de): \"Starter\" for \"závodník\"."
+ },
+ "results.emptyCategory.description": {
+  "where": "Results when the chosen category has nobody in this race: line under it",
+  "note": ""
+ },
+ "results.none.title": {
+  "where": "Results of a round that has not started: heading",
+  "note": ""
+ },
+ "results.none.description": {
+  "where": "Results of a round that has not started: line under it",
+  "note": ""
+ },
+ "category.all": {
+  "where": "Category menu: the entry that clears the filter",
+  "note": ""
+ },
+ "category.trigger": {
+  "where": "Category pill when no category is chosen",
+  "note": ""
+ },
+ "category.filter": {
+  "where": "Accessible name of the category menu (not visible)",
+  "note": ""
+ },
+ "club.trigger": {
+  "where": "Club menu pill when no club is chosen (desktop toolbar of the results and the start list)",
+  "note": ""
+ },
+ "club.filter": {
+  "where": "Accessible name of the club menu (not visible)",
+  "note": ""
+ },
+ "club.all": {
+  "where": "Club menu: the entry that clears the filter; also the first choice of the filter sheet",
+  "note": ""
+ },
+ "club.empty.title": {
+  "where": "Results and start list when the chosen club has nobody in this class: heading; {club} is the club",
+  "note": ""
+ },
+ "club.empty.description": {
+  "where": "Same screen: line under the heading",
+  "note": ""
+ },
+ "club.clear": {
+  "where": "Same screen: the button that clears the club filter",
+  "note": ""
+ },
+ "filter.button": {
+  "where": "Phone toolbar: the one filter button that opens the sheet",
+  "note": ""
+ },
+ "filter.buttonCount": {
+  "where": "Same button with {count} active filters",
+  "note": ""
+ },
+ "filter.title": {
+  "where": "Heading of the filter sheet",
+  "note": ""
+ },
+ "filter.reset": {
+  "where": "Filter sheet: button that clears both filters",
+  "note": ""
+ },
+ "filter.done": {
+  "where": "Filter sheet: button that closes it",
+  "note": ""
+ },
+ "filter.category": {
+  "where": "Filter sheet: label of the category choice",
+  "note": ""
+ },
+ "filter.club": {
+  "where": "Filter sheet: label of the club choice",
+  "note": "UNSURE: \"Club\" is the ICF word for the entry's club or team; German results say \"Verein\", Italian \"Società\"."
+ },
+ "startlist.caption": {
+  "where": "Caption of the start list table, read by screen readers (not visible)",
+  "note": ""
+ },
+ "startlist.toolbar": {
+  "where": "Accessible name of the start list toolbar (not visible)",
+  "note": ""
+ },
+ "startlist.col.order": {
+  "where": "Start list: column header, position in the start order",
+  "note": "UNSURE: short header; German \"Reihenf.\" is abbreviated for width; alternatives \"Pos.\" (but that suggests a rank) or \"Nr.\". UNSURE (pl): \"Lp.\" (liczba porządkowa) for the start order; \"Msc.\" would mean a place, a ranking. UNSURE (it): \"Ord.\"."
+ },
+ "startlist.col.bib": {
+  "where": "Start list: column header, the bib number",
+  "note": "ICF: \"Bib\". German slalom lists: \"Startnr.\" (alternative \"St.-Nr.\"). Also the bib label of the design system (results table, opened row, start list). UNSURE (pl, it): abbreviations \"Nr st.\" and \"Pett.\" (pettorale) chosen for the column width."
+ },
+ "startlist.col.name": {
+  "where": "Start list: column header, the athlete",
+  "note": "UNSURE: \"Athlete\"; German \"Name\" (alternative \"Starter\"). Also the athlete header of the results table and the start list (design system)."
+ },
+ "startlist.col.start": {
+  "where": "Start list: column header, the start times",
+  "note": "Also the start header of the results table and the start list (design system)."
+ },
+ "list.shown": {
+  "where": "Start list footer while a search or favourites filter is on (\"Showing 9 of 63\"); also the results footer",
+  "note": ""
+ },
+ "startlist.empty.title": {
+  "where": "Start list without athletes: heading",
+  "note": ""
+ },
+ "startlist.empty.description": {
+  "where": "Start list without athletes: line under it",
+  "note": ""
+ },
+ "startlist.unavailable.title": {
+  "where": "Start list not published yet: heading",
+  "note": ""
+ },
+ "startlist.unavailable.description": {
+  "where": "Start list not published yet: line under it",
+  "note": ""
+ },
+ "startlist.noFavourites.title": {
+  "where": "Start list with favourites only and no favourite in it: heading",
+  "note": ""
+ },
+ "startlist.noMatch.title": {
+  "where": "Start list when the search matches nobody: heading",
+  "note": ""
+ },
+ "startlist.adjust": {
+  "where": "Start list when the search matches nobody: line under it",
+  "note": ""
+ },
+ "search.label": {
+  "where": "Accessible name of the search box (not visible)",
+  "note": "UNSURE (de): \"Starter\" for \"závodník\"."
+ },
+ "search.placeholder": {
+  "where": "Search box (results and start list), the grey hint",
+  "note": ""
+ },
+ "favourites.only": {
+  "where": "Favourites toggle (a star with the count); the text is its accessible name, shown only once a favourite exists",
+  "note": "The star toggle with the count, visible only once a favourite is chosen."
+ },
+ "favourite.label": {
+  "where": "Accessible name of the star of an athlete in the start list (not visible); {name} is the athlete",
+  "note": "Also the accessible name of the star in the results table and the start list (design system)."
+ },
+ "favourite.alert.start": {
+  "where": "Notification title when a favourite starts; {name} is the athlete (browser notification, not in a page)",
+  "note": "Shown as a browser notification when a starred athlete starts."
+ },
+ "favourite.alert.finish": {
+  "where": "Notification title when a favourite finishes; {name} is the athlete",
+  "note": ""
+ },
+ "ds.dataAge.updated": {
+  "where": "Event header, right: before the age (\"updated 3 s ago\")",
+  "note": ""
+ },
+ "ds.dataAge.stateAt": {
+  "where": "Event header, right: how old the data is (\"updated 3 s ago\"), and its connection state",
+  "note": ""
+ },
+ "ds.dataAge.empty": {
+  "where": "Event header, right: how old the data is (\"updated 3 s ago\"), and its connection state",
+  "note": ""
+ },
+ "ds.dataAge.ok": {
+  "where": "Event header, right: how old the data is (\"updated 3 s ago\"), and its connection state",
+  "note": ""
+ },
+ "ds.dataAge.reconnecting": {
+  "where": "Event header, right: how old the data is (\"updated 3 s ago\"), and its connection state",
+  "note": ""
+ },
+ "ds.dataAge.offline": {
+  "where": "Event header, right: how old the data is (\"updated 3 s ago\"), and its connection state",
+  "note": ""
+ },
+ "ds.dataAge.now": {
+  "where": "Event header, right: the age of data that has just arrived",
+  "note": ""
+ },
+ "ds.dataAge.seconds": {
+  "where": "Event header, right: age under a minute",
+  "note": ""
+ },
+ "ds.dataAge.minutes": {
+  "where": "Event header, right: age under an hour",
+  "note": ""
+ },
+ "ds.dataAge.hours": {
+  "where": "Event header, right: age of an hour or more",
+  "note": ""
+ },
+ "ds.runningTime.stale": {
+  "where": "Running time of an athlete on course, when its clock stopped",
+  "note": ""
+ },
+ "ds.eventHeader.back": {
+  "where": "Event header: the link with a back arrow to the calendar (every event screen)",
+  "note": ""
+ },
+ "ds.searchInput.clear": {
+  "where": "Search box of the results and the start list",
+  "note": ""
+ },
+ "ds.searchInput.results": {
+  "where": "Search box of the results and the start list",
+  "note": ""
+ },
+ "ds.skeleton.loading": {
+  "where": "Accessible name of a loading placeholder (not visible)",
+  "note": ""
+ },
+ "ds.input.clear": {
+  "where": "Accessible name of the clear button of an input (not visible)",
+  "note": ""
+ },
+ "ds.dropdown.menu": {
+  "where": "Accessible name of an opened menu that has no name of its own (not visible)",
+  "note": ""
+ },
+ "ds.header.toggle": {
+  "where": "Page header: names of the menu button and the navigation (not visible)",
+  "note": ""
+ },
+ "ds.header.drawer": {
+  "where": "Page header: names of the menu button and the navigation (not visible)",
+  "note": ""
+ },
+ "ds.header.navigation": {
+  "where": "Page header: names of the menu button and the navigation (not visible)",
+  "note": ""
+ },
+ "ds.header.mobileNavigation": {
+  "where": "Page header: names of the menu button and the navigation (not visible)",
+  "note": ""
+ },
+ "ds.cskLogo.alt": {
+  "where": "Alternative text of the ČSK logo (not visible)",
+  "note": "UNSURE (en, de, pl, it): name of the federation in each language."
+ },
+ "ds.bottomBar.navigation": {
+  "where": "Accessible name of the phone bottom bar when the page gives none (not visible)",
+  "note": ""
+ },
+ "ds.subbar.navigation": {
+  "where": "Accessible name of the site section bar (not visible)",
+  "note": ""
+ },
+ "ds.tabs.previous": {
+  "where": "Scroll buttons of the class tabs (not visible)",
+  "note": ""
+ },
+ "ds.tabs.next": {
+  "where": "Scroll buttons of the class tabs (not visible)",
+  "note": ""
+ },
+ "ds.resultsPanel.toolbar": {
+  "where": "Accessible name of the table toolbar (not visible)",
+  "note": ""
+ },
+ "ds.timeValue.unknown": {
+  "where": "Shown for a time that is not known",
+  "note": ""
+ },
+ "ds.gateGrid.group": {
+  "where": "Opened row: the gate grid",
+  "note": ""
+ },
+ "ds.gateGrid.unavailable": {
+  "where": "Opened row: the gate grid",
+  "note": ""
+ },
+ "ds.penaltyChip.describe": {
+  "where": "Opened row: accessible name of a gate chip; {head}, {value} and {upstream} are the three texts below",
+  "note": ""
+ },
+ "ds.penaltyChip.gate": {
+  "where": "Opened row: gate chip name, the gate",
+  "note": ""
+ },
+ "ds.penaltyChip.noGate": {
+  "where": "Opened row: gate chip name when the gate has no number",
+  "note": ""
+ },
+ "ds.penaltyChip.seconds": {
+  "where": "Opened row: gate chip name, the penalty",
+  "note": ""
+ },
+ "ds.penaltyChip.upstream": {
+  "where": "Opened row: gate chip name, added for an upstream gate",
+  "note": "UNSURE (de): \"Aufwärtstor\", alternative \"Oberwasser\". UNSURE (pl): \"pod prąd\". UNSURE (it): \"in risalita\"."
+ },
+ "ds.notJudged": {
+  "where": "Results table and opened row: a time or a gate nobody has judged; also in the name of its gate chip",
+  "note": ""
+ },
+ "ds.club": {
+  "where": "Results table (desktop) and start list: club column header",
+  "note": ""
+ },
+ "ds.favoriteColumn": {
+  "where": "Header of the star column (not visible)",
+  "note": ""
+ },
+ "ds.statusBadge.official": {
+  "where": "Status badge of the results table and of the schedule rows",
+  "note": ""
+ },
+ "ds.statusBadge.provisional": {
+  "where": "Status badge of the results table and of the schedule rows",
+  "note": ""
+ },
+ "ds.statusBadge.review": {
+  "where": "Status badge of the results table and of the schedule rows",
+  "note": ""
+ },
+ "ds.statusBadge.unknown": {
+  "where": "Status badge of the results table and of the schedule rows",
+  "note": ""
+ },
+ "ds.statusBadge.live": {
+  "where": "Status badge of the results table and of the schedule rows",
+  "note": ""
+ },
+ "ds.statusBadge.stale": {
+  "where": "Status badge of the results table and of the schedule rows",
+  "note": ""
+ },
+ "ds.markBadge.DNS": {
+  "where": "Description (tooltip) of a result mark of an athlete (DNS, DNF, ...)",
+  "note": "UNSURE (pl, it): the wording of the result marks in Polish and Italian results."
+ },
+ "ds.markBadge.DNS-A": {
+  "where": "Description (tooltip) of a result mark of an athlete (DNS, DNF, ...)",
+  "note": "UNSURE (pl, it): the wording of the result marks in Polish and Italian results."
+ },
+ "ds.markBadge.DNS-B": {
+  "where": "Description (tooltip) of a result mark of an athlete (DNS, DNF, ...)",
+  "note": "UNSURE (pl, it): the wording of the result marks in Polish and Italian results."
+ },
+ "ds.markBadge.DNF": {
+  "where": "Description (tooltip) of a result mark of an athlete (DNS, DNF, ...)",
+  "note": "UNSURE (pl, it): the wording of the result marks in Polish and Italian results."
+ },
+ "ds.markBadge.DSQ": {
+  "where": "Description (tooltip) of a result mark of an athlete (DNS, DNF, ...)",
+  "note": "UNSURE (pl, it): the wording of the result marks in Polish and Italian results."
+ },
+ "ds.markBadge.DSQ-R": {
+  "where": "Description (tooltip) of a result mark of an athlete (DNS, DNF, ...)",
+  "note": "UNSURE (pl, it): the wording of the result marks in Polish and Italian results."
+ },
+ "ds.markBadge.DQB": {
+  "where": "Description (tooltip) of a result mark of an athlete (DNS, DNF, ...)",
+  "note": "UNSURE (pl, it): the wording of the result marks in Polish and Italian results."
+ },
+ "ds.markBadge.CAP": {
+  "where": "Description (tooltip) of a result mark of an athlete (DNS, DNF, ...)",
+  "note": "UNSURE (pl, it): the wording of the result marks in Polish and Italian results."
+ },
+ "ds.markBadge.RAL": {
+  "where": "Description (tooltip) of a result mark of an athlete (DNS, DNF, ...)",
+  "note": "UNSURE (pl, it): the wording of the result marks in Polish and Italian results."
+ },
+ "ds.markBadge.NR": {
+  "where": "Description (tooltip) of a result mark of an athlete (DNS, DNF, ...)",
+  "note": "UNSURE (pl, it): the wording of the result marks in Polish and Italian results."
+ },
+ "ds.resultsTable.rank": {
+  "where": "Results table",
+  "note": ""
+ },
+ "ds.resultsTable.runs": {
+  "where": "Results table (phone): column header of the runs",
+  "note": ""
+ },
+ "ds.resultsTable.singleRun": {
+  "where": "Results table",
+  "note": ""
+ },
+ "ds.resultsTable.result": {
+  "where": "Results table: column header",
+  "note": ""
+ },
+ "ds.resultsTable.diff": {
+  "where": "Results table (desktop): column header, the gap to the leader",
+  "note": ""
+ },
+ "ds.resultsTable.detailColumn": {
+  "where": "Results table",
+  "note": ""
+ },
+ "ds.resultsTable.onCourse": {
+  "where": "Results table",
+  "note": ""
+ },
+ "ds.resultsTable.waiting": {
+  "where": "Results table",
+  "note": ""
+ },
+ "ds.resultsTable.nonRanked": {
+  "where": "Results table",
+  "note": ""
+ },
+ "ds.resultsTable.noRank": {
+  "where": "Results table",
+  "note": ""
+ },
+ "ds.resultsTable.overall": {
+  "where": "Results table: rank over both runs, e.g. \"4th overall\"",
+  "note": "UNSURE (en, pl, it): the ordinal form of the rank (\"#4 overall\", \"4. ogółem\", \"4° assoluto\")."
+ },
+ "ds.resultsTable.toggle": {
+  "where": "Results table",
+  "note": ""
+ },
+ "ds.runDetail.time": {
+  "where": "Opened row: label of the time of a run",
+  "note": ""
+ },
+ "ds.runDetail.penalty": {
+  "where": "Opened row: label of the penalties of a run",
+  "note": ""
+ },
+ "ds.runDetail.total": {
+  "where": "Opened row: label of the total of a run",
+  "note": ""
+ },
+ "ds.runDetail.counts": {
+  "where": "Opened row: marks the run that counts",
+  "note": ""
+ },
+ "ds.runDetail.empty": {
+  "where": "Opened row of the results: the labels of a run",
+  "note": ""
+ },
+ "ds.runDetail.loading": {
+  "where": "Opened row of the results: the labels of a run",
+  "note": ""
+ },
+ "ds.startlistTable.empty": {
+  "where": "Start list table",
+  "note": ""
+ },
+ "ds.startlistTable.startRun": {
+  "where": "Start list: number of a run in the start header (\"Start 1. / 2.\")",
+  "note": ""
+ },
+ "ds.onCoursePanel.collapse": {
+  "where": "On-course panel: accessible name of the button that collapses it (not visible)",
+  "note": ""
+ },
+ "ds.onCoursePanel.expand": {
+  "where": "On-course panel: accessible name of the button that expands it (not visible)",
+  "note": ""
+ },
+ "ds.onCoursePanel.leader": {
+  "where": "On-course panel",
+  "note": ""
+ },
+ "ds.onCourseRider.atStart": {
+  "where": "On-course panel: the line of an athlete on the course",
+  "note": ""
+ },
+ "ds.onCourseRider.finishedPending": {
+  "where": "On-course panel: the line of an athlete on the course",
+  "note": ""
+ },
+ "ds.onCourseRider.toLeader": {
+  "where": "On-course panel: the line of an athlete on the course",
+  "note": ""
+ },
+ "ds.onCourseRider.stopped": {
+  "where": "On-course panel: the line of an athlete on the course",
+  "note": ""
+ },
+ "ds.onCourseRider.target": {
+  "where": "On-course panel: the line of an athlete on the course",
+  "note": ""
+ },
+ "ds.onCourseRider.deltaTo": {
+  "where": "On-course panel: the line of an athlete on the course",
+  "note": ""
+ },
+ "ds.onCourseRider.split": {
+  "where": "On-course panel: the line of an athlete on the course",
+  "note": ""
+ },
+ "ds.onCourseRider.penalty": {
+  "where": "On-course panel: the line of an athlete on the course",
+  "note": ""
+ },
+ "ds.onCourseRider.rank": {
+  "where": "On-course panel: the line of an athlete on the course",
+  "note": ""
+ },
+ "ds.programList.live": {
+  "where": "Schedule: badge of a running row",
+  "note": ""
+ },
+ "ds.programList.current": {
+  "where": "Schedule: badge of the row that is open now",
+  "note": ""
+ },
+ "ds.avatar.image": {
+  "where": "Accessible name of an avatar image (not visible)",
+  "note": ""
+ },
+ "ds.avatar.group": {
+  "where": "Accessible name of an avatar image (not visible)",
+  "note": ""
+ },
+ "ds.modal.close": {
+  "where": "Accessible name of the close button of a dialog (not visible)",
+  "note": ""
+ },
+ "ds.table.selectAll": {
+  "where": "Accessible names of a generic table (not visible)",
+  "note": ""
+ },
+ "ds.table.selectRow": {
+  "where": "Accessible names of a generic table (not visible)",
+  "note": ""
+ },
+ "ds.table.loading": {
+  "where": "Accessible names of a generic table (not visible)",
+  "note": ""
+ },
+ "ds.table.empty": {
+  "where": "Accessible names of a generic table (not visible)",
+  "note": ""
+ }
+}
