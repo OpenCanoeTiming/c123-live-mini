@@ -8,6 +8,7 @@ import {
   buildRows,
   cellOf,
   loadCatalogues,
+  decodeUtf8,
   diffTable,
   parseCell,
   parseCsv,
@@ -85,6 +86,32 @@ describe('texts table: a file saved by a spreadsheet', () => {
       expect(e.message.split('\n')).toHaveLength(1)
       expect(e.message).toContain('key')
     }
+  })
+})
+
+describe('texts table: a file that is not UTF-8', () => {
+  it('reads the bytes of a UTF-8 file, with or without its byte order mark', () => {
+    expect(decodeUtf8(Buffer.from('\uFEFF"key"\n"Jízda"\n'))).toBe('"key"\n"Jízda"\n')
+    expect(decodeUtf8(Buffer.from('"Jízda"'))).toBe('"Jízda"')
+  })
+
+  it('refuses a file saved in Windows-1250, in one message that says how to save it', () => {
+    const windows1250 = Buffer.from([0x22, 0x4a, 0xed, 0x7a, 0x64, 0x61, 0x22]) // "Jízda" with the í of that code page
+    expect(() => decodeUtf8(windows1250)).toThrow(/CSV UTF-8/)
+    try {
+      decodeUtf8(windows1250)
+    } catch (e) {
+      expect(e.message.split('\n')).toHaveLength(1)
+      expect(e.message).toContain('UTF-8')
+    }
+  })
+
+  it('reports a cell that holds the replacement character, as a problem that applies nothing', () => {
+    const table = readTable(toCsv([HEADER, ...rows()]))
+    table.find((r) => r.key === 'stage.run').de = 'J\uFFFDzda'
+    const report = diffTable(table, CATALOGUES)
+    expect(report.changed).toEqual([])
+    expect(report.problems).toEqual([{ key: 'stage.run', lang: 'de', reason: expect.stringContaining('UTF-8') }])
   })
 })
 
