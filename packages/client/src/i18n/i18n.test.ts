@@ -33,7 +33,7 @@ describe('t', () => {
   });
 
   it('fills named placeholders, each wherever it stands, and leaves a text without one alone', () => {
-    expect(i18n.t('startlist.shown', { shown: 3, total: 24 })).toBe('Zobrazeno 3 z 24');
+    expect(i18n.t('list.shown', { shown: 3, total: 24 })).toBe('Zobrazeno 3 z 24');
     expect(i18n.t('results.progress.finished', { done: 8, total: 24 })).toBe('8 z 24 v cíli');
     expect(i18n.t('favourite.alert.start', { name: 'ALFA Adam' })).toBe('ALFA Adam startuje');
     expect(i18n.t('category.all')).toBe('Vše');

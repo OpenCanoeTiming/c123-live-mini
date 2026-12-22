@@ -14,7 +14,8 @@
     "test:watch": "vitest",
     "test:ui": "vitest --ui",
     "check:live": "node scripts/live-check.mjs",
-    "check:race": "node scripts/race-check.mjs"
+    "check:race": "node scripts/race-check.mjs",
+    "load:event": "node scripts/load-finished-event.mjs"
   },
   "//devDependencies": [
     "Rationale: @types/react and @types/react-dom are declared HERE, at the workspace",

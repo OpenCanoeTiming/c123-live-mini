@@ -40,6 +40,7 @@ export type EventViewHandlers = {
   onToggleOnCourse: () => void;
   onProgrammeRaceClick: (phaseId: string) => void;
   onCategoryChange: (catId: string | null) => void;
+  onClubChange: (club: string | null) => void;
   onSearchChange: (query: string) => void;
   onToggleExpand: (key: string) => void;
   onViewModeChange: (mode: ViewMode) => void;
@@ -82,6 +83,10 @@ export function useEventView(
   const [dataView, setDataView] = useState<DataView>('results');
   const [onCourseOpen, setOnCourseOpen] = useState(true);
   const [catId, setCatId] = useState<string | null>(null);
+  // The club filter is a choice of the spectator for the whole event, kept over a class or race change.
+  // It belongs to the event it was chosen in: another event in the same tab starts without it.
+  const [chosenClub, setClub] = useState<{ eventId: string; club: string | null }>({ eventId, club: null });
+  const club = chosenClub.eventId === eventId ? chosenClub.club : null;
   const [search, setSearch] = useState({ key: '', query: '' });
   const [viewMode, setViewMode] = useState<ViewMode>('simple');
   const [expandedRows, setExpandedRows] = useState<Set<string>>(() => new Set());
@@ -95,8 +100,8 @@ export function useEventView(
   const [searchKey, setSearchKey] = useState('');
   const query = search.key === searchKey ? search.query : '';
   const table = useMemo<TableInput>(
-    () => ({ catId, query, showOnlyFavorites: favourites.showOnly, viewMode, expandedRows }),
-    [catId, query, favourites.showOnly, viewMode, expandedRows],
+    () => ({ catId, club, query, showOnlyFavorites: favourites.showOnly, viewMode, expandedRows }),
+    [catId, club, query, favourites.showOnly, viewMode, expandedRows],
   );
 
   // A race of the address that is not there when the event is first read is "not found"; one that
@@ -197,6 +202,7 @@ export function useEventView(
         go(phaseId);
       },
       onCategoryChange: setCatId,
+      onClubChange: (next) => setClub({ eventId, club: next }),
       onSearchChange: (next) => setSearch({ key: currentKey, query: next }),
       onToggleExpand: (key) =>
         setExpandedRows((rows) => {

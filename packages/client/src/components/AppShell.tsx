@@ -3,6 +3,7 @@ import { APP_VERSION } from '../config/version';
 import { Header, PageLayout, type PageLayoutMaxWidth } from '@czechcanoe/rvp-design-system';
 import { useI18n } from '../i18n';
 import { brandingOf } from '../config/branding';
+import { LanguageSwitcher } from './LanguageSwitcher';
 import styles from './AppShell.module.css';
 
 export interface AppShellProps {
@@ -51,6 +52,7 @@ export function AppShell({
         appName={branding.appName}
         homeLink={branding.homeLink}
         homeLinkLabel={branding.homeLinkLabel}
+        actions={<LanguageSwitcher />}
       />
       <PageLayout
         variant="tribuna"

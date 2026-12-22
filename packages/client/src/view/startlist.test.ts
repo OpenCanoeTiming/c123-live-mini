@@ -166,3 +166,29 @@ describe('start list', () => {
     expect(selectStartlist(empty, 'x-1', NONE)).toBeNull();
   });
 });
+
+describe('start list club filter', () => {
+  const state = () => {
+    const clubs: Record<string, string> = { e1: 'Zlín', e2: 'Česká', e3: 'Zlín' };
+    return createHarness(
+      fixture(
+        reads({
+          phases: [phase('x-1')],
+          entries: Object.entries(clubs).map(([id, c]) => entry(id, { club: known(c) })),
+          attempts: [attempt('x-1', '1'), attempt('x-1', '2'), attempt('x-1', '3')],
+        }),
+      ),
+    ).store.getState();
+  };
+
+  it('lists the clubs of the whole list in Czech order, whatever is filtered', () => {
+    expect(selectStartlist(state(), 'x-1', { ...NONE, club: 'Česká' })!.clubs).toEqual(['Česká', 'Zlín']);
+  });
+
+  it('shows only the boats of the club, counts the whole list and says it is filtered', () => {
+    const list = selectStartlist(state(), 'x-1', { ...NONE, club: 'Zlín' })!;
+    expect(list.view.rows.map((r) => r.bib)).toEqual([1, 3]);
+    expect(list.total).toBe(3);
+    expect(list.filtered).toBe(true);
+  });
+});
