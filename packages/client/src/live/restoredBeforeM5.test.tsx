@@ -92,6 +92,7 @@ function onNetwork(bodies: Record<string, unknown> | null, path: string, calenda
     },
     clock,
     store,
+    random: () => 0,
   });
   const location = page(store, transport, clock, path, calendarEntry);
   const settle = () =>
