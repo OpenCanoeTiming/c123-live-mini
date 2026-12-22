@@ -38,6 +38,13 @@ describe('the public bundle', () => {
     expect(entry?.dynamicImports?.some((k) => manifest[k]?.src?.startsWith('src/admin/'))).toBe(true);
   });
 
+  it("carries React's production build, whatever NODE_ENV the build runs under", () => {
+    // The development build of React draws the page about twice as slowly; it names the frame
+    // of its component stack, the production build does not.
+    const entry = Object.values(manifest).find((c) => c.isEntry) as Chunk;
+    expect(readText(join(out, entry.file))).not.toContain('react-stack-top-frame');
+  });
+
   it('has none of the admin code in the entry chunk or in what it imports statically', () => {
     const entry = Object.entries(manifest).find(([, c]) => c.isEntry);
     expect(entry).toBeDefined();
