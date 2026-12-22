@@ -30,6 +30,14 @@ export const RECONNECT_BACKOFF_MS = [1_000, 2_000, 4_000, 8_000, 15_000, 30_000]
 export const CALENDAR_REFRESH_MS = 60_000;
 
 /**
+ * After a `429` the calendar's re-read waits the longer of its period and `Retry-After`,
+ * the latter taken up to this long, plus a random share (up to this fraction of the period)
+ * so that a crowd refused together does not come back together.
+ */
+export const CALENDAR_RETRY_AFTER_CAP_MS = 300_000;
+export const CALENDAR_REFUSED_SPREAD = 0.5;
+
+/**
  * The event read after a stream error (the probe) is given up after this long, and the
  * handshake is repeated with the backoff above as if it had failed.
  */
