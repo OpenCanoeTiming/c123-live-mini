@@ -1,7 +1,7 @@
 /**
  * @vitest-environment jsdom
  *
- * Tier 3: what the event page did before the rebuild and does again (the class and category filter, the day, the search, the status line, the start list and the on-course panel), rendered
+ * Tier 3: what the event page did before the rebuild and does again (a finisher's rank "#N" on the on-course panel, the tab title, the error card when the first load gets no answer, a fresh race opening on "Startovka", a finished or official event with no stream, "Závod nenalezen" for an unknown race), rendered
  * from the store: through the harness and the fixture transport, and where the transport is the
  * subject, through the real transport on a fake `fetch` and a fake stream on the test Clock.
  */

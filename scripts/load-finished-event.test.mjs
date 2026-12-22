@@ -3,7 +3,7 @@ import { buildOnsiteArgs, parseArgs, run } from './load-finished-event.mjs'
 
 // The script that turns one final XML into one finished event on the hosted service. Everything here runs on
 // fakes: the on-site process, the clock and the two HTTP services. The on-site's own part (XML alone, no TCP, pushes through the
-// bridge; admin read `GET /api/sources` with pendingResources 0 as "nothing left to send") is covered in the on-site repository.
+// bridge; admin read `GET /api/sources` with pendingResources 0 as "nothing left to send") is the on-site process's own part (c123-server).
 
 const LIVE = 'https://live.example'
 const base = ['--xml', '/data/final.xml', '--live', LIVE, '--key', 'k-secret']

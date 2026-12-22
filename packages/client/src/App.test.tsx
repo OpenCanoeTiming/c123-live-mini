@@ -246,7 +246,7 @@ describe('the event page on the public reads and the stream', () => {
   });
 });
 
-/** The period of the calendar re-read, as ruled: the server's status windows are 5 min, so one minute shows a change at most one window late. */
+/** The period of the calendar re-read, as ruled: a change of the server's 5-min status shows within a minute. */
 const CALENDAR_PERIOD_MS = 60_000;
 const PAST = summary('finished', { eventId: 'evt_past', name: 'Old slalom' });
 

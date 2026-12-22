@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { compareEntries, onCourseOrderSample } from './live-compare.mjs'
 
-// check:live compares the whole Entry: the reviewer changed an Entry's displayName,
-// club, nation and eventBib on live and the check still passed, since it compared members only.
+// check:live compares the whole Entry: a member-only comparison passed with a changed displayName,
+// club, nation and eventBib on live, since it compared members only.
 const known = (value, source = 'xml') => ({ state: 'known', value, source, observedAt: '2026-04-19T09:00:00.000Z' })
 const onsiteEntry = (over = {}) => ({
   entryId: 'K1M:12',
