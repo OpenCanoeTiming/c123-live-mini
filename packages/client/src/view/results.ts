@@ -48,8 +48,21 @@ function roundOf(state: EventState, phaseId: string): Round | null {
   return { open, first: sibling !== null ? (state.phases.get(sibling) ?? null) : null };
 }
 
-export function attemptsOf(state: EventState, phaseId: string): Attempt[] {
-  return [...state.attempts.values()].filter((a) => a.phaseId === phaseId);
+/** The Attempts of each Phase, built once for each state of the store, in the order the store holds them. */
+const attemptsByPhase = new WeakMap<ReadonlyMap<string, Attempt>, Map<string, Attempt[]>>();
+
+export function attemptsOf(state: EventState, phaseId: string): readonly Attempt[] {
+  let index = attemptsByPhase.get(state.attempts);
+  if (!index) {
+    index = new Map();
+    for (const a of state.attempts.values()) {
+      const held = index.get(a.phaseId);
+      if (held) held.push(a);
+      else index.set(a.phaseId, [a]);
+    }
+    attemptsByPhase.set(state.attempts, index);
+  }
+  return index.get(phaseId) ?? [];
 }
 
 export function entryOf(state: EventState, a: Attempt): PublicEntry | undefined {
@@ -135,7 +148,7 @@ type RowContext = {
   state: EventState;
   round: Round;
   byBib: Map<string, Attempt>;
-  firstRuns: Attempt[];
+  firstRuns: readonly Attempt[];
   isFavorite?: (entryId: string) => boolean;
 };
 

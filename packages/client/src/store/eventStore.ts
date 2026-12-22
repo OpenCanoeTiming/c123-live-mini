@@ -72,6 +72,8 @@ export interface EventStore {
    * is discarded.
    */
   apply(eventId: string, message: PublicStreamMessage): void;
+  /** `apply` for each message in turn, the store's listeners told once at the end. */
+  applyAll(eventId: string, messages: PublicStreamMessage[]): void;
   subscribe(listener: () => void): () => void;
 }
 
@@ -214,6 +216,11 @@ export function createEventStore(): EventStore {
     apply(eventId, message) {
       if (eventId !== state.eventId) return;
       set(step(state, message));
+    },
+
+    applyAll(eventId, messages) {
+      if (eventId !== state.eventId) return;
+      set(messages.reduce(step, state));
     },
 
     subscribe(listener) {

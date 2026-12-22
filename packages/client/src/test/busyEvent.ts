@@ -3,7 +3,7 @@
  * riders on course. Test support only; the shape is the one of an open slalom day, the numbers
  * are round.
  */
-import type { PublicStreamMessage } from '@opencanoetiming/c123-contract';
+import type { LivePhase, PublicStreamMessage } from '@opencanoetiming/c123-contract';
 import type { HydrationBodies } from '../store/eventStore';
 import { AT, attempt, entry, event, known, klass, phase, standing } from './builders';
 
@@ -24,7 +24,9 @@ export function busyHydration({ classes = 10, riders = 80 }: Options = {}): Hydr
     classList.push({ ...klass(classId), eventId: BUSY_EVENT_ID });
     for (const run of [1, 2]) {
       const phaseId = `${classId}_R${run}`;
-      phases.push(phase(phaseId, { classId, status: known('running'), programmeOrder: known(c * 2 + run) }));
+      // The two runs are a linked pair, best of two, as the two-run races of a slalom day are.
+      const pair = run === 1 ? { role: 'first', siblingPhaseId: `${classId}_R2`, combination: 'best' } : { role: 'second', siblingPhaseId: `${classId}_R1`, combination: 'best' };
+      phases.push(phase(phaseId, { classId, pair: pair as LivePhase['pair'], status: known('running'), programmeOrder: known(c * 2 + run) }));
       const ids: string[] = [];
       for (let i = 1; i <= riders; i += 1) {
         const bib = String(c * 1000 + i);

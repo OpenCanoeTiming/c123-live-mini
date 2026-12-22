@@ -197,6 +197,10 @@ function setup(routes: Record<string, Route>) {
       calls.push(`apply ${id} ${m.type === 'heartbeat' ? 'heartbeat' : m.seq}`);
       inner.apply(id, m);
     },
+    applyAll: (id, messages) => {
+      for (const m of messages) calls.push(`apply ${id} ${m.type === 'heartbeat' ? 'heartbeat' : m.seq}`);
+      inner.applyAll(id, messages);
+    },
   };
   streams = [];
   server = createFakeServer(routes, log);
@@ -213,6 +217,12 @@ function setup(routes: Record<string, Route>) {
 }
 
 const last = () => streams[streams.length - 1]!;
+
+/** A state message of the stream, and the animation frame in which the page is told of it. */
+function deliver(message: PublicStreamMessage) {
+  last().send(message);
+  clock.flushFrames();
+}
 
 async function openLive(eventId = A) {
   transport.open(eventId);
@@ -304,8 +314,8 @@ describe('handshake: buffer, discard at or below the smallest asOfSeq, apply the
 
   it('applies live messages after the hydration as they come', async () => {
     await openLive();
-    last().send(update(41));
-    last().send(update(42));
+    deliver(update(41));
+    deliver(update(42));
     expect(statusOf(store, 'K1M_BR1:1')).toBe('on-course');
     expect(calls.slice(2)).toEqual([`apply ${A} 41`, `apply ${A} 42`]);
   });
@@ -342,6 +352,42 @@ describe('handshake: buffer, discard at or below the smallest asOfSeq, apply the
 
 // ---------------------------------------------------------------- liveness
 
+describe('frames of the stream reach the page once per animation frame', () => {
+  it('applies the frames that arrive within one animation frame together, with one notification of the store', async () => {
+    await openLive();
+    let told = 0;
+    store.subscribe(() => (told += 1));
+    last().send(update(41));
+    last().send(update(42));
+    last().send(update(43));
+    expect(told).toBe(0);
+    clock.flushFrames();
+    expect(told).toBe(1);
+    expect(calls.slice(2)).toEqual([`apply ${A} 41`, `apply ${A} 42`, `apply ${A} 43`]);
+  });
+
+  it('tells the page of the data age once for the same frames', async () => {
+    await openLive();
+    let told = 0;
+    transport.subscribe(() => (told += 1));
+    last().send(update(41));
+    last().send(heartbeat);
+    last().send(update(42));
+    expect(told).toBe(0);
+    clock.flushFrames();
+    expect(told).toBe(1);
+    expect(transport.getState()).toEqual({ status: 'live', eventId: A, lastFrameAt: clock.now() });
+  });
+
+  it('does not wait for an animation frame that never comes, as in a tab in the background', async () => {
+    await openLive();
+    last().send(update(41));
+    expect(statusOf(store, 'K1M_BR1:1')).toBe('not-started');
+    clock.advance(500);
+    expect(statusOf(store, 'K1M_BR1:1')).toBe('at-start');
+  });
+});
+
 describe('liveness: two missed heartbeat intervals make the connection stale (§8.4; CO L66)', () => {
   it('is two intervals of 15 s', () => {
     expect(HEARTBEAT_INTERVAL_MS).toBe(15_000);
@@ -358,7 +404,7 @@ describe('liveness: two missed heartbeat intervals make the connection stale (§
 
   it('30 s of silence on an open connection: stale, nothing cleared, the stream closed', async () => {
     await openLive();
-    last().send(update(41));
+    deliver(update(41));
     const lastFrameAt = clock.now();
     const before = store.getState();
     clock.advance(STALE_AFTER_MS - 1);
@@ -577,7 +623,7 @@ describe('a running value from a read (RULINGS R-31; CONTRACTS §2.6 "On live, a
     };
 
     await openLive();
-    for (const seq of [41, 42, 43]) last().send(update(seq)); // on course, running 0, in the set
+    for (const seq of [41, 42, 43]) deliver(update(seq)); // on course, running 0, in the set
     expect(shown()).toEqual({ seconds: 0, ticking: true, stale: false, ageMs: 0 });
 
     // Meanwhile the server's reads carry a later running value of the athlete.

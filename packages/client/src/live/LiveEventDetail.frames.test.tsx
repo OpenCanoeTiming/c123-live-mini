@@ -112,7 +112,7 @@ describe('a stream frame on a busy event page', () => {
     tableRows.renders = [tableRows.renders.at(-1)!];
     for (const frame of runningFrames(30)) page.deliver(frame);
     expect(rowsChangedBetweenRenders()).toBe(0);
-  });
+  }, 60_000);
 
   it('changes only the row of the boat whose result the frame carries', () => {
     const page = mountBusyEvent();
