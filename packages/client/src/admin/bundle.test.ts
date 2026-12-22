@@ -42,7 +42,11 @@ describe('the public bundle', () => {
     // The development build of React draws the page about twice as slowly; it names the frame
     // of its component stack, the production build does not.
     const entry = Object.values(manifest).find((c) => c.isEntry) as Chunk;
-    expect(readText(join(out, entry.file))).not.toContain('react-stack-top-frame');
+    const code = readText(join(out, entry.file));
+    expect(code).not.toContain('react-stack-top-frame');
+    // The JSX of the page is compiled for the same build of React: the development form of it
+    // calls a function the production build does not have, and the page does not start.
+    expect(code).not.toContain('jsxDEV');
   });
 
   it('has none of the admin code in the entry chunk or in what it imports statically', () => {
