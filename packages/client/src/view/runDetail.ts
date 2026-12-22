@@ -1,6 +1,6 @@
 /**
- * The expanded row (run detail) of the new path (CO L57, L75, L77, L84, L85;
- * #277 choice 16): each run's time, penalty and total from its Attempt's
+ * The expanded row (run detail) of the new path (CO L57, L75, L77, L84, L85):
+ * each run's time, penalty and total from its Attempt's
  * `outcome`, and its gates from `Attempt.gates` against the Phase's Course.
  * `penalty: null` stays "not judged"; team sums are shown as delivered;
  * `gates: unavailable{not-configured}` leaves the penalty sum alone.

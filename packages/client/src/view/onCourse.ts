@@ -1,6 +1,5 @@
 /**
- * The on-course view (CO L40, L62-L65, L67, L96, L308, L313-L317; #277
- * choice 6): the pushed set in its order, the first rider featured, the race
+ * The on-course view (CO L40, L62-L65, L67, L96, L308, L313-L317): the pushed set in its order, the first rider featured, the race
  * label of the first Attempt's Phase. A rider shows bib, competitor, club,
  * the judged gates as they arrive and the `running` value as delivered, with
  * the sum of its time and penalties as display arithmetic from one push

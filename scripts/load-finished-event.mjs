@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Loads one finished event onto a live service from its final Canoe123 XML (c123-live-mini#378, procedure in docs/RUNBOOK.md,
+// Loads one finished event onto a live service from its final Canoe123 XML (procedure in docs/RUNBOOK.md,
 // "Load a finished event from its final XML").
 //   node scripts/load-finished-event.mjs --xml <file> --live <url> (--key <eventKey> | --master <credential> --name <n> --organiser <o> [--start <date> --end <date>])
 //     [--status finished|official] [--event-date <YYYY-MM-DD>] [--onsite-dir <dir>] [--settle <seconds>] [--timeout <minutes>] [--hold <seconds>]
@@ -46,7 +46,7 @@ export function parseArgs(argv, env = process.env) {
   return o
 }
 
-// The on-site process on the file alone: no TCP source, no discovery, its own data directory, the bridge pointed at the service (c123-server#557).
+// The on-site process on the file alone: no TCP source, no discovery, its own data directory, the bridge pointed at the service.
 export function buildOnsiteArgs({ xml, dataDir, liveUrl, key, eventDate }) {
   return ['--port', '0', '--data-dir', dataDir, '--xml', xml, '--xml-poll-seconds', '1', ...(eventDate ? ['--event-date', eventDate] : []), '--no-discovery', '--live-url', liveUrl, '--live-key', key]
 }

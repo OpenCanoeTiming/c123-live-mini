@@ -96,7 +96,7 @@ export function useEventView(
     return () => transport.close();
   }, [eventId, transport]);
 
-  // A query belongs to the class, category and data view it was typed in, as today (#149).
+  // A query belongs to the class, category and data view it was typed in, as today, so that a stale query cannot stay in the search box.
   const [searchKey, setSearchKey] = useState('');
   const query = search.key === searchKey ? search.query : '';
   const table = useMemo<TableInput>(

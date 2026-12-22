@@ -3,7 +3,7 @@
  *
  * Tier 3: the on-course view and its running time on the test Clock
  * (TEST-ARCHITECTURE §3.3, §5; CO L40, L62-L65, L67, L96, L121, L129,
- * L308, L313-L317; RULINGS R-27, R-29, R-31; #277 choice 6). Every fixture's
+ * L308, L313-L317; RULINGS R-27, R-29, R-31). Every fixture's
  * `observedAt` is an hour off the test Clock, so an age computed from it
  * cannot pass; time-based rules are asserted after advancing the Clock with
  * no step, at the deadline plus the stated tick period.
@@ -40,7 +40,7 @@ function play(raw: unknown) {
   return { h, view, rider, shown };
 }
 
-describe('a bib that is not a number (#365)', () => {
+describe('a bib that is not a number', () => {
   it('is shown as it is, never as NaN, and a numeric one stays a number', () => {
     const raw = JSON.parse(JSON.stringify(splitHold).replace(/"bib":\s*"1"/g, '"bib": "T1"').replace(/K1M_BR1:1"/g, 'K1M_BR1:T1"'));
     const { view } = play(raw);

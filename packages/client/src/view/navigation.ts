@@ -1,6 +1,6 @@
 /**
  * The navigation of an event page, pure (CO L27, L28, L47, L73, L93, L111,
- * L312, L321; #277 choices 3 and 12): the rounds listed, the days from each
+ * L312, L321): the rounds listed, the days from each
  * Phase's own `date`, the classes in programme order, and which race is open.
  *
  * Structure comes only from the Phase's own fields; no id is parsed.
@@ -35,6 +35,7 @@ function namingSecond(state: Structure, phaseId: string): LivePhase | undefined 
 
 function shown(state: Structure, p: LivePhase): boolean {
   if (p.kind === 'classification') return false;
+  // Kayak Cross races are not listed: Kayak Cross on live is not built yet.
   if (state.classes.get(p.classId)?.discipline === 'cross') return false;
   // As today: the first run is one round with its second once a second run names it.
   if (p.pair?.role === 'first' && namingSecond(state, p.phaseId)) return false;

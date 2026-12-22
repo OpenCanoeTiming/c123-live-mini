@@ -97,7 +97,7 @@ describe('OnCoursePanel', () => {
     expect(within(riderItem('NOVÁK Jan')).getByText('K1 muži')).toBeInTheDocument();
   });
 
-  it('shows just the running total without a penalty (G1)', () => {
+  it('shows just the running total without a penalty', () => {
     renderPanel();
     const item = riderItem('NOVÁK Jan');
     expect(within(item).getAllByRole('timer')).toHaveLength(1);
@@ -105,7 +105,7 @@ describe('OnCoursePanel', () => {
     expect(within(item).queryByText(/=/)).not.toBeInTheDocument();
   });
 
-  it('shows "time +pen = total" when there is a penalty, the penalty only once (G1)', () => {
+  it('shows "time +pen = total" when there is a penalty, the penalty only once', () => {
     renderPanel({ riders: [rider({ time: 64.12, penalty: 2, total: 66.12 })] });
     const item = riderItem('NOVÁK Jan');
     const [time, total] = within(item).getAllByRole('timer');
@@ -184,7 +184,7 @@ describe('OnCoursePanel', () => {
     expect(within(panel()).getAllByRole('listitem')).toHaveLength(2);
   });
 
-  it('shows the live rank as #N when it is delivered (G2)', () => {
+  it('shows the live rank as #N when it is delivered', () => {
     renderPanel({ riders: [rider({ rank: 3 }), rider({ bib: 14, name: 'SVOBODA Petr', key: 'b' })] });
     expect(within(riderItem('NOVÁK Jan')).getByText('#3')).toBeInTheDocument();
     expect(within(riderItem('SVOBODA Petr')).queryByText(/^#/)).not.toBeInTheDocument();

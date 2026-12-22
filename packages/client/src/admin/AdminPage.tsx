@@ -23,7 +23,7 @@ import {
 import styles from './AdminPage.module.css';
 
 /**
- * The page for whoever holds the master password (#337): the events of the service, with their state,
+ * The page for whoever holds the master password: the events of the service, with their state,
  * keys and image, and the steps that create, change and delete them, all through the master routes.
  *
  * The password is typed here and kept in this component's memory only: never in storage, never in the

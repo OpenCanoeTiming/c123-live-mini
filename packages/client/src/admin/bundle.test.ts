@@ -1,7 +1,7 @@
 /**
  * @vitest-environment node
  *
- * The public bundle does not carry the admin page (#337): the page is one lazy chunk, and the entry
+ * The public bundle does not carry the admin page: the page is one lazy chunk, and the entry
  * chunk, with everything it imports statically, holds none of its code. Asserted on a build's manifest;
  * the build is made here, into a temporary directory, so the test needs no earlier `npm run build`.
  */

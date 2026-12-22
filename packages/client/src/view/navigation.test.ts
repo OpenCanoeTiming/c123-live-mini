@@ -3,7 +3,7 @@
  *
  * Tier 3 (TEST-ARCHITECTURE §3.3): the navigation of an event page, selected
  * from the store on synthetic fixtures (RULINGS R-27). CO L27, L28, L47, L73,
- * L93, L111, L312, L321; the defaults of #277 choices 3 and 12.
+ * L93, L111, L312, L321.
  */
 import { describe, expect, it } from 'vitest';
 import { createHarness } from '../fixture/harness';

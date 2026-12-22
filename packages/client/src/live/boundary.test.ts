@@ -1,7 +1,7 @@
 /**
  * @vitest-environment node
  *
- * Boundary guard of the new path (#293): nothing under src/live or src/view
+ * Boundary guard of the new path: nothing under src/live or src/view
  * reaches the legacy path, the legacy API service, the legacy race grouping or
  * result mapping, or the legacy wire package.
  */

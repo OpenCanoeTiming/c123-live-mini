@@ -4,7 +4,7 @@
  * Tier 3: the on-course panel and the favourites of the real event shell,
  * from the store fed through the harness and the fixture transport on the
  * test Clock (TEST-ARCHITECTURE §3.3, §5; RULINGS R-27, R-31). CO L53, L308,
- * L313, L315, L317; CONTRACTS §8.4; #277 choices 6, 9.
+ * L313, L315, L317; CONTRACTS §8.4.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, render, screen, within } from '@testing-library/react';

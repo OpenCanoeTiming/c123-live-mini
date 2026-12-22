@@ -38,7 +38,7 @@ function StartCell({ starts, column }: { starts: string[]; column: StartColumnVi
  * Start list on the generic DS Table: order · bib · ★ competitor (club, category tag) · start.
  * The star sits in the name cell, so a 390 px phone keeps room for the name.
  *
- * Interim until DS StartlistTable can leave out its Start column (see #270, G4): its
+ * Interim until DS StartlistTable can leave out its Start column: its
  * columns are fixed, so the start list composes the DS Table from BibBadge, StarButton
  * and AthleteName, and the Start column appears only when some entry has a start time.
  */

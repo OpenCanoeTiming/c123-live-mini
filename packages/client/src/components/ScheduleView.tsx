@@ -31,5 +31,5 @@ function ScheduleViewImpl({ days, onRaceClick }: ScheduleViewProps) {
   );
 }
 
-/** Re-rendered only when a prop changes, so that a Clock tick leaves it alone (#365). */
+/** Re-rendered only when a prop changes, so that a Clock tick leaves it alone. */
 export const ScheduleView = memo(ScheduleViewImpl);

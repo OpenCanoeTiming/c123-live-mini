@@ -65,7 +65,7 @@ describe('programme', () => {
     expect(selectProgramme(s, null, null, CZECH)[0]!.items).toHaveLength(1);
   });
 
-  it('lists the two runs of a round as two rows, each with its own time, label and state, as before M5', () => {
+  it('lists the two runs of a round as two rows, each with its own time, label and state, as the site showed them before', () => {
     const run1 = '2026-09-19T08:30:00+02:00';
     const run2 = '2026-09-19T10:27:20+02:00';
     const s = createHarness(

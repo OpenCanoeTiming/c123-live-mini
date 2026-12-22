@@ -18,7 +18,7 @@ import { backoffDelay, watchLiveness, type Liveness } from './liveness';
 import { PROBE_TIMEOUT_MS } from '../view/livePolicy';
 import { parseFrame, streamPath, type EventSourceLike, type OpenStream } from './stream';
 
-/** What the shell's header shows (#293). `lastFrameAt` is on the Clock. */
+/** What the shell's header shows. `lastFrameAt` is on the Clock. */
 export type ConnectionState =
   | { status: 'idle' }
   | { status: 'connecting'; eventId: string }

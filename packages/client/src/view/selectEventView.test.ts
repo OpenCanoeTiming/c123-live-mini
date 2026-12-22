@@ -2,7 +2,7 @@
  * @vitest-environment node
  *
  * Tier 3: the event page's view from the store and the transport's state
- * (CO L66 the indicator, L73, L111, L310; #277 choice 2), on synthetic
+ * (CO L66 the indicator, L73, L111, L310), on synthetic
  * fixtures (RULINGS R-27).
  */
 import { describe, expect, it } from 'vitest';

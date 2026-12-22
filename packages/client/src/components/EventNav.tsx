@@ -30,7 +30,7 @@ export interface EventNavProps {
 }
 
 /**
- * Navigation band under the EventHeader (MIGRATION note c): one grey band with
+ * Navigation band under the EventHeader: one grey band with
  * days · classes · view on desktop. On phones the view switch is the BottomBar
  * (the band's own switch is hidden by a container query at the same 768 px), and
  * the class tabs are a carousel instead of wrapping.
@@ -116,5 +116,5 @@ function EventNavImpl({
   );
 }
 
-/** Re-rendered only when a prop changes, so that a Clock tick leaves it alone (#365). */
+/** Re-rendered only when a prop changes, so that a Clock tick leaves it alone. */
 export const EventNav = memo(EventNavImpl);

@@ -9,7 +9,7 @@ import type { Database } from '../../src/db/schema.js'
 import { createApp } from '../../src/app.js'
 import { provisionEvent, type ProvisionedEvent } from '../../src/live/provision.js'
 
-// Security headers of the single-origin site (#122, docs/ARCHITECTURE.md "Security headers"): the
+// Security headers of the single-origin site (docs/ARCHITECTURE.md "Security headers"): the
 // page, a hashed asset, a public read and the event stream all carry them in production mode. The
 // stream writes its own head after `reply.hijack()`, so hooks never reach it.
 

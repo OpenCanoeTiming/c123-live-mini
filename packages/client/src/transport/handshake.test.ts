@@ -604,7 +604,7 @@ describe('a running value from a read (RULINGS R-31; CONTRACTS §2.6 "On live, a
   });
 });
 
-describe('a response or a probe the client cannot use does not leave the page stuck (#364)', () => {
+describe('a response or a probe the client cannot use does not leave the page stuck', () => {
   const HTML = { status: 200, html: '<!doctype html><title>Gateway</title>' } as const;
 
   it('a 2xx with an HTML body on the event read is a failed read: unavailable, then the handshake is repeated', async () => {
