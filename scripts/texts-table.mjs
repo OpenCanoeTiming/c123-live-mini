@@ -71,6 +71,15 @@ export function buildRows(catalogues, meta) {
 export const toCsv = (table) =>
   '﻿' + table.map((row) => row.map((f) => `"${String(f).replaceAll('"', '""')}"`).join(',')).join('\n') + '\n'
 
+/** The text of a file's bytes; a file that is not valid UTF-8 (a spreadsheet's plain "CSV" is Windows-1250) is refused, not misread. */
+export function decodeUtf8(bytes) {
+  try {
+    return new TextDecoder('utf-8', { fatal: true }).decode(bytes)
+  } catch {
+    throw new Error('the file is not UTF-8 (a plain "CSV" of a Czech spreadsheet is Windows-1250 and would turn every accented letter into a wrong one); save it as "CSV UTF-8"')
+  }
+}
+
 /** The separator of a file, from its header line: a comma, a semicolon (a Czech spreadsheet) or a tab, whichever is most outside quotes. */
 export function detectSeparator(text) {
   const head = text.replace(/^\uFEFF/, '').split(/\r?\n/)[0]
@@ -164,7 +173,9 @@ export function diffTable(table, catalogues) {
       const texts = typeof now === 'string' ? [now] : Object.values(now)
       const lost = placeholdersOf(catalogues.cs[row.key]).filter((p) => !placeholdersOf(now).includes(p))
       const invented = placeholdersOf(now).filter((p) => !placeholdersOf(catalogues.cs[row.key]).includes(p))
-      const reason = texts.some((t) => /[\r\n]/.test(t))
+      const reason = texts.some((t) => t.includes('\uFFFD'))
+        ? 'the text holds a replacement character: the file was not saved as UTF-8'
+        : texts.some((t) => /[\r\n]/.test(t))
         ? 'the text holds a line break'
         : shapeProblem(lang, was, now) ??
           (texts.some((t) => t.trim() === '')
@@ -238,7 +249,7 @@ async function main(argv) {
   }
   let table
   try {
-    table = readTable(fs.readFileSync(file, 'utf8'))
+    table = readTable(decodeUtf8(fs.readFileSync(file)))
   } catch (e) {
     console.error(e.message)
     return 2
