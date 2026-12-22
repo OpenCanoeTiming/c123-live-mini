@@ -16,7 +16,7 @@ const ICONS: Record<DataView, IconName> = {
 };
 
 /**
- * Phone view switch (MIGRATION note b): the fixed four views in every state,
+ * Phone view switch: the fixed four views in every state,
  * hidden by the DS from a 768 px container. The views are not routes, so the items
  * are DS buttons (no `href`, `aria-current="true"`) and `onSelect` switches the view.
  */
@@ -37,5 +37,5 @@ function ViewBottomBarImpl({ view, onViewChange }: ViewBottomBarProps) {
   return <BottomBar items={items} sticky aria-label={t('nav.viewSwitch')} onSelect={handleSelect} />;
 }
 
-/** Re-rendered only when a prop changes, so that a Clock tick leaves it alone (#365). */
+/** Re-rendered only when a prop changes, so that a Clock tick leaves it alone. */
 export const ViewBottomBar = memo(ViewBottomBarImpl);

@@ -1,5 +1,5 @@
 /**
- * The Czech message catalogue of the public site (#372): every text it shows, by key. The type of the
+ * The Czech message catalogue of the public site: every text it shows, by key. The type of the
  * object is the list of keys. A text with a count has its plural forms (`Intl.PluralRules`
  * picks one by the count); `{name}` is a named placeholder. Texts of the data (names, clubs,
  * race names) are not here.

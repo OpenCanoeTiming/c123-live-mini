@@ -1,5 +1,5 @@
 /**
- * The event page's views. The set is fixed (MIGRATION note b, #270): every view
+ * The event page's views. The set is fixed: every view
  * is always offered, a view without data shows an empty state instead of
  * disappearing from under the thumb.
  */

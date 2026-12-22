@@ -1,5 +1,5 @@
 /**
- * Fixture mode (#293, until the network path of #297): a `Transport` that
+ * Fixture mode (until the site reads the network): a `Transport` that
  * plays bundled fixtures into the store through `FixtureSource` on the Clock,
  * and the calendar entry of each fixture's event.
  *

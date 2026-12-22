@@ -1,6 +1,6 @@
 /**
  * The navigation of an event page, pure (CO L27, L28, L47, L73, L93, L111,
- * L312, L321; #277 choices 3 and 12): the rounds listed, the days from each
+ * L312, L321): the rounds listed, the days from each
  * Phase's own `date`, the classes in programme order, and which race is open.
  *
  * Structure comes only from the Phase's own fields; no id is parsed.

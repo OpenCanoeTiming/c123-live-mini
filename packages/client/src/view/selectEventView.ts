@@ -1,10 +1,10 @@
 /**
  * The event page's view (the shell's `EventDetailViewModel`) from the store
  * and the transport's state: header, navigation, the open race, programme.
- * CO L66 (the indicator), L73, L111, L310, L312; #277 choices 2, 3, 12, 15.
+ * CO L66 (the indicator), L73, L111, L310, L312.
  *
  * The table area is `tableArea` below: the results and the start list of the
- * open race (#294), the on-course panel and the favourites (#296).
+ * open race, the on-course panel and the favourites.
  */
 import type { PublicEventSummary } from '@opencanoetiming/c123-contract';
 import type { I18n } from '../i18n';
@@ -55,7 +55,7 @@ export type EventViewInput = {
 export type CalendarEntry = Pick<PublicEventSummary, 'status' | 'receiving' | 'imageUrl'>;
 
 /**
- * The header badge from the calendar's `status` (#291, #334): live as running
+ * The header badge from the calendar's `status`: live as running
  * ("Live"), upcoming as the start list, finished as "finished", official as
  * "official results". Not known: running, so that the badge shows the
  * connection state.
@@ -75,7 +75,7 @@ function initials(title: string): string {
 
 /**
  * Name; subtitle · venue when the details are known; the date range of the
- * Phases, else the details' dates (#277 choice 2; CONTRACTS §8.4).
+ * Phases, else the details' dates (CONTRACTS §8.4).
  */
 function header(state: EventState, calendarEntry: CalendarEntry | null, i18n: I18n): EventHeaderView | null {
   const event = state.event;
@@ -148,7 +148,7 @@ export function onCourseArea(
 /**
  * The table area: results, categories and start list of the open race from
  * the store, the on-course panel and the favourites. The run details come
- * with the race (#277 choice 16), so nothing is ever loading. When the
+ * with the race, so nothing is ever loading. When the
  * connection is stale the riders stay and the panel says since when (CO L66).
  * No rider is listed unless the event's calendar `status` is `live` and its
  * `receiving` is `true` (RULINGS R-31; CONTRACTS §8.4).

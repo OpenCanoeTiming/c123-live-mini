@@ -14,7 +14,7 @@
 //     appears in --state-dir). Neither tab is reloaded or navigated by address: the page tokens are checked before every later read.
 //  2. While the replay runs: every --sample seconds (default 4) reads the on-course panel. Every rider shown must be in the on-site
 //     /api/oncourse set of a moment within --tolerance seconds (default 15) of the sample, and some running time must have moved.
-//     Samples taken before the bridge first reports pendingResources 0 (its initial push burst, #295) are not judged for membership.
+//     Samples taken before the bridge first reports pendingResources 0 (its initial push burst) are not judged for membership.
 //  3. When the player has ended, the bridge has nothing pending and asOfSeq of the live service has not moved for --settle seconds
 //     (default 30): walks every day, class and round in the first tab by clicks, and compares each result table with the on-site
 //     standings and each start list with the on-site attempts. The calendar tab must show the event under the group of the state
@@ -381,7 +381,7 @@ async function main() {
   const browser = await chromium.launch({ headless: !o.headed })
   const context = await browser.newContext({ viewport: { width: 1400, height: 1000 }, timezoneId: 'Europe/Prague', locale: 'cs-CZ' })
   const shots = []
-  // A Content-Security-Policy violation in any page fails the run (security headers, #122): the browser's own event, forwarded to the
+  // A Content-Security-Policy violation in any page fails the run (security headers): the browser's own event, forwarded to the
   // console by an init script, and any console error that names the policy.
   const cspViolations = []
   await context.addInitScript(() => {
@@ -468,8 +468,7 @@ async function main() {
     }
     return names.get(entryId) ?? '—'
   }
-  // The bridge's first push burst (about 1180 resources, one request at a time; a full re-push measured 19.7 s in #295, ruled no
-  // finding by package 3) delays everything behind it, the on-course set included, by more than the tolerance at this speed.
+  // The bridge's first push burst (about 1180 resources, one request at a time; a full re-push measured 19.7 s, which is the bridge's own pace) delays everything behind it, the on-course set included, by more than the tolerance at this speed.
   // Membership is therefore judged only for samples taken after the bridge first reports pendingResources 0 (after it has
   // reported some); the earlier samples are counted and skipped. The tolerance is not widened and no rider is special-cased.
   let sawPending = false
@@ -630,7 +629,7 @@ function finishSelfTest(firstProblems, dropped) {
   for (const d of shown) log(`  ${d}`)
   if (firstProblems.length > MAX_PRINTED) log(`  ... ${firstProblems.length - MAX_PRINTED} more`)
   const freshOk = !problems.some((p) => p.startsWith('step 4'))
-  // Only a frame that was really dropped can explain a difference of the first tab (review of #326, note 3).
+  // Only a frame that was really dropped can explain a difference of the first tab.
   if (dropped === null) {
     log('FAIL: no stream frame was dropped, so the self-test proves nothing')
     process.exit(1)

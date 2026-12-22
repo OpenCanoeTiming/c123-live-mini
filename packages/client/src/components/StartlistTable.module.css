@@ -1,4 +1,4 @@
-/* Start column of the start list (interim until DS StartlistTable can leave it out, see #270).
+/* Start column of the start list (interim until DS StartlistTable can leave it out).
    Mirrors the DS start stack: monospaced, tabular, never wrapping. */
 
 .time {

@@ -1,5 +1,5 @@
 /**
- * The calendar (CO L311, L312; CONTRACTS §8.4; #277 choices 1, 2, 13): the
+ * The calendar (CO L311, L312; CONTRACTS §8.4): the
  * groups from the delivered `status`, in the delivered order, `finished` and
  * `official` together; a card shows the event's name, subtitle, place and
  * `dateRange`. An empty list is "no events match".

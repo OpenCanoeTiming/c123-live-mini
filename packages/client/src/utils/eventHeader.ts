@@ -1,5 +1,5 @@
 /**
- * Event header mapping (the M5 seam): event data and connection state → the
+ * Event header mapping (the seam between the data and the header): event data and connection state → the
  * props of the DS EventHeader, StatusBadge and DataAge. The component that draws
  * them stays presentational.
  */

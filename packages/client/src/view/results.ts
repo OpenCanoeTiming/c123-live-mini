@@ -1,6 +1,6 @@
 /**
  * The results table of the open race (CO L41, L50, L54, L57, L58, L68-L71,
- * L74, L81, L84-L89, L114, L116, L117; #277 choices 4, 5, 8, 16).
+ * L74, L81, L84-L89, L114, L116, L117).
  *
  * Results are a Standing, as delivered: for a single run the Phase's `phase`
  * standing; for a pair the `pair` standing once the second run names its

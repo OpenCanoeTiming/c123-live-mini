@@ -1,5 +1,5 @@
 /**
- * The start list of the open race (CO L50, L52, L57, L322; #277 choice 10):
+ * The start list of the open race (CO L50, L52, L57, L322):
  * the Phase's Attempts in start order with bib, competitor (through the
  * Attempt's current entry pointer), club, category tag and scheduled start.
  * No birth data: the site shows none. For a pair it is the list of the run

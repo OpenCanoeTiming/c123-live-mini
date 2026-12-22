@@ -51,7 +51,7 @@ export function classLabel(c: Class): string {
   return c.name.state === 'known' && c.name.value.trim() !== '' ? c.name.value : c.code;
 }
 
-/** How the programme shows a `Phase.status` (#277: today's looks). */
+/** How the programme shows a `Phase.status`, as the site showed it before. */
 export type PhaseStatusLook = { running?: true; state?: StatusBadgeState; stateLabel?: string };
 
 const STATUS_LOOK: Record<string, PhaseStatusLook | { state: StatusBadgeState; stateLabelKey: MessageKey }> = {
