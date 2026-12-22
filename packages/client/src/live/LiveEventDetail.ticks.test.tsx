@@ -1,7 +1,7 @@
 /**
  * @vitest-environment jsdom
  *
- * Tier 3: a Clock tick re-renders what shows a ticking value, and nothing else (#365; CO L121).
+ * Tier 3: a Clock tick re-renders what shows a ticking value, and nothing else (CO L121).
  * The renders are counted on two design-system components the shell draws: the on-course panel
  * (ticks) and the bottom bar (shows no ticking value).
  */

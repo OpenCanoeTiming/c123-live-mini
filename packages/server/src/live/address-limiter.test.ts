@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { Clock } from './clock.js'
 import { createAddressLimiter } from './address-limiter.js'
 
-// The per-address token bucket table (#376): refill on the injected clock, bounded, idle buckets swept.
+// The per-address token bucket table: refill on the injected clock, bounded, idle buckets swept.
 
 function testClock(): Clock & { advance(ms: number): void } {
   let now = Date.parse('2026-09-15T10:00:00.000Z')

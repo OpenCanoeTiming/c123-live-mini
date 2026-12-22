@@ -18,7 +18,7 @@ import type { Database } from '../../src/db/schema.js'
 import { createApp } from '../../src/app.js'
 import { provisionEvent, type ProvisionedEvent } from '../../src/live/provision.js'
 
-// The site after the live switch (#297): the whole app in production mode on an in-memory
+// The site after the live switch: the whole app in production mode on an in-memory
 // database serves the SPA, the calendar and an event's stream from one origin, fed through
 // /ingest/v2 (CONTRACTS §8.3, §8.4).
 

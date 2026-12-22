@@ -1,7 +1,7 @@
 /**
  * @vitest-environment node
  *
- * The client holds one path (#300). No client source reads the legacy API or
+ * The client holds one path. No client source reads the legacy API or
  * socket, recognises a legacy race id, imports the legacy wire package or runs
  * a timer of its own (the 15 s poll and the reconnect timer went with the
  * legacy path; time goes through the Clock). The client does not depend on the

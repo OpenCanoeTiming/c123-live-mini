@@ -64,7 +64,7 @@ function fakeClock(): FakeClock {
   }
 }
 
-/** The bus of #280, counting the stream's live subscriptions. */
+/** A bus that counts the stream's live subscriptions. */
 function countingBus(): { bus: LiveBus; active(): number } {
   const inner = createLiveBus()
   let active = 0

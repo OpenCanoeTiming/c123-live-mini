@@ -1,7 +1,7 @@
 /**
  * @vitest-environment jsdom
  *
- * The admin page (#337) on a fake transport: what it sends, what it shows, and what it never does.
+ * The admin page on a fake transport: what it sends, what it shows, and what it never does.
  * The fake answers the master routes of CONTRACTS 8.1 and 8.3 with the master credential `PASSWORD`.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -356,7 +356,7 @@ describe('the destructive steps', () => {
   });
 });
 
-describe('details need both dates (#349)', () => {
+describe('details need both dates', () => {
   const undated = () => adminEvent('evt_a', 'Jarní slalom', { details: { state: 'not-yet' } as AdminEvent['details'] });
 
   it('says at once that a subtitle, venue or facility needs both dates, and sends nothing of it', async () => {
@@ -396,7 +396,7 @@ describe('details need both dates (#349)', () => {
   });
 });
 
-describe('the eventId (#349)', () => {
+describe('the eventId', () => {
   it('is on the card of every event', async () => {
     const service = fakeService([adminEvent('evt_a', 'Jarní slalom'), adminEvent('evt_b', 'Letní slalom')]);
     await signIn(service.fetch);
@@ -406,7 +406,7 @@ describe('the eventId (#349)', () => {
   });
 });
 
-describe('the organiser and the birth-date setting (#356)', () => {
+describe('the organiser and the birth-date setting', () => {
   it('creates an event under an existing organiser: its id is sent, nothing typed as a new name', async () => {
     const service = fakeService([adminEvent('evt_a', 'Jarní slalom', { organiserId: 'org_7', organiserName: 'TJ Praha' })]);
     const user = await signIn(service.fetch);
@@ -481,7 +481,7 @@ describe('the organiser and the birth-date setting (#356)', () => {
   });
 });
 
-describe('what the page does not hide (#365)', () => {
+describe('what the page does not hide', () => {
   it('shows on the sign-in form why a sign-in failed for a reason other than the password', async () => {
     const fetch: AdminFetch = () => Promise.resolve({ ok: false, status: 500, json: () => Promise.resolve(null) });
     await signIn(fetch);

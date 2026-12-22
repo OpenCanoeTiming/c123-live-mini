@@ -1,7 +1,7 @@
 /**
  * @vitest-environment node
  *
- * Boundary guard of the page shells (#282): a shell is presentational, props only.
+ * Boundary guard of the page shells: a shell is presentational, props only.
  * It takes one view object and callbacks; it reaches neither the legacy path nor
  * the wire, and holds no fetch, socket, stream or timer of its own. The legacy
  * containers (src/legacy) do all of that and render the shells.

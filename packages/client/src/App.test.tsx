@@ -1,7 +1,7 @@
 /**
  * @vitest-environment jsdom
  *
- * The site on the new API (#297; CO L24, L59, L66, L309): `App` mounted as
+ * The site on the new API (CO L24, L59, L66, L309): `App` mounted as
  * the browser runs it, with a fake `fetch` serving the public reads of
  * CONTRACTS §8.4 and a fake `EventSource` for the stream. Any request under
  * `/api/v1` and any `WebSocket` fails the test. The event is the synthetic
@@ -246,7 +246,7 @@ describe('the event page on the public reads and the stream', () => {
   });
 });
 
-/** The period of the calendar re-read, as ruled for #297 (review of PR #323). */
+/** The period of the calendar re-read, as ruled: the server's status windows are 5 min, so one minute shows a change at most one window late. */
 const CALENDAR_PERIOD_MS = 60_000;
 const PAST = summary('finished', { eventId: 'evt_past', name: 'Old slalom' });
 

@@ -9,7 +9,7 @@ import type { LiveContext } from './plugin.js'
 import type { LiveStore } from './store.js'
 import { openStreamCount, registerStream, reserveStream, serveStream, type StreamLimits, type StreamSocket } from './stream.js'
 
-// The caps on open public streams and the drop of a slow reader (#377; CONTRACTS §8.4, RULINGS R-39),
+// The caps on open public streams and the drop of a slow reader (CONTRACTS §8.4, RULINGS R-39),
 // on an injected clock and, for the reader, a fake socket.
 
 function fakeClock() {

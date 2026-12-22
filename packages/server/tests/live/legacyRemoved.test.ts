@@ -9,7 +9,7 @@ import { createDatabase, runMigrations } from '../../src/db/database.js'
 import type { Database } from '../../src/db/schema.js'
 import { createApp } from '../../src/app.js'
 
-// The server holds one line (#301; CLIENT-OBLIGATIONS "Recompute nothing else"): the legacy
+// The server holds one line (CLIENT-OBLIGATIONS "Recompute nothing else"): the legacy
 // ingest, API, socket, lifecycle judgement, ranking and XML parser are gone, the app answers
 // 404 where they were, and the master routes of the new line still refuse a missing credential.
 

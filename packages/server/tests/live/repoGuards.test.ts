@@ -3,11 +3,11 @@ import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { dirname, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-// Repository guards of the server (#302), CLIENT-OBLIGATIONS rows proved by absence: the test
+// Repository guards of the server, CLIENT-OBLIGATIONS rows proved by absence: the test
 // fails if the code returns.
 //  - Common L25: no interpretation logic from another repository; of the ecosystem only the
 //    pinned contract package, as types and data (its schemas and the tier-1 vectors).
-//  - live-mini-server L242 (with #301's guard): the live folder imports nothing that parses XML
+//  - live-mini-server L242 (with the guard that the legacy line is gone): the live folder imports nothing that parses XML
 //    or ranks; it reaches only its own modules, the database layer, Node and an allowlist of
 //    packages, none of which parses XML or ranks.
 //  - live-mini-server L302: the live folder never names a message kind the public stream does

@@ -1,7 +1,7 @@
 /**
  * @vitest-environment jsdom
  *
- * The new path is mounted only behind `?source=fixture&fixture=<name>` (#293).
+ * The new path is mounted only behind `?source=fixture&fixture=<name>`.
  */
 import { afterEach, describe, expect, it } from 'vitest';
 import { cleanup, render, screen } from '@testing-library/react';
