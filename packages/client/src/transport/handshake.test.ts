@@ -178,7 +178,7 @@ let streams: FakeEventSource[];
 let server: ReturnType<typeof createFakeServer>;
 let transport: Transport;
 
-function setup(routes: Record<string, Route>) {
+function setup(routes: Record<string, Route>, random: () => number = () => 0) {
   log = [];
   clock = createTestClock({ now: Date.parse(fixture.hydrationStep.observedAt) + 250 });
   const inner = createEventStore();
@@ -213,6 +213,7 @@ function setup(routes: Record<string, Route>) {
     },
     clock,
     store,
+    random,
   });
 }
 
@@ -770,5 +771,77 @@ describe('a 429 on a read: nothing is sent until Retry-After has passed (CONTRAC
     await settle();
     clock.advance(RECONNECT_BACKOFF_MS[0]);
     expect(streams).toHaveLength(2);
+  });
+});
+
+describe('the wait before a repeated handshake is spread, so phones that lost the service together do not return together', () => {
+  const limited = (retryAfter: string): Route => ({ status: 429, body: envelope('rate-limited', []), retryAfter });
+
+  it('a reconnect waits its backoff step plus a random share of that step', async () => {
+    setup(routesOf(A), () => 0.5);
+    await openLive();
+    clock.advance(STALE_AFTER_MS);
+    clock.advance(RECONNECT_BACKOFF_MS[0] * 1.5 - 1);
+    expect(streams).toHaveLength(1);
+    clock.advance(1);
+    expect(streams).toHaveLength(2);
+  });
+
+  it('a reconnect that draws the lowest value waits the plain step, never less', async () => {
+    setup(routesOf(A), () => 0);
+    await openLive();
+    clock.advance(STALE_AFTER_MS);
+    clock.advance(RECONNECT_BACKOFF_MS[0] - 1);
+    expect(streams).toHaveLength(1);
+    clock.advance(1);
+    expect(streams).toHaveLength(2);
+  });
+
+  it('the spread grows with the step, so a longer outage spreads the crowd wider', async () => {
+    setup(routesOf(A), () => 0.5);
+    transport.open(A);
+    last().fail();
+    await settle();
+    clock.advance(RECONNECT_BACKOFF_MS[0] * 1.5);
+    expect(streams).toHaveLength(2);
+    last().fail();
+    await settle();
+    clock.advance(RECONNECT_BACKOFF_MS[1] * 1.5 - 1);
+    expect(streams).toHaveLength(2);
+    clock.advance(1);
+    expect(streams).toHaveLength(3);
+  });
+
+  it('after a 429 the wait is Retry-After plus a random share of the backoff step, never less than Retry-After', async () => {
+    const routes = routesOf(A);
+    setup(routes, () => 0.5);
+    transport.open(A);
+    routes[EVENT] = limited('7');
+    last().open();
+    await settle();
+    clock.advance(7_000 + RECONNECT_BACKOFF_MS[0] * 0.5 - 1);
+    expect(streams).toHaveLength(1);
+    clock.advance(1);
+    expect(streams).toHaveLength(2);
+  });
+
+  it('two phones refused together draw different waits from the random source', async () => {
+    const draws = [0.1, 0.9];
+    const waits: number[] = [];
+    for (const draw of draws) {
+      const routes = routesOf(A);
+      setup(routes, () => draw);
+      transport.open(A);
+      routes[EVENT] = limited('3');
+      last().open();
+      await settle();
+      let waited = 0;
+      while (streams.length === 1 && waited < 10_000) {
+        clock.advance(10);
+        waited += 10;
+      }
+      waits.push(waited);
+    }
+    expect(waits[1]! - waits[0]!).toBeGreaterThanOrEqual(700);
   });
 });

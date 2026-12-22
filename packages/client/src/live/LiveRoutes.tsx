@@ -47,9 +47,8 @@ function SiteRoutes({ store, transport, calendar }: { store: EventStore; transpo
     });
   }, [load]);
 
-  const refresh = useCallback(() => {
-    load().catch(() => {}); // a failed re-read keeps the last calendar
-  }, [load]);
+  // A failed re-read keeps the last calendar; the refresh timer reads a `429` from the result.
+  const refresh = useCallback(() => load(), [load]);
 
   const entryOf = (eventId: string) => events?.find((e) => e.eventId === eventId) ?? null;
 
@@ -101,7 +100,7 @@ type EventRouteProps = {
   /** Reads the calendar when it is not known yet; `null` = it is. */
   readCalendar: (() => void) | null;
   /** Re-reads the calendar, on the Clock while the page is mounted. */
-  refreshCalendar: () => void;
+  refreshCalendar: () => Promise<ReadResult<unknown>>;
 };
 
 function EventRoute({ readCalendar, refreshCalendar, ...props }: EventRouteProps) {

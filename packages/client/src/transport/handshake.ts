@@ -8,7 +8,9 @@
  * messages buffered meanwhile, in `seq` order (the store discards those at or
  * below the smallest `asOfSeq`); then apply messages as they come. Silence or a
  * stream error ends the attempt: the display stays and is marked stale, and the
- * whole handshake is repeated with backoff. There is no resume.
+ * whole handshake is repeated with backoff. There is no resume: a read refused with `429` in
+ * the middle of a handshake repeats the handshake in full, because CONTRACTS §8.4 says so (the
+ * reads already made are not kept for the next attempt, whose stream has its own `asOfSeq`).
  */
 import type { Clock, ClockHandle } from '@czechcanoe/rvp-design-system';
 import type { PublicStreamMessage } from '@opencanoetiming/c123-contract';
@@ -45,6 +47,11 @@ export type TransportOptions = {
   clock: Clock;
   store: EventStore;
   baseUrl?: string;
+  /**
+   * The source of the random spread on every wait before a repeated handshake, in [0, 1).
+   * Injected so a test draws what it chooses; the page uses `Math.random`.
+   */
+  random?: () => number;
 };
 
 type StateMessage = Exclude<PublicStreamMessage, { type: 'heartbeat' }>;
@@ -94,7 +101,7 @@ function oks<T>(results: ReadResult<T>[]): T[] {
 }
 
 export function createTransport(options: TransportOptions): Transport {
-  const { fetch, openStream, clock, store, baseUrl = '' } = options;
+  const { fetch, openStream, clock, store, baseUrl = '', random = Math.random } = options;
   const api = createPublicApi({ fetch, baseUrl, clock });
   const listeners = new Set<() => void>();
   let state: ConnectionState = { status: 'idle' };
@@ -149,7 +156,11 @@ export function createTransport(options: TransportOptions): Transport {
   }
 
   function backOff(s: Session, waitMs?: number) {
-    const delay = waitMs ?? backoffDelay(s.failures);
+    // Phones that lost the service together must not come back together: the step grows by a
+    // random share of itself, and a wait imposed by `Retry-After` is never shortened, only
+    // extended by a random share of the step.
+    const step = backoffDelay(s.failures);
+    const delay = waitMs === undefined ? step + random() * step : waitMs + random() * step;
     s.failures += 1;
     s.retry = clock.setTimeout(() => {
       s.retry = null;
