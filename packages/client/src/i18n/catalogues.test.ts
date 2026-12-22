@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { cs, type Message } from './cs';
+import { createI18n } from './createI18n';
 import { CATALOGUES, LANGUAGES } from './language';
 
 const texts = (m: Message): string[] => (typeof m === 'string' ? [m] : Object.values(m));
@@ -23,25 +24,24 @@ describe('the catalogues of the five languages', () => {
     expect(empty).toEqual([]);
   });
 
-  it.each(LANGUAGES)('%s has plural forms its language uses, and the form every count falls back to', (lang) => {
-    const categories = new Intl.PluralRules(lang).resolvedOptions().pluralCategories as string[];
+  it.each(LANGUAGES)('%s has a form of its own for every category of every whole count, and no form its language never picks', (lang) => {
+    const rules = new Intl.PluralRules(lang);
+    const reached = new Set(Array.from({ length: 1001 }, (_, n) => rules.select(n)));
+    const possible = rules.resolvedOptions().pluralCategories as string[];
     for (const key of keys) {
       const message = CATALOGUES[lang][key as keyof typeof cs];
       if (typeof message === 'string') continue;
       expect(message.other, key).toBeTruthy();
-      expect(Object.keys(message).filter((form) => !categories.includes(form)), key).toEqual([]);
+      // every category a whole count falls in has its own text, so none is borrowed from `other`
+      expect([...reached].filter((form) => !(form in message)), key).toEqual([]);
+      expect(Object.keys(message).filter((form) => !possible.includes(form)), key).toEqual([]);
     }
   });
 
-  it('a count text of every language has a form for each count the language tells apart', () => {
-    for (const lang of LANGUAGES) {
-      const rules = new Intl.PluralRules(lang);
-      const races = CATALOGUES[lang]['calendar.races'];
-      expect(typeof races, lang).toBe('object');
-      for (const n of [0, 1, 2, 5, 22, 25]) {
-        const form = rules.select(n);
-        expect((races as Record<string, string>)[form] ?? (races as { other: string }).other, `${lang} ${n}`).toContain('{count}');
-      }
-    }
+  it('counts 1, 2 and 5 of the calendar in Czech and Polish take three different forms', () => {
+    const count = (lang: (typeof LANGUAGES)[number], n: number) => createI18n(lang, CATALOGUES[lang]).t('calendar.races', { count: n });
+    expect([1, 2, 5].map((n) => count('cs', n))).toEqual(['1 závod', '2 závody', '5 závodů']);
+    expect([1, 2, 5].map((n) => count('pl', n))).toEqual(['1 zawody', '2 zawody', '5 zawodów']);
+    expect([1, 2, 5].map((n) => count('en', n))).toEqual(['1 race', '2 races', '5 races']);
   });
 });

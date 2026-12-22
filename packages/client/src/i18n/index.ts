@@ -5,3 +5,4 @@ export type { Catalogue, I18n, MessageKey, Params, Translate } from './messages'
 export { monthName, weekdayName } from './dates';
 export { LanguageProvider, useLanguage } from './LanguageProvider';
 export { LANGUAGES, LANGUAGE_NAMES, CATALOGUES, chooseLanguage, languageOf, type Language } from './language';
+export { designSystemLabels, DESIGN_SYSTEM_GROUPS, type DesignSystemLabels } from './designSystemLabels';
