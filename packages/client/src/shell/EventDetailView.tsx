@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { memo, useContext, useRef } from 'react';
 import {
   Button,
   Card,
@@ -20,7 +20,7 @@ import type {
 import { useI18n } from '../i18n';
 import { isPerRaceView, type DataView } from '../utils/dataView';
 import { AppShell } from '../components/AppShell';
-import { FrameAgeContext } from '../components/FrameAge';
+import { FrameAgeContext, FrameAgeSourceContext } from '../components/FrameAge';
 import { EventHeader } from '../components/EventHeader';
 import { EventNav } from '../components/EventNav';
 import { ViewBottomBar } from '../components/ViewBottomBar';
@@ -125,7 +125,7 @@ export interface EventDetailViewProps {
 }
 
 /** The event page: presentational, props only. */
-export function EventDetailView({
+function EventDetailViewImpl({
   view,
   onBack,
   onDayChange,
@@ -143,6 +143,7 @@ export function EventDetailView({
   onProgrammeRaceClick,
 }: EventDetailViewProps) {
   const { t } = useI18n();
+  const hasSource = useContext(FrameAgeSourceContext) !== null;
   const headerRef = useRef<HTMLElement>(null);
   const headerCondensed = useCondensedOnScroll(headerRef);
 
@@ -325,6 +326,9 @@ export function EventDetailView({
     </AppShell>
   );
 
-  // The data age is drawn from the context, so the frame that moves it draws that and nothing around it.
-  return <FrameAgeContext.Provider value={view.receivedAt}>{page}</FrameAgeContext.Provider>;
+  // The data age reads the page's source when there is one; the frame time of the view is only for a page without.
+  return <FrameAgeContext.Provider value={hasSource ? null : view.receivedAt}>{page}</FrameAgeContext.Provider>;
 }
+
+/** Drawn again only when the view or a handler changes: a frame that changes nothing the page shows leaves it alone. */
+export const EventDetailView = memo(EventDetailViewImpl);

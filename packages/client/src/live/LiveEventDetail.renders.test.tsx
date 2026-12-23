@@ -35,7 +35,7 @@ vi.mock('../view/selectEventView', async (original) => {
 });
 
 /** How often each counted component of the design system was drawn. */
-const draws = vi.hoisted(() => ({ ResultsTable: 0, ResultsPanel: 0, EventHeader: 0, OnCoursePanel: 0 }));
+const draws = vi.hoisted(() => ({ ResultsTable: 0, ResultsPanel: 0, EventHeader: 0, OnCoursePanel: 0, DataAge: 0, Header: 0 }));
 
 vi.mock('@czechcanoe/rvp-design-system', async (original) => {
   const actual = await original<typeof import('@czechcanoe/rvp-design-system')>();
@@ -52,6 +52,14 @@ vi.mock('@czechcanoe/rvp-design-system', async (original) => {
     EventHeader: (props: Parameters<typeof actual.EventHeader>[0]) => {
       draws.EventHeader += 1;
       return <actual.EventHeader {...props} />;
+    },
+    Header: (props: Parameters<typeof actual.Header>[0]) => {
+      draws.Header += 1;
+      return <actual.Header {...props} />;
+    },
+    DataAge: (props: Parameters<typeof actual.DataAge>[0]) => {
+      draws.DataAge += 1;
+      return <actual.DataAge {...props} />;
     },
     OnCoursePanel: (props: Parameters<typeof actual.OnCoursePanel>[0]) => {
       draws.OnCoursePanel += 1;
@@ -139,6 +147,7 @@ describe('what a busy event page draws again', () => {
     expect(draws.ResultsTable).toBe(0);
     expect(draws.ResultsPanel).toBe(0);
     expect(draws.EventHeader).toBe(0);
+    expect(draws.Header).toBe(0);
     expect(draws.OnCoursePanel).toBeGreaterThan(0);
   });
 
@@ -156,8 +165,18 @@ describe('what a busy event page draws again', () => {
     expect(selected.count).toBe(1);
   });
 
+  it('draws the two data ages at most twice a second for frames ten times a second', () => {
+    const page = mountBusyEvent();
+    page.reset();
+    for (let n = 0; n < 20; n += 1) page.deliver(elsewhere(n));
+    // Twenty frames of 100 ms: two seconds of frames.
+    expect(draws.DataAge).toBeLessThanOrEqual(2 * 2 * 2 + 2);
+  });
+
   it('draws only the on-course panel when a second passes with no frame', () => {
     const page = mountBusyEvent();
+    // The riders' running times are ones the stream delivered, so they tick with the Clock.
+    for (const frame of runningFrames(3)) page.deliver(frame);
     page.reset();
     page.pass(1000);
     expect(draws.OnCoursePanel).toBeGreaterThan(0);
@@ -166,12 +185,15 @@ describe('what a busy event page draws again', () => {
     expect(draws.EventHeader).toBe(0);
   });
 
-  it('draws no table, panel or header for a frame of a class that is not shown', () => {
+  it('draws no table, panel, header or on-course panel for a frame of a class that is not shown', () => {
     const page = mountBusyEvent();
     page.reset();
-    for (let n = 0; n < 12; n += 1) page.deliver(elsewhere(n));
+    // Eight frames of 100 ms: less than the second of the display tick.
+    for (let n = 0; n < 8; n += 1) page.deliver(elsewhere(n));
     expect(draws.ResultsTable).toBe(0);
     expect(draws.ResultsPanel).toBe(0);
     expect(draws.EventHeader).toBe(0);
+    expect(draws.Header).toBe(0);
+    expect(draws.OnCoursePanel).toBe(0);
   });
 });

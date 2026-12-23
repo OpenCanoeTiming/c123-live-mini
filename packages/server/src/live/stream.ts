@@ -19,7 +19,13 @@ export const HEARTBEAT_MS = 15_000
 export const STREAM_CAP_TOTAL = 5000
 // Twice a 300-phone venue: a phone that reconnects opens its new stream before the service has seen the old one close.
 export const STREAM_CAP_PER_ADDRESS = 600
-/** A stream whose unsent bytes pass this, or that stays blocked longer than the time, is dropped. */
+/**
+ * A stream whose unread bytes, counted before a write, pass this, or that stays blocked longer than the time, is dropped. The
+ * backlog is what was already unread before the frame now written, never that frame: a reader is slow when the frames before
+ * have not drained, not because one frame is big (a re-baseline of a Phase of 117 boats and 23 gates is a frame of 325 KiB, 372 KiB
+ * with its unit), so a frame is delivered whatever its size. The cap must carry two such units; a MiB does. What one stream can
+ * hold is this and the one frame being written, about 1.4 MiB; see docs/RUNBOOK.md for what that makes of one address.
+ */
 export const STREAM_MAX_PENDING_BYTES = 1024 * 1024
 export const STREAM_MAX_BLOCKED_MS = 30_000
 /** Seconds a refused client waits before it repeats the handshake. */
@@ -179,8 +185,9 @@ export function serveStream(
   open.end = () => raw.end()
   const write = (message: PublicStreamMessage): void => {
     if (finished) return
-    const ok = raw.write(`data: ${JSON.stringify(message)}\n\n`)
+    // The backlog before this write, not after it: the chunk just handed to the socket counts as unread until it is written.
     if (raw.writableLength > limits.maxPendingBytes) return drop('unsent bytes over the limit')
+    const ok = raw.write(`data: ${JSON.stringify(message)}\n\n`)
     if (!ok && !blocked) {
       blocked = true
       blockTimer = ctx.clock.setTimeout(() => drop('blocked for too long'), limits.maxBlockedMs)

@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { memo, type ReactNode } from 'react';
 import { APP_VERSION } from '../config/version';
 import { Header, PageLayout, type PageLayoutMaxWidth } from '@czechcanoe/rvp-design-system';
 import { useI18n } from '../i18n';
@@ -23,6 +23,21 @@ export interface AppShellProps {
   children: ReactNode;
 }
 
+/** The satellite header: the same for every frame of a page, so it is not drawn with the content around it. */
+const AppHeader = memo(function AppHeader({ maxWidth }: { maxWidth: PageLayoutMaxWidth }) {
+  const branding = brandingOf(useI18n());
+  return (
+    <Header
+      variant="satellite"
+      maxWidth={maxWidth}
+      appName={branding.appName}
+      homeLink={branding.homeLink}
+      homeLinkLabel={branding.homeLinkLabel}
+      actions={<LanguageSwitcher />}
+    />
+  );
+});
+
 /**
  * Page frame of every route. Pages render it themselves (early returns too),
  * so the event page can put its EventHeader into the sticky header area.
@@ -41,19 +56,11 @@ export function AppShell({
   children,
 }: AppShellProps) {
   const i18n = useI18n();
-  const branding = brandingOf(i18n);
   const footer = <>{i18n.t('app.footer', { version: APP_VERSION })}</>;
   const pageClass = [styles.page, stickyHeader && styles.withStickyHeader].filter(Boolean).join(' ');
   return (
     <div className={styles.shell}>
-      <Header
-        variant="satellite"
-        maxWidth={maxWidth}
-        appName={branding.appName}
-        homeLink={branding.homeLink}
-        homeLinkLabel={branding.homeLinkLabel}
-        actions={<LanguageSwitcher />}
-      />
+      <AppHeader maxWidth={maxWidth} />
       <PageLayout
         variant="tribuna"
         maxWidth={maxWidth}

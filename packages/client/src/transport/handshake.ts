@@ -125,6 +125,9 @@ type Attempt = {
   frameHandle: ClockHandle | null;
   /** The same, for a page whose frames are paused (a tab in the background): the queue stays short. */
   frameTimer: ClockHandle | null;
+  /** What publishes the batch that waits, and when the fallback is due for it. */
+  publish: (() => void) | null;
+  frameDue: number;
   started: boolean;
   hydrated: boolean;
 };
@@ -184,9 +187,7 @@ export function createTransport(options: TransportOptions): Transport {
   /** Applies what the stream delivered and the page has not been given yet. */
   function flush(s: Session, a: Attempt) {
     if (a.frameHandle !== null) clock.cancelFrame(a.frameHandle);
-    if (a.frameTimer !== null) clock.clearTimeout(a.frameTimer);
     a.frameHandle = null;
-    a.frameTimer = null;
     if (a.queue.length > 0) {
       const queued = a.queue;
       a.queue = [];
@@ -316,7 +317,25 @@ export function createTransport(options: TransportOptions): Transport {
       if (state.status === 'live') set({ ...state, lastFrameAt: s.lastFrameAt ?? clock.now() });
     };
     a.frameHandle = clock.requestFrame(publish);
-    a.frameTimer = clock.setTimeout(publish, FRAME_PAUSED_MS);
+    a.publish = publish;
+    a.frameDue = clock.now() + FRAME_PAUSED_MS;
+    if (a.frameTimer === null) armFallback(a, FRAME_PAUSED_MS);
+  }
+
+  /**
+   * The fallback for a tab whose animation frames do not come. One timer runs for the batch that
+   * is waiting; when an animation frame has served the batch it is left running, and it then
+   * serves the next batch at that batch's own due time, so frames at ten a second cost a timer
+   * per fallback interval and not one for each batch.
+   */
+  function armFallback(a: Attempt, ms: number) {
+    a.frameTimer = clock.setTimeout(() => {
+      a.frameTimer = null;
+      if (a.frameHandle === null || a.publish === null) return;
+      const left = a.frameDue - clock.now();
+      if (left > 0) armFallback(a, left);
+      else a.publish();
+    }, ms);
   }
 
   function connect(s: Session) {
@@ -333,6 +352,8 @@ export function createTransport(options: TransportOptions): Transport {
       queue: [],
       frameHandle: null,
       frameTimer: null,
+      publish: null,
+      frameDue: 0,
       started: false,
       hydrated: false,
     };

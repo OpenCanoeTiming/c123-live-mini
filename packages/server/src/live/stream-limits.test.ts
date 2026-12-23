@@ -122,6 +122,10 @@ describe('the default caps', () => {
     for (let i = 0; i < 600; i += 1) expect(typeof reserveStream(ctx, 'e1', 'venue')).toBe('object')
     expect(openStreamCount(ctx)).toBe(600)
   })
+
+  it('leave room as backlog for two of the largest recorded re-baselines (372 KiB each), so a healthy reader is never dropped for a big unit', () => {
+    expect(DEFAULT_STREAM_LIMITS.maxPendingBytes).toBeGreaterThanOrEqual(2 * 372 * 1024)
+  })
 })
 
 function fakeSocket(options: { writeResult: () => boolean } = { writeResult: () => true }) {
@@ -194,6 +198,24 @@ describe('a slow reader', () => {
     ctx.bus.publish('e1', message(99) as never)
     expect(written.length).toBe(writes)
     expect(logs).toHaveLength(1)
+  })
+
+  it('is not dropped for one frame bigger than the cap when nothing before it is unread: a frame is delivered whatever its size', () => {
+    const { socket, written } = fakeSocket({ writeResult: () => false })
+    const { ctx, logs } = serve(socket, { ...LIMITS, maxPendingBytes: 100 })
+    ctx.bus.publish('e1', { seq: 1, type: 'attempt.deleted', attemptId: 'x'.repeat(10_000) } as never)
+    expect(seqs(written)).toEqual([1])
+    expect(socket.destroyed).toBe(false)
+    expect(logs).toHaveLength(0)
+  })
+
+  it('is dropped at the next write when the frame before it, however big, is still unread', () => {
+    const { socket, written } = fakeSocket({ writeResult: () => false })
+    const { ctx } = serve(socket, { ...LIMITS, maxPendingBytes: 100 })
+    ctx.bus.publish('e1', { seq: 1, type: 'attempt.deleted', attemptId: 'x'.repeat(10_000) } as never)
+    ctx.bus.publish('e1', message(2) as never)
+    expect(socket.destroyed).toBe(true)
+    expect(seqs(written)).toEqual([1])
   })
 
   it('stays when it drains before the limits, and later messages arrive in seq order', () => {
