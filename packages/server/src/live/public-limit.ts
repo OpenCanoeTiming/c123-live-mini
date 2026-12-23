@@ -10,7 +10,7 @@ import type { LiveContext } from './plugin.js'
  * One handshake of the client is 55 reads, and a venue's visitors share one address. After a restart of
  * the service 300 phones need about 16,500 reads at once; the burst carries that with 3,500 to spare for
  * retries and the calendar's re-reads. A burst that is too small does harm, not good: a refused handshake
- * wastes the reads it had made and the phones retry, which measured 55 to 186 s for 100 phones and no
+ * wastes the reads it had made and the phones retry, which measured 59 to 74 s for 100 phones and no
  * convergence for 300 (scripts/crowd-check.mjs). The refill is what one address may keep up: a third of the
  * 1,000 reads a second the service serves on a Raspberry Pi core, so one address that hammers cannot take
  * the whole service after its burst, and a spent burst is back in about a minute.
