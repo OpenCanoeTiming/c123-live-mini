@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import {
-  RECONNECT_BACKOFF_MS, RETRY_AFTER_CAP_MS, createRecorder, handshakeReads, parseArgs, runClient, summarise, waitAfterFailure, UsageError,
+  RECONNECT_BACKOFF_MS, RETRY_AFTER_CAP_MS, createRecorder, latencies, handshakeReads, parseArgs, runClient, summarise, waitAfterFailure, UsageError,
 } from './crowd-check-core.mjs'
 
 // The crowd check runs N simulated pages behind one address against a local service. Its logic is held here without the load:
@@ -191,5 +191,34 @@ describe('the arguments', () => {
     expect(() => parseArgs(['--waits', 'quick'])).toThrow(UsageError)
     expect(() => parseArgs(['--scenarios', 'weekend'])).toThrow(UsageError)
     expect(() => parseArgs(['--nope'])).toThrow(UsageError)
+  })
+})
+
+describe('the ingest probe: timing data must keep coming in while the crowd is served', () => {
+  it('gives the count, the median, the 99th percentile and the slowest of the delays', () => {
+    const delays = Array.from({ length: 100 }, (_, i) => i + 1)
+    expect(latencies(delays)).toEqual({ count: 100, p50: 50, p99: 99, max: 100 })
+  })
+
+  it('has nothing to give when no probe was sent', () => {
+    expect(latencies([])).toEqual({ count: 0, p50: null, p99: null, max: null })
+  })
+
+  it('reports the probes sent from the start of the situation, and those the service refused', () => {
+    const r = createRecorder()
+    r.probe(500, 3, 200) // before the situation: the idle baseline, not part of it
+    r.probe(10_100, 40, 200)
+    r.probe(10_300, 900, 200)
+    r.probe(10_500, 5, 429)
+    r.live('a', 12_000)
+    const s = summarise(r.data(), { clients: 1, from: 10_000 })
+    expect(s.ingest).toEqual({ count: 3, p50: 40, p99: 900, max: 900, refused: 1 })
+    const idle = summarise(r.data(), { clients: 1, from: 0, until: 10_000 })
+    expect(idle.ingest).toMatchObject({ count: 1, max: 3 })
+  })
+
+  it('is asked for with --probe', () => {
+    expect(parseArgs([]).probe).toBe(false)
+    expect(parseArgs(['--probe']).probe).toBe(true)
   })
 })
