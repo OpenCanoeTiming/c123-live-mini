@@ -57,9 +57,9 @@ React and Vite with `@czechcanoe/rvp-design-system` in its satellite variant; wo
 
 | Part | Folder | Does |
 |---|---|---|
-| Transport | `src/transport` | `api.ts`: the public reads over an injected `fetch`, branching on `error.code` only; `handshake.ts`: open the stream, buffer by `seq`, read the snapshots, discard what they already hold, apply the rest; `liveness.ts`: two missed heartbeats mark the display stale and repeat the handshake |
-| Store | `src/store` | The event's resources as delivered: per-field deltas, whole replaces of Standings, Courses and the on-course set, `scope.replaced`, `attempt.deleted` and `phase.deleted` |
-| View-models | `src/view` | Pure selectors from the store to what the page shows: calendar, navigation and programme, results and start lists, on course with the running time, favourites. Labels by lookup, ranks only as delivered. The display-lifetime policy is `livePolicy.ts` |
+| Transport | `src/transport` | `api.ts`: the public reads over an injected `fetch`, branching on `error.code` only; `handshake.ts`: open the stream, buffer by `seq`, read the event and the on-course set, discard what they already hold, apply the rest, and read a class or a Phase when the page asks for it (`want`), merging the frames that arrived meanwhile; `liveness.ts`: two missed heartbeats mark the display stale and repeat the handshake |
+| Store | `src/store` | The event's resources as delivered, those of a class or Phase once read (a message for one not read, and not held, is not applied: the read made later shows it): per-field deltas, whole replaces of Standings, Courses and the on-course set, `scope.replaced`, `attempt.deleted` and `phase.deleted` |
+| View-models | `src/view` | Pure selectors from the store to what the page shows (`needs.ts` says what the open view needs of the event, and so what is read): calendar, navigation and programme, results and start lists, on course with the running time, favourites. Labels by lookup, ranks only as delivered. The display-lifetime policy is `livePolicy.ts` |
 | Pages | `src/live` (containers), `src/shell` and `src/components` (presentation) | The calendar and the event page; the containers wire store and view-models, the shells and components render view types and never reach the wire |
 | Fixtures | `src/fixture` | The tier-3 harness and the bundled synthetic fixtures; `?source=fixture&fixture=<name>` plays one into the page |
 | Clock | `src/clock.ts` | The one production `Clock`; every timer of the client goes through it |

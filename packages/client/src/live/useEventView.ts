@@ -22,6 +22,7 @@ import { keepIdentity } from '../view/keepIdentity';
 import { useI18n } from '../i18n';
 import { brandingOf } from '../config/branding';
 import { favouriteEntry } from '../view/favourites';
+import { neededScopes, satisfied } from '../view/needs';
 import { TICK_MS } from '../view/livePolicy';
 import { useFavourites } from './useFavourites';
 
@@ -65,7 +66,17 @@ export function useEventView(
   }, [book, store]);
   const state = useSyncExternalStore(store.subscribe, store.getState);
   const receipts = book.observe(state);
-  const favourites = useFavourites(eventId, state);
+
+  // What the open view needs is read when it is missing: the first view before the page is drawn
+  // (the page's loading state), a race opened later behind its own loading state.
+  const needs = useMemo(() => neededScopes(state, raceId ?? null), [state, raceId]);
+  const read = satisfied(state, needs);
+  const [drawn, setDrawn] = useState<string | null>(null);
+  if (read && state.eventId === eventId && state.event !== null && drawn !== eventId) setDrawn(eventId);
+  const firstView = drawn !== eventId;
+  useEffect(() => transport.want(needs), [transport, needs]);
+  const loading = read ? undefined : firstView ? 'page' : 'race';
+  const favourites = useFavourites(eventId, state, !firstView);
 
   // The display-lifetime rules are re-evaluated on a Clock tick while anyone is listed.
   const [, setTick] = useState(0);
@@ -129,9 +140,10 @@ export function useEventView(
         table,
         favourites: { isFavorite: favourites.isFavorite, count: favourites.count },
         calendarEntry,
+        loading,
         i18n,
       }),
-    [eventId, raceId, raceMissing, state, connection, dataView, onCourseOpen, table, favourites.isFavorite, favourites.count, calendarEntry, i18n],
+    [eventId, raceId, raceMissing, state, connection, dataView, onCourseOpen, table, favourites.isFavorite, favourites.count, calendarEntry, loading, i18n],
   );
   const built = useMemo<EventDetailViewModel>(
     () =>

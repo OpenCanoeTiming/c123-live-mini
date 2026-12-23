@@ -15,6 +15,7 @@ import type { OnCourseRiderView } from './types';
 import { classLabel, phaseLabel } from './labels';
 import { entryOf } from './results';
 import { gatesOf } from './runDetail';
+import { onCourseAttempts } from './needs';
 import { shownRunning, type RunningReceipts } from './runningTime';
 
 export type OnCourseInput = {
@@ -102,9 +103,7 @@ function rider(input: OnCourseInput, a: Attempt, status: AttemptStatus): OnCours
 
 export function selectOnCourse(input: OnCourseInput): OnCourseSelection {
   const { state } = input;
-  const listed = state.onCourse.attemptIds
-    .map((id) => state.attempts.get(id))
-    .filter((a): a is Attempt => a !== undefined && a.status.state === 'known' && !NOT_LISTED.has(a.status.value));
+  const listed = onCourseAttempts(state).filter((a) => a.status.state === 'known' && !NOT_LISTED.has(a.status.value));
   if (listed.length === 0) return { riders: [], asOf: state.onCourse.asOf, started: 0 };
 
   const first = listed[0]!;

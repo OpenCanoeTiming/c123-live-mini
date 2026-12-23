@@ -43,7 +43,7 @@ function shown(state: Structure, p: LivePhase): boolean {
 }
 
 /** The Phases listed as rounds, in programme order (a round without one last). */
-function listedPhases(state: Structure): LivePhase[] {
+export function listedPhases(state: Structure): LivePhase[] {
   return [...state.phases.values()]
     .filter((p) => shown(state, p))
     .map((p, i) => ({ p, i }))
@@ -90,12 +90,10 @@ function scopePhaseId(scope: PublicStanding['scope']): string {
 }
 
 /**
- * Which race is open (CO L73, L111): the race of the address (the spectator's
- * choice); else the round of the first on-course Attempt; else the round whose
- * Standing changed last (`asOf`); else the first round. A race of the address
- * that does not exist, or no longer does, falls back to that default.
+ * The race the address names, else the round of the first on-course Attempt the store holds; `null`
+ * when neither says (then the Standings do, which a page may not have read yet).
  */
-export function openPhase(state: EventState, addressPhaseId: string | null): string | null {
+export function openWithoutStandings(state: EventState, addressPhaseId: string | null): string | null {
   if (addressPhaseId !== null) {
     const chosen = roundOf(state, addressPhaseId);
     if (chosen) return chosen;
@@ -105,6 +103,18 @@ export function openPhase(state: EventState, addressPhaseId: string | null): str
     const round = attempt ? roundOf(state, attempt.phaseId) : null;
     if (round) return round;
   }
+  return null;
+}
+
+/**
+ * Which race is open (CO L73, L111): the race of the address (the spectator's
+ * choice); else the round of the first on-course Attempt; else the round whose
+ * Standing changed last (`asOf`); else the first round. A race of the address
+ * that does not exist, or no longer does, falls back to that default.
+ */
+export function openPhase(state: EventState, addressPhaseId: string | null): string | null {
+  const named = openWithoutStandings(state, addressPhaseId);
+  if (named !== null) return named;
   const latest = [...state.standings.values()].sort((a, b) => Date.parse(b.asOf) - Date.parse(a.asOf));
   for (const s of latest) {
     const round = roundOf(state, scopePhaseId(s.scope));
