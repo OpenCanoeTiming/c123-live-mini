@@ -159,7 +159,8 @@ async function scenario(name, clients, o, dir, run) {
     )
     let from = started
     if (name === 'restart') {
-      await untilLive(recorder, clients, from, Date.now() + o.timeout * 1000)
+      // Connecting before the restart runs without a read limit and is not what is measured: it gets time enough on a busy machine.
+      await untilLive(recorder, clients, from, Date.now() + Math.max(o.timeout, 240) * 1000)
       if (new Set(recorder.data().live.map(([id]) => id)).size < clients) throw new Error('the clients did not all connect before the restart')
       const killedAt = Date.now()
       await stopService(service)
