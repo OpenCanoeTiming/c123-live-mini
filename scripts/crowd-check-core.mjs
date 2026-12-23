@@ -337,6 +337,17 @@ export async function runClient({ id, eventId, race = null, fetch, wait, timer, 
   await Promise.all([handshakes(), calendar()])
 }
 
+/** The share of the time between two readings of /proc/stat (Linux) that no process used, in percent; null when no time passed. */
+export function idlePercent(before, after) {
+  const read = (text) => {
+    const fields = text.split('\n')[0].trim().split(/\s+/).slice(1).map(Number)
+    return { idle: fields[3] + (fields[4] ?? 0), total: fields.reduce((a, b) => a + b, 0) }
+  }
+  const a = read(before)
+  const b = read(after)
+  return b.total === a.total ? null : Math.round(((b.idle - a.idle) / (b.total - a.total)) * 100)
+}
+
 /** The time a restart took: the service down until it listened again, and of that its own start-up. */
 export function restartTimes({ killedAt, spawnedAt, listeningAt }) {
   return { downMs: listeningAt - killedAt, startupMs: listeningAt - spawnedAt }
@@ -358,6 +369,7 @@ export function aggregate(runs) {
     networkFailures: rangeOf(runs.map((r) => r.networkFailures)),
     peakReadsPerSecond: rangeOf(runs.map((r) => r.peakReadsPerSecond)),
     serverCpuSeconds: rangeOf(runs.map((r) => r.serverCpuSeconds)),
+    startIdlePercent: rangeOf(runs.map((r) => r.startIdlePercent)),
     ingestP50: rangeOf(runs.map((r) => r.ingest?.p50)),
     ingestP99: rangeOf(runs.map((r) => r.ingest?.p99)),
     ingestMax: rangeOf(runs.map((r) => r.ingest?.max)),

@@ -25,7 +25,7 @@ import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { UsageError, aggregate, createRecorder, parseArgs, restartTimes, runClient, summarise } from './crowd-check-core.mjs'
+import { UsageError, aggregate, createRecorder, idlePercent, parseArgs, restartTimes, runClient, summarise } from './crowd-check-core.mjs'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const MASTER = 'crowd-check-master'
@@ -136,6 +136,10 @@ async function untilLive(recorder, clients, from, deadline) {
 }
 
 async function scenario(name, clients, o, dir, run) {
+  // How idle the machine was just before this run: a run on a busy machine shows in the range of its case.
+  const statBefore = await readFile('/proc/stat', 'utf8')
+  await sleep(2_000)
+  const startIdlePercent = idlePercent(statBefore, await readFile('/proc/stat', 'utf8'))
   const port = await freePort()
   const base = `http://127.0.0.1:${port}`
   const dbPath = join(dir, `${name}-${clients}-${run}.db`)
@@ -178,7 +182,7 @@ async function scenario(name, clients, o, dir, run) {
     const idle = summarise(recorder.data(), { clients, from: 0, until: started }).ingest
     stop.abort()
     await Promise.allSettled(pages)
-    return { scenario: name, clients, waits: o.waits, ...summary, idleIngest: idle, serverCpuSeconds, restart }
+    return { scenario: name, clients, waits: o.waits, ...summary, idleIngest: idle, serverCpuSeconds, restart, startIdlePercent }
   } finally {
     stop.abort()
     await stopProbe()
@@ -205,15 +209,15 @@ const msOf = (v) => `${v} ms`
 function table(cases, o) {
   const probed = cases.some((c) => c.runs.some((r) => r.ingest?.count > 0))
   const lines = [
-    `| situation | clients | runs | not converged | all live after | median | refused reads | no answer | peak reads/s | server CPU |${probed ? ' ingest delay p50 / p99 / max |' : ''} service down / start-up |`,
-    `|---|---|---|---|---|---|---|---|---|---|${probed ? '---|' : ''}---|`,
+    `| situation | clients | runs | not converged | all live after | median | refused reads | no answer | peak reads/s | server CPU | idle at start |${probed ? ' ingest delay p50 / p99 / max |' : ''} service down / start-up |`,
+    `|---|---|---|---|---|---|---|---|---|---|---|${probed ? '---|' : ''}---|`,
   ]
   for (const c of cases) {
     const g = c.range
     const down = c.runs.map((r) => r.restart).filter(Boolean)
     const downText = down.length === 0 ? '-' : `${span(rangeOfNumbers(down.map((d) => d.downMs)), seconds)} / ${span(rangeOfNumbers(down.map((d) => d.startupMs)), seconds)}`
     lines.push(
-      `| ${c.scenario} (${c.waits}) | ${c.clients} | ${g.runs} | ${g.notConverged} | ${span(g.allLiveAfterMs, seconds)} | ${span(g.medianLiveAfterMs, seconds)} | ${span(g.refusedReads, plain)} | ${span(g.networkFailures, plain)} | ${span(g.peakReadsPerSecond, plain)} | ${span(g.serverCpuSeconds, (v) => `${v} s`)} |` +
+      `| ${c.scenario} (${c.waits}) | ${c.clients} | ${g.runs} | ${g.notConverged} | ${span(g.allLiveAfterMs, seconds)} | ${span(g.medianLiveAfterMs, seconds)} | ${span(g.refusedReads, plain)} | ${span(g.networkFailures, plain)} | ${span(g.peakReadsPerSecond, plain)} | ${span(g.serverCpuSeconds, (v) => `${v} s`)} | ${span(g.startIdlePercent, (v) => `${v} %`)} |` +
         (probed ? ` ${span(g.ingestP50, msOf)} / ${span(g.ingestP99, msOf)} / ${span(g.ingestMax, msOf)} |` : '') +
         ` ${downText} |`,
     )
