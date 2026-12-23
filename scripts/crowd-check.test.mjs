@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import {
-  CALENDAR_PERIOD_MS, CALENDAR_REFUSED_SPREAD, CALENDAR_RETRY_AFTER_CAP_MS, PROBE_LIMIT_MS, READ_LIMIT_MS, RECONNECT_BACKOFF_MS, RETRY_AFTER_CAP_MS, SILENCE_LIMIT_MS, aggregate, createRecorder, latencies, restartTimes, firstReads, parseArgs, runClient, summarise, viewReads, waitAfterFailure, UsageError,
+  CALENDAR_PERIOD_MS, CALENDAR_REFUSED_SPREAD, CALENDAR_RETRY_AFTER_CAP_MS, PROBE_LIMIT_MS, READ_LIMIT_MS, RECONNECT_BACKOFF_MS, RETRY_AFTER_CAP_MS, SILENCE_LIMIT_MS, aggregate, createRecorder, idlePercent, latencies, restartTimes, firstReads, parseArgs, runClient, summarise, viewReads, waitAfterFailure, UsageError,
 } from './crowd-check-core.mjs'
 
 // The crowd check runs N simulated pages behind one address against a local service. Its logic is held here without the load:
@@ -404,6 +404,23 @@ describe('what is counted besides refusals', () => {
       ingest: { p50: 5, p99: 50, max } })
     const a = aggregate([run(8_000, 0, 200), run(12_000, 3, 900), run(null, 70, 7_000)])
     expect(a).toMatchObject({ runs: 3, notConverged: 1, allLiveAfterMs: { min: 8_000, max: 12_000 }, refusedReads: { min: 0, max: 70 }, ingestMax: { min: 200, max: 7_000 } })
+  })
+})
+
+describe('the idle time of the machine', () => {
+  const stat = (user, system, idle, iowait) => `cpu  ${user} 0 ${system} ${idle} ${iowait} 0 0 0 0 0\ncpu0 1 0 1 1 0 0 0 0 0 0\nintr 5\n`
+
+  it('is the share of the time between two samples of /proc/stat that no process used, waiting for input included', () => {
+    expect(idlePercent(stat(100, 100, 800, 0), stat(150, 150, 900, 50))).toBe(60)
+  })
+
+  it('has nothing to say when no time passed between the samples', () => {
+    expect(idlePercent(stat(1, 1, 1, 1), stat(1, 1, 1, 1))).toBeNull()
+  })
+
+  it('is given as a range over the runs of a case, so a run on a busy machine shows', () => {
+    const run = (idle) => ({ allLiveAfterMs: 1_000, startIdlePercent: idle, ingest: {} })
+    expect(aggregate([run(98), run(39), run(71)]).startIdlePercent).toEqual({ min: 39, max: 98 })
   })
 })
 
