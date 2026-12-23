@@ -1,16 +1,16 @@
 #!/usr/bin/env node
 // Measures what a crowd behind ONE address does to the public site: N simulated pages (each does what a page does: opens the stream,
-// reads the event, then the entries and standings of every class, the Attempts of every Phase and the on-course set, then holds the stream)
+// reads the event and the on-course set, then what the open view shows, then holds the stream)
 // against a local service started by this script, in two situations: a cold start, and a service restart with every client connected.
 //   node scripts/crowd-check.mjs [--clients 100,300] [--scenarios cold,restart] [--waits plain|spread] [--classes 12] [--phases 29]
-//     [--down 3] [--timeout 240] [--runs 1] [--probe] [--json]
+//     [--race P0] [--down 3] [--timeout 240] [--runs 1] [--probe] [--json]
 // --waits plain is the client's wait rule without a random spread, spread is the client with it (the logic is in crowd-check-core.mjs).
 // The service takes its limits from the environment as in production (PUBLIC_RATE_BURST, PUBLIC_RATE_PER_SECOND, STREAM_CAP_PER_ADDRESS,
-// STREAM_CAP_TOTAL), so a different setting is tried by exporting it; the default of one page load is 55 reads (12 classes, 29 Phases).
+// STREAM_CAP_TOTAL), so a different setting is tried by exporting it; one page load of the seeded event (12 classes, 29 Phases, nobody on course, no race named) is 16 reads.
 // All clients come from 127.0.0.1, which is one address (TRUST_PROXY_HOPS is 0 here). Reported per situation: reads and streams refused
 // with 429, the time until every client is live (also the first, the median and the 90th percentile), the peak reads in one second.
-// --runs repeats each case and reports the range of every number: one run of the same case has taken 56 s and 186 s. One handshake is
-// 2 + 2 * classes + phases reads (12 classes and 29 Phases, 55 reads, is the larger event; 5 classes and 20 Phases, 32 reads, a spring race),
+// --runs repeats each case and reports the range of every number: one run of the same case has taken 56 s and 186 s. A page opened on
+// no race reads 2 + one standings read per class + 1 entries + 1 or 2 Attempts when nobody is on course (--race: 5), as the client does,
 // and each page also reads the calendar on open and every 60 s, with the client's time limits (reads 20 s, 30 s of silence).
 // --probe sends one idempotent ingest request every 200 ms (the event's first class, unchanged) and reports its delay during the
 // situation and in the idle second before it, since reads and ingest share one synchronous SQLite connection.
@@ -92,7 +92,7 @@ async function call(base, method, path, headers, body) {
   return res.json()
 }
 
-/** An event with `classes` classes and `phases` Phases, so one handshake is 1 + 2 * classes + phases + 1 reads. */
+/** An event with `classes` classes and `phases` Phases, so a page of it reads the event, the on-course set, a standing for each class and the entries and Attempts of the round that opens. */
 async function seed(base, { classes, phases }) {
   const created = await call(base, 'POST', '/admin/v1/events', { 'x-master-key': MASTER }, { organiserName: 'Crowd Check', name: 'Crowd check' })
   const key = { 'x-api-key': created.key.apiKey }
@@ -155,7 +155,7 @@ async function scenario(name, clients, o, dir, run) {
     }
     const started = Date.now()
     const pages = Array.from({ length: clients }, (_, i) =>
-      runClient({ id: `c${i}`, eventId, fetch: fetchOf, wait: abortableWait, timer: abortableTimer, rule: o.waits, random: Math.random, now: Date.now, record: recorder, signal: stop.signal }),
+      runClient({ id: `c${i}`, eventId, race: o.race, fetch: fetchOf, wait: abortableWait, timer: abortableTimer, rule: o.waits, random: Math.random, now: Date.now, record: recorder, signal: stop.signal }),
     )
     let from = started
     if (name === 'restart') {
