@@ -307,6 +307,39 @@ describe('public stream', () => {
     }
   })
 
+  describe('a re-baseline of a large Phase', () => {
+    const BOATS = 117
+    const GATES = 23
+    /** An Attempt as the recorded race of 2026-09-19 carries it: every gate with the penalties of the crew, the splits, the faults. */
+    const boat = (i: number): AttemptPut & { bib: string } => ({
+      bib: String(i + 1),
+      entry: known({ entryId: `e${i + 1}` }),
+      run: known(1),
+      startOrder: known(i + 1),
+      status: known('finished'),
+      outcome: known({ kind: 'duration', runSeconds: 88 + i / 10, penaltySeconds: 2, totalSeconds: 90 + i / 10 }),
+      gates: known(Array.from({ length: GATES }, (_, g) => ({ number: g + 1, penalty: g % 7 === 0 ? 2 : 0, memberPenalties: [0, g % 7 === 0 ? 2 : 0] }))),
+      splits: known(Array.from({ length: GATES }, (_, g) => ({ number: g + 1, elapsedSeconds: 3.5 + g * 3.7 }))),
+      faults: known({ count: 3, gates: ['2', '9', '16'], lastCleanSlot: 1 }),
+      placement: known({ rank: i + 1, order: i + 1 }),
+      courseOrder: known(i + 1),
+    })
+
+    it('reaches a reader that takes everything, whole, and keeps it: a big frame is not a slow reader', async () => {
+      await pushed(put(event.key, 'classes/K1M', classBody()))
+      await pushed(put(event.key, 'phases/K1M_BR1', phaseBody()))
+      for (let i = 0; i < BOATS; i += 1) await pushed(put(event.key, `entries/e${i + 1}`, entryBody({ displayName: `BOAT ${i + 1}` })))
+      const s = await stream(event.eventId)
+      await pushed(put(event.key, 'phases/K1M_BR1/attempts', { attempts: Array.from({ length: BOATS }, (_, i) => boat(i)) }))
+      const replaced = await s.until((m) => m.type === 'scope.replaced', true)
+      expect(replaced.type === 'scope.replaced' && replaced.attempts).toHaveLength(BOATS)
+      // The frame is bigger than the cap a reader may leave unread, which is the point of the case.
+      expect(JSON.stringify(replaced).length).toBeGreaterThan(256 * 1024)
+      clock.advance(HEARTBEAT_MS)
+      await s.until((m) => m.type === 'heartbeat', true)
+    })
+  })
+
   describe('heartbeat', () => {
     it('sends a heartbeat within every 15 s of Clock time, with asOfSeq and serverTime and no seq', async () => {
       const s = await stream(event.eventId)

@@ -337,6 +337,30 @@ export async function runClient({ id, eventId, race = null, fetch, wait, timer, 
   await Promise.all([handshakes(), calendar()])
 }
 
+/** The share of the time between two readings of /proc/stat (Linux) that no process used, in percent; null when no time passed. */
+export function idlePercent(before, after) {
+  const read = (text) => {
+    const fields = text.split('\n')[0].trim().split(/\s+/).slice(1).map(Number)
+    return { idle: fields[3] + (fields[4] ?? 0), total: fields.reduce((a, b) => a + b, 0) }
+  }
+  const a = read(before)
+  const b = read(after)
+  return b.total === a.total ? null : Math.round(((b.idle - a.idle) / (b.total - a.total)) * 100)
+}
+
+/**
+ * Takes `sample()` (the idle percent of the machine just now) until it is at least `minIdle`, at most `tries` times; resolves with the
+ * last idle, how many samples it took and whether the machine got quiet enough. A run that starts anyway shows its idle in the range.
+ */
+export async function untilIdle(sample, minIdle, tries) {
+  let idle = null
+  for (let samples = 1; samples <= tries; samples += 1) {
+    idle = await sample()
+    if (idle !== null && idle >= minIdle) return { idle, samples, reached: true }
+  }
+  return { idle, samples: tries, reached: false }
+}
+
 /** The time a restart took: the service down until it listened again, and of that its own start-up. */
 export function restartTimes({ killedAt, spawnedAt, listeningAt }) {
   return { downMs: listeningAt - killedAt, startupMs: listeningAt - spawnedAt }
@@ -358,6 +382,7 @@ export function aggregate(runs) {
     networkFailures: rangeOf(runs.map((r) => r.networkFailures)),
     peakReadsPerSecond: rangeOf(runs.map((r) => r.peakReadsPerSecond)),
     serverCpuSeconds: rangeOf(runs.map((r) => r.serverCpuSeconds)),
+    startIdlePercent: rangeOf(runs.map((r) => r.startIdlePercent)),
     ingestP50: rangeOf(runs.map((r) => r.ingest?.p50)),
     ingestP99: rangeOf(runs.map((r) => r.ingest?.p99)),
     ingestMax: rangeOf(runs.map((r) => r.ingest?.max)),
@@ -367,7 +392,7 @@ export function aggregate(runs) {
 const SCENARIOS = ['cold', 'restart']
 
 export function parseArgs(argv) {
-  const o = { clients: [100, 300], scenarios: [...SCENARIOS], waits: 'plain', classes: 12, phases: 29, down: 3, timeout: 240, json: false, probe: false, runs: 1, race: null }
+  const o = { clients: [100, 300], scenarios: [...SCENARIOS], waits: 'plain', classes: 12, phases: 29, down: 3, timeout: 240, json: false, probe: false, runs: 1, minIdle: 0, race: null }
   const list = (v) => v.split(',').map((x) => x.trim()).filter(Boolean)
   for (let i = 0; i < argv.length; i += 1) {
     const a = argv[i]
@@ -383,12 +408,14 @@ export function parseArgs(argv) {
     else if (a === '--probe') o.probe = true
     else if (a === '--runs') o.runs = Number(next())
     else if (a === '--race') o.race = next()
+    else if (a === '--min-idle') o.minIdle = Number(next())
     else throw new UsageError(`unknown argument ${a}`)
   }
   if (o.clients.length === 0 || o.clients.some((n) => !(n >= 1))) throw new UsageError('--clients is a list of positive numbers')
   if (o.scenarios.length === 0 || o.scenarios.some((s) => !SCENARIOS.includes(s))) throw new UsageError(`--scenarios is a list of ${SCENARIOS.join(', ')}`)
   if (o.waits !== 'plain' && o.waits !== 'spread') throw new UsageError('--waits is plain or spread')
   for (const k of ['classes', 'phases', 'timeout']) if (!(o[k] >= 1)) throw new UsageError(`--${k} must be a positive number`)
+  if (!(o.minIdle >= 0 && o.minIdle <= 100)) throw new UsageError('--min-idle is a percent from 0 to 100')
   if (!(o.runs >= 1)) throw new UsageError('--runs must be a positive number')
   if (!(o.down >= 0)) throw new UsageError('--down must be zero or more seconds')
   return o
