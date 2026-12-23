@@ -25,6 +25,7 @@ import { isLoaded, type EventStore, type HydrationBodies, type ScopeBodies } fro
 import type { Needs } from '../view/needs';
 import { createPublicApi, type FetchLike, type ReadResult } from './api';
 import { backoffDelay, watchLiveness, type Liveness } from './liveness';
+import { noteArrival } from '../store/arrival';
 import { FRAME_STEP_MS, HIDDEN_STEP_MS, PROBE_TIMEOUT_MS } from '../view/livePolicy';
 import { parseFrame, streamPath, type EventSourceLike, type OpenStream } from './stream';
 
@@ -123,6 +124,10 @@ type Attempt = {
   queue: StateMessage[];
   /** The timer of the step that applies the queue and publishes the data age; `null` when none is waiting. */
   stepTimer: ClockHandle | null;
+  /** Applies what waits and publishes the data age; set while a step is running. */
+  publish: (() => void) | null;
+  /** Stops listening for the page becoming visible. */
+  dropVisible: () => void;
   started: boolean;
   hydrated: boolean;
 };
@@ -205,6 +210,7 @@ export function createTransport(options: TransportOptions): Transport {
     stream.close();
     abort.abort();
     liveness.stop();
+    attempt.dropVisible();
     attempt = null;
   }
 
@@ -307,11 +313,13 @@ export function createTransport(options: TransportOptions): Transport {
     }
     if (a.stepTimer !== null) return;
     const hidden = typeof document !== 'undefined' && document.visibilityState === 'hidden';
-    a.stepTimer = clock.setTimeout(() => {
+    a.publish = () => {
       a.stepTimer = null;
+      a.publish = null;
       flush(s, a);
       if (state.status === 'live') set({ ...state, lastFrameAt: s.lastFrameAt ?? clock.now() });
-    }, hidden ? HIDDEN_STEP_MS : FRAME_STEP_MS);
+    };
+    a.stepTimer = clock.setTimeout(a.publish, hidden ? HIDDEN_STEP_MS : FRAME_STEP_MS);
   }
 
   function connect(s: Session) {
@@ -327,10 +335,22 @@ export function createTransport(options: TransportOptions): Transport {
       buffer: [],
       queue: [],
       stepTimer: null,
+      publish: null,
+      dropVisible: () => {},
       started: false,
       hydrated: false,
     };
     attempt = a;
+    // A tab that becomes visible during a long hidden step is told at once, not at the end of it.
+    if (typeof document !== 'undefined') {
+      const onVisible = () => {
+        if (document.visibilityState !== 'visible' || a.stepTimer === null || a.publish === null) return;
+        clock.clearTimeout(a.stepTimer);
+        a.publish();
+      };
+      document.addEventListener('visibilitychange', onVisible);
+      a.dropVisible = () => document.removeEventListener('visibilitychange', onVisible);
+    }
     set(waiting(s));
 
     a.stream.onopen = () => {
@@ -346,6 +366,7 @@ export function createTransport(options: TransportOptions): Transport {
       if (!current()) return;
       const message = parseFrame(ev.data);
       const state = message && message.type !== 'heartbeat' ? message : null;
+      if (state) noteArrival(state, clock.now());
       if (!a.hydrated) {
         frame(s, a);
         if (state) a.buffer.push(state);

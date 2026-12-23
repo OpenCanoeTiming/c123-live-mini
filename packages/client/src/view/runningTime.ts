@@ -12,6 +12,7 @@
 import type { Clock } from '@czechcanoe/rvp-design-system';
 import type { Attempt } from '@opencanoetiming/c123-contract';
 import type { EventState } from '../store/eventStore';
+import { arrivalOf } from '../store/arrival';
 import { RUNNING_STALE_AFTER_MS } from './livePolicy';
 
 export type RunningReceipt = {
@@ -52,7 +53,7 @@ export function createReceiptBook(clock: Pick<Clock, 'now'>): ReceiptBook {
           continue;
         }
         const { elapsedSeconds, penaltySeconds } = a.outcome.value;
-        const receivedAt = state.readOutcomes.has(a.outcome) ? null : clock.now();
+        const receivedAt = state.readOutcomes.has(a.outcome) ? null : (arrivalOf(a.outcome) ?? clock.now());
         next.set(a.attemptId, { elapsedSeconds, penaltySeconds, receivedAt, outcome: a.outcome });
       }
       // The same receipts are the same map, so what is built from them is not built again.
