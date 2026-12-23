@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import {
-  RECONNECT_BACKOFF_MS, RETRY_AFTER_CAP_MS, aggregate, createRecorder, latencies, restartTimes, handshakeReads, parseArgs, runClient, summarise, waitAfterFailure, UsageError,
+  CALENDAR_PERIOD_MS, CALENDAR_REFUSED_SPREAD, CALENDAR_RETRY_AFTER_CAP_MS, PROBE_LIMIT_MS, READ_LIMIT_MS, RECONNECT_BACKOFF_MS, RETRY_AFTER_CAP_MS, SILENCE_LIMIT_MS, aggregate, createRecorder, latencies, restartTimes, handshakeReads, parseArgs, runClient, summarise, waitAfterFailure, UsageError,
 } from './crowd-check-core.mjs'
 
 // The crowd check runs N simulated pages behind one address against a local service. Its logic is held here without the load:
@@ -29,6 +29,17 @@ describe('the wait rules', () => {
     expect(RECONNECT_BACKOFF_MS).toEqual(steps)
     const handshake = readFileSync(new URL('../packages/client/src/transport/handshake.ts', import.meta.url), 'utf8')
     expect(RETRY_AFTER_CAP_MS).toBe(Number(/RETRY_AFTER_CAP_MS = ([\d_]+)/.exec(handshake)[1].replace(/_/g, '')))
+  })
+
+  it('takes the time limits and the calendar re-read from the client policy, so the simulated page waits as long as a real one', () => {
+    const policy = readFileSync(new URL('../packages/client/src/view/livePolicy.ts', import.meta.url), 'utf8')
+    const value = (name) => Number(new RegExp(`${name} = ([\\d_]+)`).exec(policy)[1].replace(/_/g, ''))
+    expect(READ_LIMIT_MS).toBe(value('READ_TIMEOUT_MS'))
+    expect(PROBE_LIMIT_MS).toBe(value('PROBE_TIMEOUT_MS'))
+    expect(CALENDAR_PERIOD_MS).toBe(value('CALENDAR_REFRESH_MS'))
+    expect(CALENDAR_RETRY_AFTER_CAP_MS).toBe(value('CALENDAR_RETRY_AFTER_CAP_MS'))
+    expect(CALENDAR_REFUSED_SPREAD).toBe(0.5)
+    expect(SILENCE_LIMIT_MS).toBe(2 * value('HEARTBEAT_INTERVAL_MS'))
   })
 })
 
@@ -133,8 +144,9 @@ describe('one simulated page', () => {
       wait: async (ms) => { waits.push(ms) },
     })
     const timerOf = (ms) => timers.filter((t) => t.ms === ms).at(-1)
+    const fireAll = (ms) => timers.filter((t) => t.ms === ms).forEach((t) => t.fire())
     const end = () => ended.splice(0).forEach((f) => f())
-    return { calls, waits, timers, timerOf, end, recorder, stop, done }
+    return { calls, waits, timers, timerOf, fireAll, end, recorder, stop, done }
   }
   const tick = () => new Promise((r) => setTimeout(r, 20))
   const finish = async (p) => {
@@ -234,7 +246,7 @@ describe('one simulated page', () => {
       }
     })
     await tick()
-    p.timerOf(20_000).fire()
+    p.fireAll(20_000)
     await tick()
     expect(p.recorder.data().reads.filter(([, s]) => s === 'network')).toHaveLength(1)
     expect(p.waits).toEqual([1_000])
