@@ -14,8 +14,12 @@ function isPlain(value: unknown): value is Record<string, unknown> {
   return proto === Object.prototype || proto === null;
 }
 
+/** How many values the comparison has looked at: what a frame costs it, for the tests to hold at nothing. */
+export const compared = { values: 0 };
+
 /** `next`, with every part equal to the same part of `previous` replaced by that part. */
 export function keepIdentity<T>(previous: unknown, next: T): T {
+  compared.values += 1;
   if (previous === next) return next;
   if (Array.isArray(next) && Array.isArray(previous)) {
     let same = previous.length === next.length;
