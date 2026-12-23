@@ -25,7 +25,7 @@ import { isLoaded, type EventStore, type HydrationBodies, type ScopeBodies } fro
 import type { Needs } from '../view/needs';
 import { createPublicApi, type FetchLike, type ReadResult } from './api';
 import { backoffDelay, watchLiveness, type Liveness } from './liveness';
-import { PROBE_TIMEOUT_MS } from '../view/livePolicy';
+import { FRAME_STEP_MS, HIDDEN_STEP_MS, PROBE_TIMEOUT_MS } from '../view/livePolicy';
 import { parseFrame, streamPath, type EventSourceLike, type OpenStream } from './stream';
 
 /** What the shell's header shows. `lastFrameAt` is on the Clock. */
@@ -121,19 +121,11 @@ type Attempt = {
   buffer: StateMessage[];
   /** Messages applied after the hydration, held until the next animation frame. */
   queue: StateMessage[];
-  /** The animation frame that applies the queue and publishes the data age; `null` when none is waiting. */
-  frameHandle: ClockHandle | null;
-  /** The same, for a page whose frames are paused (a tab in the background): the queue stays short. */
-  frameTimer: ClockHandle | null;
-  /** What publishes the batch that waits, and when the fallback is due for it. */
-  publish: (() => void) | null;
-  frameDue: number;
+  /** The timer of the step that applies the queue and publishes the data age; `null` when none is waiting. */
+  stepTimer: ClockHandle | null;
   started: boolean;
   hydrated: boolean;
 };
-
-/** Frames do not come to a page in the background: its messages are applied after this long all the same. */
-const FRAME_PAUSED_MS = 500;
 
 /** The longest wait a `Retry-After` may impose (CONTRACTS §8.4, RULINGS R-39). */
 const RETRY_AFTER_CAP_MS = 60_000;
@@ -186,8 +178,8 @@ export function createTransport(options: TransportOptions): Transport {
 
   /** Applies what the stream delivered and the page has not been given yet. */
   function flush(s: Session, a: Attempt) {
-    if (a.frameHandle !== null) clock.cancelFrame(a.frameHandle);
-    a.frameHandle = null;
+    if (a.stepTimer !== null) clock.clearTimeout(a.stepTimer);
+    a.stepTimer = null;
     if (a.queue.length > 0) {
       const queued = a.queue;
       a.queue = [];
@@ -203,8 +195,7 @@ export function createTransport(options: TransportOptions): Transport {
     }
     if (!attempt) return;
     const { stream, abort, liveness } = attempt;
-    if (attempt.frameHandle !== null) clock.cancelFrame(attempt.frameHandle);
-    if (attempt.frameTimer !== null) clock.clearTimeout(attempt.frameTimer);
+    if (attempt.stepTimer !== null) clock.clearTimeout(attempt.stepTimer);
     // What the stream delivered before it ended stays on the display (CO L66).
     if (attempt.queue.length > 0 && session !== null) store.applyAll(session.eventId, attempt.queue);
     attempt.queue = [];
@@ -300,9 +291,12 @@ export function createTransport(options: TransportOptions): Transport {
 
   /**
    * A frame of the stream after the first: the silence watch starts again and the receipt is
-   * noted at once, but the store and the data age are told once per animation frame, however
-   * many frames came in between. The page redraws once for them all; a page that redrew for
-   * each could not keep up with a stream that delivers more than it can draw (a fast replay).
+   * noted at once, but the store and the data age are told once per step, however many frames
+   * came in between: the page is drawn once for them all, at most `FRAME_STEP_MS` after the first
+   * of them (a tab that is not visible: `HIDDEN_STEP_MS`, as its timers are slow and the queue
+   * should stay short). A page that redrew for each could not keep up with a stream that
+   * delivers more than it can draw (a fast replay), and at race speed this is one draw for the
+   * chunks of a tenth of a second.
    */
   function received(s: Session, a: Attempt, message: StateMessage | null) {
     a.liveness.frame();
@@ -311,31 +305,13 @@ export function createTransport(options: TransportOptions): Transport {
       a.queue.push(message);
       for (const b of s.reading.batches) b.frames.push(message);
     }
-    if (a.frameHandle !== null) return;
-    const publish = () => {
+    if (a.stepTimer !== null) return;
+    const hidden = typeof document !== 'undefined' && document.visibilityState === 'hidden';
+    a.stepTimer = clock.setTimeout(() => {
+      a.stepTimer = null;
       flush(s, a);
       if (state.status === 'live') set({ ...state, lastFrameAt: s.lastFrameAt ?? clock.now() });
-    };
-    a.frameHandle = clock.requestFrame(publish);
-    a.publish = publish;
-    a.frameDue = clock.now() + FRAME_PAUSED_MS;
-    if (a.frameTimer === null) armFallback(a, FRAME_PAUSED_MS);
-  }
-
-  /**
-   * The fallback for a tab whose animation frames do not come. One timer runs for the batch that
-   * is waiting; when an animation frame has served the batch it is left running, and it then
-   * serves the next batch at that batch's own due time, so frames at ten a second cost a timer
-   * per fallback interval and not one for each batch.
-   */
-  function armFallback(a: Attempt, ms: number) {
-    a.frameTimer = clock.setTimeout(() => {
-      a.frameTimer = null;
-      if (a.frameHandle === null || a.publish === null) return;
-      const left = a.frameDue - clock.now();
-      if (left > 0) armFallback(a, left);
-      else a.publish();
-    }, ms);
+    }, hidden ? HIDDEN_STEP_MS : FRAME_STEP_MS);
   }
 
   function connect(s: Session) {
@@ -350,10 +326,7 @@ export function createTransport(options: TransportOptions): Transport {
       }),
       buffer: [],
       queue: [],
-      frameHandle: null,
-      frameTimer: null,
-      publish: null,
-      frameDue: 0,
+      stepTimer: null,
       started: false,
       hydrated: false,
     };

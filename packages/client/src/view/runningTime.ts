@@ -55,7 +55,8 @@ export function createReceiptBook(clock: Pick<Clock, 'now'>): ReceiptBook {
         const receivedAt = state.readOutcomes.has(a.outcome) ? null : clock.now();
         next.set(a.attemptId, { elapsedSeconds, penaltySeconds, receivedAt, outcome: a.outcome });
       }
-      held = next;
+      // The same receipts are the same map, so what is built from them is not built again.
+      if (next.size !== held.size || [...next].some(([id, r]) => held.get(id) !== r)) held = next;
       return held;
     },
     receipts: () => held,

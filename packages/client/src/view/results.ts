@@ -18,6 +18,7 @@ import type { EventState } from '../store/eventStore';
 import type { ResultsPanelView } from '../shell/EventDetailView';
 import type { I18n } from '../i18n';
 import type { CategoryOptionView, ResultRowView, RunDetailView } from './types';
+import { keepIdentity } from './keepIdentity';
 import { phaseLabel } from './labels';
 import { markOf, outcomeOf, runBlock } from './runDetail';
 
@@ -150,6 +151,8 @@ type RowContext = {
   byBib: Map<string, Attempt>;
   firstRuns: readonly Attempt[];
   isFavorite?: (entryId: string) => boolean;
+  /** The standing of the round for an age category, found once for the rows that share it. */
+  standingIn: (catId: string) => PublicStanding | undefined;
 };
 
 function firstRunOf(ctx: RowContext, se: StandingEntry): Attempt | undefined {
@@ -223,33 +226,52 @@ function toRow(ctx: RowContext, se: StandingEntry): ResultRowView {
 }
 
 /**
- * The row of a standing entry as it was last built, with what it was built from. A frame that
- * touched one boat leaves the others' boat, entry and standings as they were, and their rows come
- * back as the same objects, so nothing has to compare them afterwards.
+ * The rows as they were last built, by row id, with what each was built from. A row is built again
+ * only when something it reads changed: its own boat's Attempts, its entry, the standing entry and
+ * the category standing it ranks in, the phase and course of its runs, the class's categories, the
+ * language and its star. A message about another class or phase changes none of those, so every
+ * row of the open race comes back as the object it was, with nothing compared. When a row is
+ * built again (a standing of this phase changed, say) it is compared with the old one alone and
+ * the old object is kept if they are equal, so only the rows that differ are new.
  */
-const builtRows = new WeakMap<StandingEntry, { from: readonly unknown[]; view: ResultRowView }>();
+type Held = { from: readonly unknown[]; view: ResultRowView };
+const builtRows = new Map<string, Held>();
+const BUILT_ROWS_LIMIT = 20_000;
+
+/** The phase of an Attempt and its course: what the gate grid of the run reads. */
+function courseOf(state: EventState, a: Attempt | undefined): unknown[] {
+  const phase = a ? state.phases.get(a.phaseId) : undefined;
+  const courseId = phase?.courseId.state === 'known' ? phase.courseId.value : null;
+  return [phase, courseId !== null ? state.courses.get(courseId) : undefined];
+}
 
 function rowOf(ctx: RowContext, se: StandingEntry): ResultRowView {
   const { state, round } = ctx;
+  const a = ctx.byBib.get(se.bib);
+  const e = state.entries.get(se.entryId);
   const first = round.open.pair?.role === 'second' && round.first ? firstRunOf(ctx, se) : undefined;
+  const cat = categoryOf(e);
   const from = [
-    ctx.byBib.get(se.bib),
-    state.entries.get(se.entryId),
+    a,
+    e,
     first,
+    se,
     round.open,
     round.first,
     ctx.i18n,
     ctx.isFavorite?.(se.entryId) ?? false,
     ctx.isFavorite !== undefined,
-    state.standings,
-    state.classes,
-    state.courses,
-    state.phases,
+    state.classes.get(round.open.classId)?.ageCategories,
+    cat === null ? undefined : ctx.standingIn(cat),
+    ...courseOf(state, a),
+    ...courseOf(state, first),
   ];
-  const held = builtRows.get(se);
+  const key = `${state.eventId}|${round.open.phaseId}:${se.entryId}`;
+  const held = builtRows.get(key);
   if (held && held.from.length === from.length && held.from.every((x, i) => x === from[i])) return held.view;
-  const view = toRow(ctx, se);
-  builtRows.set(se, { from, view });
+  if (builtRows.size > BUILT_ROWS_LIMIT) builtRows.clear();
+  const view = keepIdentity(held?.view, toRow(ctx, se));
+  builtRows.set(key, { from, view });
   return view;
 }
 
@@ -281,7 +303,11 @@ export function clubsOf(clubs: Array<string | null | undefined>): string[] {
   return [...new Set(clubs.filter((c): c is string => !!c))].sort((a, b) => a.localeCompare(b, 'cs'));
 }
 
-export function selectResults(state: EventState, phaseId: string, choices: TableChoices, i18n: I18n): ResultsSelection {
+/**
+ * The results of a round. Without `withRows` the rows are not built (the page shows another view)
+ * and the list is empty: what is selected is that there is one, and the categories.
+ */
+export function selectResults(state: EventState, phaseId: string, choices: TableChoices, i18n: I18n, withRows = true): ResultsSelection {
   const round = roundOf(state, phaseId);
   if (!round) return { results: { kind: 'empty' }, categories: [], catId: null, clubs: [] };
 
@@ -304,6 +330,16 @@ export function selectResults(state: EventState, phaseId: string, choices: Table
   const standing = standingOf(state, round, catId);
   if (!standing) return { results: catId ? { kind: 'emptyCategory' } : { kind: 'empty' }, categories, catId, clubs: [] };
 
+  // Only that there is a list is asked for: the rows are for the results view alone.
+  if (!withRows) {
+    return {
+      results: { kind: 'list', view: { rows: [], columns: round.open.pair ? 'pair' : 'single' }, state: panelState(round.open), progress: '', total: 0 },
+      categories,
+      catId,
+      clubs: [],
+    };
+  }
+  const ofCat = new Map<string, PublicStanding | undefined>();
   const ctx: RowContext = {
     i18n,
     state,
@@ -311,6 +347,10 @@ export function selectResults(state: EventState, phaseId: string, choices: Table
     byBib: new Map(attemptsOf(state, round.open.phaseId).map((a) => [a.bib, a])),
     firstRuns: round.first ? attemptsOf(state, round.first.phaseId) : [],
     isFavorite: choices.isFavorite,
+    standingIn: (cat) => {
+      if (!ofCat.has(cat)) ofCat.set(cat, standingOf(state, round, cat));
+      return ofCat.get(cat);
+    },
   };
   const all = standing.entries.map((se) => ({ se, view: rowOf(ctx, se) }));
   const rows = all

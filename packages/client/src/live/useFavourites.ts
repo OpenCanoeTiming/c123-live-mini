@@ -8,8 +8,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useClock } from '@czechcanoe/rvp-design-system';
 import { useI18n } from '../i18n';
+import { useShallowStable } from './useShallowStable';
 import type { EventState } from '../store/eventStore';
 import {
+  courseInputs,
   courseSnapshot,
   createCooldown,
   favouriteAlerts,
@@ -76,10 +78,15 @@ export function useFavourites(eventId: string, state: EventState, settled: boole
 
   const cooldown = useMemo(() => createCooldown(clock), [clock]);
   const previous = useRef<{ eventId: string; hydrated: boolean; riders: ReadonlyMap<string, CourseRider> } | null>(null);
+  // The snapshot of the riders on course is taken again only when what it reads changed, not for
+  // every message of the stream.
+  const watched = useShallowStable(courseInputs(state));
+  const stateRef = useRef(state);
+  stateRef.current = state;
+  const hydrated = state.eventId === eventId && state.event !== null && settled;
   useEffect(() => {
-    const riders = courseSnapshot(state);
+    const riders = courseSnapshot(stateRef.current);
     const prev = previous.current;
-    const hydrated = state.eventId === eventId && state.event !== null && settled;
     previous.current = { eventId, hydrated, riders };
     if (!prev || !prev.hydrated || prev.eventId !== eventId || !hydrated) return;
     if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
@@ -91,7 +98,7 @@ export function useFavourites(eventId: string, state: EventState, settled: boole
         // Some mobile browsers grant permission but reject the Notification constructor.
       }
     }
-  }, [eventId, state, isFavorite, cooldown, i18n]);
+  }, [eventId, watched, hydrated, isFavorite, cooldown, i18n]);
 
   return { isFavorite, count: favourites.entryIds.size, showOnly: favourites.showOnly, toggle, setShowOnly };
 }
