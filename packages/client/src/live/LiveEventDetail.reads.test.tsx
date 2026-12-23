@@ -20,6 +20,7 @@ import { AT, known } from '../test/builders';
 import { BUSY_EVENT_ID as ID, busyData } from '../test/busyEvent';
 import { createPublicServer, type PublicServer } from '../test/publicServer';
 import { LiveEventDetail } from './LiveEventDetail';
+import { FRAME_STEP_MS } from '../view/livePolicy';
 
 const BASE = `/public/events/${ID}`;
 
@@ -244,7 +245,7 @@ describe('a frame for something not read yet, then opening it', () => {
     const was = server.body(`${BASE}/phases/C03_R2/attempts`).attempts as Attempt[];
     server.putAttempt(BASE, { ...was.find((a) => a.bib === '3001')!, ...finishedRun('3001', 77) }, 140);
     stream.send(frame(140, 'C03_R2:3001', finishedRun('3001', 77)));
-    clock.flushFrames();
+    clock.advance(FRAME_STEP_MS);
     expect(store.getState().attempts.has('C03_R2:3001')).toBe(false);
     navigate(`/events/${ID}/race/C03_R2`);
     await settle();
@@ -266,7 +267,7 @@ describe('a frame for something not read yet, then opening it', () => {
     stream.send(frame(110, 'C03_R2:3001', finishedRun('3001', 99)));
     stream.send(frame(115, 'C03_R2:3001', finishedRun('3001', 77)));
     stream.send(frame(130, 'C03_R2:3002', finishedRun('3002', 79)));
-    clock.flushFrames();
+    clock.advance(FRAME_STEP_MS);
     server.release();
     await settle();
     expect(total('C03_R2:3001')).toBe(77);
@@ -277,7 +278,7 @@ describe('a frame for something not read yet, then opening it', () => {
   it('keeps applying the frames of a race that is open', async () => {
     await open({ path: `/events/${ID}/race/C00_R2` });
     server.streams[0]!.send(frame(150, 'C00_R2:1', finishedRun('1', 66)));
-    clock.flushFrames();
+    clock.advance(FRAME_STEP_MS);
     expect(total('C00_R2:1')).toBe(66);
   });
 });
@@ -289,7 +290,7 @@ describe('an entry that moves into the open class', () => {
     const moved = { ...(server.body(`${BASE}/classes/C00/entries`).entries as { entryId: string }[])[0]!, entryId: 'moved1', displayName: known('Moved Rider') };
     server.set(`${BASE}/classes/C00/entries`, (b) => ((b.entries as unknown[]).push(moved), (b.asOfSeq = 170)));
     server.streams[0]!.send({ type: 'entry.updated', seq: 170, entryId: 'moved1', fields: { classId: 'C00' } } as PublicStreamMessage);
-    clock.flushFrames();
+    clock.advance(FRAME_STEP_MS);
     await settle();
     expect(readsSince()).toEqual([`${BASE}/classes/C00/entries`]);
     expect(store.getState().entries.get('moved1')?.displayName).toEqual(known('Moved Rider'));
@@ -311,7 +312,7 @@ describe('the on-course view', () => {
     });
     server.streams[0]!.send({ type: 'attempt.updated', seq: 159, attemptId: starting.attemptId, fields: { status: starting.status } } as PublicStreamMessage);
     server.streams[0]!.send(onCourseUpdate(160, [...store.getState().onCourse.attemptIds, starting.attemptId]));
-    clock.flushFrames();
+    clock.advance(FRAME_STEP_MS);
     await settle();
   }
 

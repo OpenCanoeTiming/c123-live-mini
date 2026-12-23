@@ -27,7 +27,7 @@ import { createTransport, type Transport } from './handshake';
 import { HEARTBEAT_INTERVAL_MS, RECONNECT_BACKOFF_MS, STALE_AFTER_MS } from './liveness';
 import { createReceiptBook, shownRunning } from '../view/runningTime';
 import type { Needs } from '../view/needs';
-import { PROBE_TIMEOUT_MS, READ_TIMEOUT_MS, TICK_MS } from '../view/livePolicy';
+import { FRAME_STEP_MS, HIDDEN_STEP_MS, PROBE_TIMEOUT_MS, READ_TIMEOUT_MS, TICK_MS } from '../view/livePolicy';
 
 // ---------------------------------------------------------------- fakes
 
@@ -223,10 +223,10 @@ function setup(routes: Record<string, Route>, random: () => number = () => 0) {
 
 const last = () => streams[streams.length - 1]!;
 
-/** A state message of the stream, and the animation frame in which the page is told of it. */
+/** A state message of the stream, and the step at the end of which the page is told of it. */
 function deliver(message: PublicStreamMessage) {
   last().send(message);
-  clock.flushFrames();
+  clock.advance(FRAME_STEP_MS);
 }
 
 /** The page of the event: the handshake, then the reads of the class it shows. */
@@ -364,65 +364,91 @@ describe('handshake: buffer, discard at or below the smallest asOfSeq, apply the
 
 // ---------------------------------------------------------------- liveness
 
-describe('frames of the stream reach the page once per animation frame', () => {
-  it('applies the frames that arrive within one animation frame together, with one notification of the store', async () => {
+describe('frames of the stream reach the page once per step', () => {
+  it('applies the frames that arrive within one step together, with one notification of the store', async () => {
     await openLive();
     let told = 0;
     store.subscribe(() => (told += 1));
     last().send(update(41));
+    clock.advance(30);
     last().send(update(42));
+    clock.advance(30);
     last().send(update(43));
     expect(told).toBe(0);
-    clock.flushFrames();
+    clock.advance(FRAME_STEP_MS - 60);
     expect(told).toBe(1);
     expect(calls.slice(2)).toEqual([`apply ${A} 41`, `apply ${A} 42`, `apply ${A} 43`]);
   });
 
-  it('tells the page of the data age once for the same frames', async () => {
+  it('applies a frame no later than one step after it arrived, and not before', async () => {
+    await openLive();
+    last().send(update(41));
+    clock.advance(FRAME_STEP_MS - 1);
+    expect(calls.filter((c) => c === `apply ${A} 41`)).toHaveLength(0);
+    clock.advance(1);
+    expect(calls.filter((c) => c === `apply ${A} 41`)).toHaveLength(1);
+  });
+
+  it('tells the page of the data age once for the same frames, with the time of the last of them', async () => {
     await openLive();
     let told = 0;
     transport.subscribe(() => (told += 1));
     last().send(update(41));
+    clock.advance(40);
     last().send(heartbeat);
+    const lastAt = clock.now();
+    clock.advance(10);
     last().send(update(42));
+    const newest = clock.now();
     expect(told).toBe(0);
-    clock.flushFrames();
+    clock.advance(FRAME_STEP_MS);
     expect(told).toBe(1);
-    expect(transport.getState()).toEqual({ status: 'live', eventId: A, lastFrameAt: clock.now() });
+    expect(lastAt).toBeLessThan(newest);
+    expect(transport.getState()).toEqual({ status: 'live', eventId: A, lastFrameAt: newest });
   });
 
-  it('installs a timer for the frames of five seconds at ten a second about once for each fallback interval, not for each frame', async () => {
+  it('installs a timer for the frames of five seconds at ten a second once for each step that has a frame, and uses no animation frame', async () => {
     await openLive();
     let installed = 0;
+    let frames = 0;
     const install = clock.setTimeout.bind(clock);
+    const request = clock.requestFrame.bind(clock);
     clock.setTimeout = (callback, ms) => {
       installed += 1;
       return install(callback, ms);
     };
+    clock.requestFrame = (callback) => {
+      frames += 1;
+      return request(callback);
+    };
     for (let n = 0; n < 50; n += 1) {
       deliver(heartbeat);
-      clock.advance(100);
     }
-    expect(installed).toBeLessThanOrEqual(12);
+    expect(installed).toBeLessThanOrEqual(55);
+    expect(frames).toBe(0);
   });
 
-  it('still applies a frame within the fallback interval when an earlier frame left its timer running', async () => {
+  it('applies the frames of a tab that is not visible every half second', async () => {
     await openLive();
-    deliver(update(41));
-    clock.advance(300);
-    last().send(update(42));
-    clock.advance(499);
-    expect(calls.filter((c) => c === `apply ${A} 42`)).toHaveLength(0);
-    clock.advance(1);
-    expect(calls.filter((c) => c === `apply ${A} 42`)).toHaveLength(1);
+    const doc = { visibilityState: 'hidden' };
+    (globalThis as { document?: unknown }).document = doc;
+    try {
+      last().send(update(41));
+      clock.advance(HIDDEN_STEP_MS - 1);
+      expect(calls.filter((c) => c === `apply ${A} 41`)).toHaveLength(0);
+      clock.advance(1);
+      expect(calls.filter((c) => c === `apply ${A} 41`)).toHaveLength(1);
+    } finally {
+      delete (globalThis as { document?: unknown }).document;
+    }
   });
 
-  it('does not wait for an animation frame that never comes, as in a tab in the background', async () => {
+  it('does not hold back the frames of a stream that ends: they are on the display when it is over', async () => {
     await openLive();
     last().send(update(41));
-    expect(statusOf(store, 'K1M_BR1:1')).toBe('not-started');
-    clock.advance(500);
-    expect(statusOf(store, 'K1M_BR1:1')).toBe('at-start');
+    clock.advance(10);
+    last().fail();
+    expect(calls.filter((c) => c === `apply ${A} 41`)).toHaveLength(1);
   });
 });
 
@@ -443,9 +469,9 @@ describe('liveness: two missed heartbeat intervals make the connection stale (§
   it('30 s of silence on an open connection: stale, nothing cleared, the stream closed', async () => {
     await openLive();
     deliver(update(41));
-    const lastFrameAt = clock.now();
+    const lastFrameAt = clock.now() - FRAME_STEP_MS;
     const before = store.getState();
-    clock.advance(STALE_AFTER_MS - 1);
+    clock.advance(STALE_AFTER_MS - FRAME_STEP_MS - 1);
     expect(transport.getState().status).toBe('live');
     clock.advance(1);
     expect(transport.getState()).toEqual({ status: 'stale', eventId: A, lastFrameAt });
@@ -662,7 +688,8 @@ describe('a running value from a read (RULINGS R-31; CONTRACTS §2.6 "On live, a
 
     await openLive();
     for (const seq of [41, 42, 43]) deliver(update(seq)); // on course, running 0, in the set
-    expect(shown()).toEqual({ seconds: 0, ticking: true, stale: false, ageMs: 0 });
+    // The running value was applied at the end of the step of its frame, and the next step has gone by since.
+    expect(shown()).toEqual({ seconds: 0.1, ticking: true, stale: false, ageMs: FRAME_STEP_MS });
 
     // Meanwhile the server's reads carry a later running value of the athlete.
     const held = JSON.parse(JSON.stringify(store.getState().attempts.get('K1M_BR1:1'))) as PublicAttemptsResponse['attempts'][number];
