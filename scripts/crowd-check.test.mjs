@@ -271,6 +271,25 @@ describe('one simulated page', () => {
     await finish(p)
   })
 
+  it('a repeated handshake reads the event, the on-course set and the last view together, in one round, as the client does', async () => {
+    let streams = 0
+    const p = page((url) => {
+      if (url.endsWith('/stream')) streams += 1
+      if (streams === 2 && url === '/public/events/e1') return never
+      if (!url.endsWith('/stream')) return { ...answer(200), json: async () => ({ classes: [{ classId: 'K1M' }], phases: [{ phaseId: 'p1', classId: 'K1M', kind: 'race' }] }) }
+    })
+    await tick()
+    p.end()
+    await tick()
+    expect(streams).toBe(2)
+    const second = p.calls.slice(p.calls.lastIndexOf('/public/events/e1/stream') + 1).filter((c) => c !== '/public/events')
+    // The first read of the round does not answer, and every other read of it is already out.
+    expect(second.sort()).toEqual(
+      ['/public/events/e1', '/public/events/e1/oncourse', '/public/events/e1/classes/K1M/entries', '/public/events/e1/classes/K1M/standings', '/public/events/e1/phases/p1/attempts'].sort(),
+    )
+    p.stop.abort() // the read that does not answer ends nothing, so the page is not waited for
+  })
+
   it('a read refused in the middle repeats the whole handshake, after the Retry-After it was given', async () => {
     let refused = false
     const p = page((url) => {
