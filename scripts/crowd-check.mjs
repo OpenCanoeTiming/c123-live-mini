@@ -3,18 +3,21 @@
 // reads the event, then the entries and standings of every class, the Attempts of every Phase and the on-course set, then holds the stream)
 // against a local service started by this script, in two situations: a cold start, and a service restart with every client connected.
 //   node scripts/crowd-check.mjs [--clients 100,300] [--scenarios cold,restart] [--waits plain|spread] [--classes 12] [--phases 29]
-//     [--down 3] [--timeout 240] [--json]
+//     [--down 3] [--timeout 240] [--probe] [--json]
 // --waits plain is the client's wait rule without a random spread, spread is the client with it (the logic is in crowd-check-core.mjs).
 // The service takes its limits from the environment as in production (PUBLIC_RATE_BURST, PUBLIC_RATE_PER_SECOND, STREAM_CAP_PER_ADDRESS,
 // STREAM_CAP_TOTAL), so a different setting is tried by exporting it; the default of one page load is 55 reads (12 classes, 29 Phases).
 // All clients come from 127.0.0.1, which is one address (TRUST_PROXY_HOPS is 0 here). Reported per situation: reads and streams refused
 // with 429, the time until every client is live (also the first, the median and the 90th percentile), the peak reads in one second.
+// --probe sends one idempotent ingest request every 200 ms (the event's first class, unchanged) and reports its delay during the
+// situation and in the idle second before it, since reads and ingest share one synchronous SQLite connection.
 // Before a restart the service runs without a read limit so every client is connected first; it then restarts on the same database
 // with the limits above after --down seconds. Run it only under the machine's lock; it stops what it started, also on failure.
 // Exit 0: every client converged in every situation. 1: some did not within --timeout seconds. 2: usage.
 import { spawn } from 'node:child_process'
-import { mkdtemp, rm } from 'node:fs/promises'
+import { mkdtemp, readFile, rm } from 'node:fs/promises'
 import { setMaxListeners } from 'node:events'
+import { Worker } from 'node:worker_threads'
 import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
@@ -99,7 +102,14 @@ async function seed(base, { classes, phases }) {
       courseId: null, scheduledStart: null, programmeOrder: i, title: null, status: 'scheduled',
     })
   }
-  return created.event.eventId
+  return { eventId: created.event.eventId, key: created.key.apiKey }
+}
+
+/** Starts the ingest probe on its own thread; its answers go to `recorder`. Returns what stops it. */
+function probeIngest(base, key, recorder) {
+  const worker = new Worker(new URL('./crowd-probe-worker.mjs', import.meta.url), { workerData: { base, key } })
+  worker.on('message', ([at, ms, status]) => recorder.probe(at, ms, status))
+  return () => worker.terminate()
 }
 
 function abortableWait(ms, signal) {
@@ -127,13 +137,19 @@ async function scenario(name, clients, o, dir) {
   setMaxListeners(0, stop.signal) // every simulated page hangs its own listeners on it
   const fetchOf = (path, init) => fetch(base + path, { ...init, headers: { accept: 'application/json' } })
   let service
+  let stopProbe = () => {}
   try {
     service = await startService({ port, dbPath, env: name === 'restart' ? UNLIMITED : {} })
-    const eventId = await seed(base, o)
+    const { eventId, key } = await seed(base, o)
+    if (o.probe) {
+      stopProbe = probeIngest(base, key, recorder)
+      await sleep(1_500) // the idle baseline
+    }
+    const started = Date.now()
     const pages = Array.from({ length: clients }, (_, i) =>
       runClient({ id: `c${i}`, eventId, fetch: fetchOf, wait: abortableWait, rule: o.waits, random: Math.random, now: Date.now, record: recorder, signal: stop.signal }),
     )
-    let from = Date.now()
+    let from = started
     if (name === 'restart') {
       await untilLive(recorder, clients, from, Date.now() + o.timeout * 1000)
       if (new Set(recorder.data().live.map(([id]) => id)).size < clients) throw new Error('the clients did not all connect before the restart')
@@ -142,26 +158,43 @@ async function scenario(name, clients, o, dir) {
       service = await startService({ port, dbPath, env: {} })
       from = Date.now()
     }
+    const cpuBefore = await cpuSeconds(service.pid)
     await untilLive(recorder, clients, from, from + o.timeout * 1000)
+    const cpuAfter = await cpuSeconds(service.pid)
+    const serverCpuSeconds = cpuBefore === null || cpuAfter === null ? null : Number((cpuAfter - cpuBefore).toFixed(1))
     const summary = summarise(recorder.data(), { clients, from })
+    const idle = summarise(recorder.data(), { clients, from: 0, until: started }).ingest
     stop.abort()
     await Promise.allSettled(pages)
-    return { scenario: name, clients, waits: o.waits, ...summary }
+    return { scenario: name, clients, waits: o.waits, ...summary, idleIngest: idle, serverCpuSeconds }
   } finally {
     stop.abort()
+    await stopProbe()
     if (service) await stopService(service)
+  }
+}
+
+/** CPU seconds the process has used so far (Linux), to say how much of the situation the service itself took. */
+async function cpuSeconds(pid) {
+  try {
+    const fields = (await readFile(`/proc/${pid}/stat`, 'utf8')).split(') ')[1].split(' ')
+    return (Number(fields[11]) + Number(fields[12])) / 100
+  } catch {
+    return null
   }
 }
 
 const seconds = (ms) => (ms === null ? 'never' : `${(ms / 1000).toFixed(1)} s`)
 
 function table(results) {
+  const probed = results.some((r) => r.ingest?.count > 0)
   const lines = [
-    '| situation | clients | refused reads | refused streams | live | all live after | median | 90th | peak reads/s |',
-    '|---|---|---|---|---|---|---|---|---|',
+    '| situation | clients | refused reads | refused streams | live | all live after | median | 90th | peak reads/s |' + (probed ? ' ingest delay p50 / p99 / max (idle p50) |' : ''),
+    '|---|---|---|---|---|---|---|---|---|' + (probed ? '---|' : ''),
   ]
+  const ms = (v) => (v === null ? '-' : `${v} ms`)
   for (const r of results) {
-    lines.push(`| ${r.scenario} (${r.waits}) | ${r.clients} | ${r.refusedReads} of ${r.reads} | ${r.refusedStreams} of ${r.refusedStreams + r.streamsOpened} | ${r.live} | ${seconds(r.allLiveAfterMs)} | ${seconds(r.medianLiveAfterMs)} | ${seconds(r.p90LiveAfterMs)} | ${r.peakReadsPerSecond} |`)
+    lines.push(`| ${r.scenario} (${r.waits}) | ${r.clients} | ${r.refusedReads} of ${r.reads} | ${r.refusedStreams} of ${r.refusedStreams + r.streamsOpened} | ${r.live} | ${seconds(r.allLiveAfterMs)} | ${seconds(r.medianLiveAfterMs)} | ${seconds(r.p90LiveAfterMs)} | ${r.peakReadsPerSecond} |` + (probed ? ` ${ms(r.ingest.p50)} / ${ms(r.ingest.p99)} / ${ms(r.ingest.max)} (${ms(r.idleIngest.p50)}) |` : ''))
   }
   return lines.join('\n')
 }

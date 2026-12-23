@@ -35,7 +35,15 @@ export function handshakeReads(eventId, event) {
   }
 }
 
+/** The count, median, 99th percentile and slowest of a list of delays. */
+export function latencies(delays) {
+  const sorted = [...delays].sort((a, b) => a - b)
+  const at = (p) => (sorted.length === 0 ? null : sorted[Math.min(sorted.length - 1, Math.ceil(p * sorted.length) - 1)])
+  return { count: sorted.length, p50: at(0.5), p99: at(0.99), max: at(1) }
+}
+
 export function createRecorder() {
+  const probes = []
   const reads = []
   const streams = []
   const live = []
@@ -43,14 +51,17 @@ export function createRecorder() {
     read: (at, status) => reads.push([at, status]),
     stream: (at, status) => streams.push([at, status]),
     live: (id, at) => live.push([id, at]),
-    data: () => ({ reads, streams, live }),
+    /** An ingest request sent while the crowd is served: when it was sent, how long it took, its status. */
+    probe: (at, ms, status) => probes.push([at, ms, status]),
+    data: () => ({ reads, streams, live, probes }),
   }
 }
 
 /** The three numbers of a situation, counted from `from`: refused, time until every client is live, peak reads in one second. */
-export function summarise(data, { clients, from }) {
+export function summarise(data, { clients, from, until = Infinity }) {
   const reads = data.reads.filter(([at]) => at >= from)
   const streams = data.streams.filter(([at]) => at >= from)
+  const probes = (data.probes ?? []).filter(([at]) => at >= from && at < until)
   const perSecond = new Map()
   for (const [at] of reads) perSecond.set(Math.floor((at - from) / 1000), (perSecond.get(Math.floor((at - from) / 1000)) ?? 0) + 1)
   const firstLive = new Map()
@@ -68,6 +79,7 @@ export function summarise(data, { clients, from }) {
     medianLiveAfterMs: percentile(0.5),
     p90LiveAfterMs: percentile(0.9),
     allLiveAfterMs: firstLive.size >= clients ? times[times.length - 1] : null,
+    ingest: { ...latencies(probes.map(([, ms]) => ms)), refused: probes.filter(([, , status]) => status === 429).length },
   }
 }
 
@@ -167,7 +179,7 @@ export async function runClient({ id, eventId, fetch, wait, rule, random, now, r
 const SCENARIOS = ['cold', 'restart']
 
 export function parseArgs(argv) {
-  const o = { clients: [100, 300], scenarios: [...SCENARIOS], waits: 'plain', classes: 12, phases: 29, down: 3, timeout: 240, json: false }
+  const o = { clients: [100, 300], scenarios: [...SCENARIOS], waits: 'plain', classes: 12, phases: 29, down: 3, timeout: 240, json: false, probe: false }
   const list = (v) => v.split(',').map((x) => x.trim()).filter(Boolean)
   for (let i = 0; i < argv.length; i += 1) {
     const a = argv[i]
@@ -180,6 +192,7 @@ export function parseArgs(argv) {
     else if (a === '--down') o.down = Number(next())
     else if (a === '--timeout') o.timeout = Number(next())
     else if (a === '--json') o.json = true
+    else if (a === '--probe') o.probe = true
     else throw new UsageError(`unknown argument ${a}`)
   }
   if (o.clients.length === 0 || o.clients.some((n) => !(n >= 1))) throw new UsageError('--clients is a list of positive numbers')
