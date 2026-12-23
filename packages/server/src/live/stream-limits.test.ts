@@ -7,7 +7,7 @@ import { createLiveBus } from './bus.js'
 import type { Clock } from './clock.js'
 import type { LiveContext } from './plugin.js'
 import type { LiveStore } from './store.js'
-import { openStreamCount, registerStream, reserveStream, serveStream, type StreamLimits, type StreamSocket } from './stream.js'
+import { DEFAULT_STREAM_LIMITS, openStreamCount, registerStream, reserveStream, serveStream, type StreamLimits, type StreamSocket } from './stream.js'
 
 // The caps on open public streams and the drop of a slow reader (CONTRACTS §8.4, RULINGS R-39),
 // on an injected clock and, for the reader, a fake socket.
@@ -113,6 +113,14 @@ describe('open streams: the caps', () => {
     first.req.destroy()
     await settled(2)
     expect((await get('10.0.0.4')).status).toBe(200)
+  })
+})
+
+describe('the default caps', () => {
+  it('hold the streams of a 300-phone venue twice over, so a phone that reconnects before the service has seen its old stream close is not refused', () => {
+    const ctx = makeCtx(DEFAULT_STREAM_LIMITS)
+    for (let i = 0; i < 600; i += 1) expect(typeof reserveStream(ctx, 'e1', 'venue')).toBe('object')
+    expect(openStreamCount(ctx)).toBe(600)
   })
 })
 

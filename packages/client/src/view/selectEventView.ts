@@ -50,6 +50,12 @@ export type EventViewInput = {
   favourites?: { isFavorite: (entryId: string) => boolean; count: number };
   /** The `status`, `receiving` and `imageUrl` of the event's calendar entry; `null` or absent = not known. */
   calendarEntry?: CalendarEntry | null;
+  /**
+   * What the page has not read yet (view/needs): `page` = the first view, which cannot be drawn
+   * before it (the page's own loading state); `race` = the table of the open race, whose class or
+   * Phase is read now (the race's loading state). Absent: nothing is missing.
+   */
+  loading?: 'page' | 'race';
   /** The language of the page and its texts. */
   i18n: I18n;
 };
@@ -97,6 +103,11 @@ function header(state: EventState, calendarEntry: CalendarEntry | null, i18n: I1
     imageUrl: sameOriginPath(calendarEntry?.imageUrl),
     status: calendarEntry === null ? 'running' : BADGE[calendarEntry.status],
   };
+}
+
+/** `clock.now()` at the last frame of the stream; `null` = none (the event is read, or not yet opened). */
+export function frameTimeOf(connection: ConnectionState): number | null {
+  return connection.status === 'live' || connection.status === 'stale' ? connection.lastFrameAt : null;
 }
 
 function connectionView(c: ConnectionState): ConnectionStateView {
@@ -197,7 +208,7 @@ export function selectEventView(input: EventViewInput): EventDetailViewModel {
     live: connection.status !== 'read',
     connectionState: connectionView(connection),
     hasConnected: connection.status === 'live' || connection.status === 'stale',
-    receivedAt: connection.status === 'live' || connection.status === 'stale' ? connection.lastFrameAt : null,
+    receivedAt: frameTimeOf(connection),
     nav: EMPTY_NAV,
     selection: NO_SELECTION,
     dataView,
@@ -230,6 +241,8 @@ export function selectEventView(input: EventViewInput): EventDetailViewModel {
     return { ...base, page: 'error', error: { title: t('error.notFound.title'), description: t('error.notFound.description') } };
   }
 
+  if (input.loading === 'page') return base;
+
   const rounds = listedRounds(state, i18n);
   const open = openPhase(state, input.addressPhaseId);
   const openRound = rounds.find((r) => r.phaseId === open) ?? null;
@@ -247,6 +260,10 @@ export function selectEventView(input: EventViewInput): EventDetailViewModel {
   return {
     ...base,
     ...area,
+    // The race is read now: its table is the race's loading state; the on-course panel is not part of it.
+    ...(input.loading === 'race'
+      ? { race: 'loading' as const, results: { kind: 'empty' as const }, startlist: null, categories: [], resultClubs: [] }
+      : {}),
     onCourse: { ...area.onCourse, isOpen: input.onCourseOpen },
     page: 'ready',
     header: header(state, input.calendarEntry ?? null, i18n),

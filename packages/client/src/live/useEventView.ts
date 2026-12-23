@@ -10,11 +10,12 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import { useLocation } from 'wouter';
 import { useClock } from '@czechcanoe/rvp-design-system';
 import type { EventStore } from '../store/eventStore';
-import type { Transport } from '../transport/handshake';
+import type { ConnectionState, Transport } from '../transport/handshake';
 import type { EventDetailViewModel } from '../shell/EventDetailView';
 import { isPerRaceView, type DataView } from '../utils/dataView';
 import type { ViewMode } from '../components/ResultList';
-import { onCourseArea, selectEventView, type CalendarEntry, type TableInput } from '../view/selectEventView';
+import { frameTimeOf, onCourseArea, selectEventView, type CalendarEntry, type TableInput } from '../view/selectEventView';
+import { stateForTables } from '../view/tableState';
 import { listedRounds, roundForClass, roundForDay } from '../view/navigation';
 import { racePath } from '../view/programme';
 import { createReceiptBook } from '../view/runningTime';
@@ -22,6 +23,7 @@ import { keepIdentity } from '../view/keepIdentity';
 import { useI18n } from '../i18n';
 import { brandingOf } from '../config/branding';
 import { favouriteEntry } from '../view/favourites';
+import { neededScopes, satisfied } from '../view/needs';
 import { TICK_MS } from '../view/livePolicy';
 import { useFavourites } from './useFavourites';
 
@@ -49,6 +51,8 @@ export type EventViewHandlers = {
   onShowOnlyFavoritesChange: (showOnly: boolean) => void;
 };
 
+const eventOf = (c: ConnectionState) => ('eventId' in c ? c.eventId : null);
+
 export function useEventView(
   eventId: string,
   raceId: string | undefined,
@@ -65,7 +69,22 @@ export function useEventView(
   }, [book, store]);
   const state = useSyncExternalStore(store.subscribe, store.getState);
   const receipts = book.observe(state);
-  const favourites = useFavourites(eventId, state);
+  // The tables read the store without the running times (view/tableState): a frame that moves
+  // only those leaves them the state they had, and selects nothing again.
+  const tableStateRef = useRef(state);
+  const tableState = stateForTables(tableStateRef.current, state);
+  tableStateRef.current = tableState;
+
+  // What the open view needs is read when it is missing: the first view before the page is drawn
+  // (the page's loading state), a race opened later behind its own loading state.
+  const needs = useMemo(() => neededScopes(tableState, raceId ?? null), [tableState, raceId]);
+  const read = satisfied(tableState, needs);
+  const [drawn, setDrawn] = useState<string | null>(null);
+  if (read && tableState.eventId === eventId && tableState.event !== null && drawn !== eventId) setDrawn(eventId);
+  const firstView = drawn !== eventId;
+  useEffect(() => transport.want(needs), [transport, needs]);
+  const loading = read ? undefined : firstView ? 'page' : satisfied(tableState, needs, 'table') ? undefined : 'race';
+  const favourites = useFavourites(eventId, state, !firstView);
 
   // The display-lifetime rules are re-evaluated on a Clock tick while anyone is listed.
   const [, setTick] = useState(0);
@@ -81,6 +100,13 @@ export function useEventView(
   // Every render (a store change, a tick, a choice) reads the Clock once.
   const viewNow = clock.now();
   const connection = useSyncExternalStore(transport.subscribe, transport.getState);
+  // The time of the last frame moves with every frame and is put into the view below; what the
+  // selectors read of the connection is its state, so they get the same object until that changes.
+  const connectionRef = useRef(connection);
+  const sameState = connectionRef.current.status === connection.status && eventOf(connectionRef.current) === eventOf(connection);
+  const selected = sameState ? connectionRef.current : connection;
+  connectionRef.current = selected;
+  const frameAt = frameTimeOf(connection);
   const [dataView, setDataView] = useState<DataView>('results');
   const [onCourseOpen, setOnCourseOpen] = useState(true);
   const [catId, setCatId] = useState<string | null>(null);
@@ -109,9 +135,9 @@ export function useEventView(
   // disappears later falls back silently (view/navigation).
   const addressKey = `${eventId}/${raceId ?? ''}`;
   const [checked, setChecked] = useState<{ key: string; missing: boolean } | null>(null);
-  const hasEvent = state.eventId === eventId && state.event !== null && connection.status !== 'idle';
+  const hasEvent = tableState.eventId === eventId && tableState.event !== null && connection.status !== 'idle';
   if (hasEvent && raceId !== undefined && checked?.key !== addressKey) {
-    setChecked({ key: addressKey, missing: !state.phases.has(raceId) });
+    setChecked({ key: addressKey, missing: !tableState.phases.has(raceId) });
   }
   const raceMissing = checked?.key === addressKey && checked.missing;
 
@@ -122,40 +148,44 @@ export function useEventView(
         eventId,
         addressPhaseId: raceId ?? null,
         raceMissing,
-        state,
-        connection,
+        state: tableState,
+        connection: selected,
         dataView,
         onCourseOpen,
         table,
         favourites: { isFavorite: favourites.isFavorite, count: favourites.count },
         calendarEntry,
+        loading,
         i18n,
       }),
-    [eventId, raceId, raceMissing, state, connection, dataView, onCourseOpen, table, favourites.isFavorite, favourites.count, calendarEntry, i18n],
+    [eventId, raceId, raceMissing, tableState, selected, dataView, onCourseOpen, table, favourites.isFavorite, favourites.count, calendarEntry, loading, i18n],
   );
-  const built = useMemo<EventDetailViewModel>(
-    () =>
-      base.page === 'ready'
-        ? {
-            ...base,
-            onCourse: {
-              ...onCourseArea(
-                state,
-                {
-                  live: { receipts, now: viewNow },
-                  favourites: { isFavorite: favourites.isFavorite, count: favourites.count },
-                  connection,
-                  calendarEntry,
-                  i18n,
-                },
-                base.receivedAt,
-              ),
-              isOpen: onCourseOpen,
-            },
-          }
-        : base,
-    [base, state, receipts, viewNow, favourites.isFavorite, favourites.count, connection, calendarEntry, onCourseOpen, i18n],
-  );
+  const built = useMemo<EventDetailViewModel>(() => {
+    const stamped: EventDetailViewModel = {
+      ...base,
+      receivedAt: frameAt,
+      ...(base.results.kind === 'list' ? { results: { ...base.results, receivedAt: frameAt } } : {}),
+    };
+    return base.page === 'ready'
+      ? {
+          ...stamped,
+          onCourse: {
+            ...onCourseArea(
+              state,
+              {
+                live: { receipts, now: viewNow },
+                favourites: { isFavorite: favourites.isFavorite, count: favourites.count },
+                connection,
+                calendarEntry,
+                i18n,
+              },
+              frameAt,
+            ),
+            isOpen: onCourseOpen,
+          },
+        }
+      : stamped;
+  }, [base, frameAt, state, receipts, viewNow, favourites.isFavorite, favourites.count, connection, calendarEntry, onCourseOpen, i18n]);
   // Every frame builds the view anew; the parts that did not change keep the objects of the last
   // view, so the rows of the table that a frame did not touch are not rendered again.
   const lastView = useMemo(() => ({ current: null as EventDetailViewModel | null }), []);

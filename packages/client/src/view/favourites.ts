@@ -13,6 +13,7 @@ import type { I18n } from '../i18n';
 import type { EventState } from '../store/eventStore';
 import { FAVOURITE_COOLDOWN_MS } from './livePolicy';
 import { attemptsOf, entryOf } from './results';
+import { onCourseAttempts } from './needs';
 import { startlistPhase } from './startlist';
 
 export type Favourites = { entryIds: ReadonlySet<string>; showOnly: boolean };
@@ -70,9 +71,8 @@ export type CourseRider = { status: AttemptStatus | null; entryId: string | null
 /** The Attempts of the on-course set by `attemptId`, with what a highlight says. */
 export function courseSnapshot(state: EventState): Map<string, CourseRider> {
   const out = new Map<string, CourseRider>();
-  for (const id of state.onCourse.attemptIds) {
-    const a = state.attempts.get(id);
-    if (!a) continue;
+  for (const a of onCourseAttempts(state)) {
+    const id = a.attemptId;
     const e = entryOf(state, a);
     out.set(id, {
       status: a.status.state === 'known' ? a.status.value : null,

@@ -26,6 +26,7 @@ import type { EventSourceLike } from './stream';
 import { createTransport, type Transport } from './handshake';
 import { HEARTBEAT_INTERVAL_MS, RECONNECT_BACKOFF_MS, STALE_AFTER_MS } from './liveness';
 import { createReceiptBook, shownRunning } from '../view/runningTime';
+import type { Needs } from '../view/needs';
 import { PROBE_TIMEOUT_MS, READ_TIMEOUT_MS, TICK_MS } from '../view/livePolicy';
 
 // ---------------------------------------------------------------- fakes
@@ -144,14 +145,17 @@ const heartbeat = steps.find((m) => m.type === 'heartbeat')!;
 
 const EVENT = `/public/events/${A}`;
 const STREAM = `/public/events/${A}/stream`;
-const PATHS = [
-  EVENT,
+/** What the handshake reads of the event itself. */
+const HANDSHAKE_PATHS = [EVENT, `${EVENT}/oncourse`];
+/** What the page reads on top when it shows the one class of the event with both its runs. */
+const CLASS_PATHS = [
   `${EVENT}/classes/K1M/entries`,
   `${EVENT}/classes/K1M/standings`,
   `${EVENT}/phases/K1M_BR1/attempts`,
   `${EVENT}/phases/K1M_BR2/attempts`,
-  `${EVENT}/oncourse`,
 ];
+const PATHS = [...HANDSHAKE_PATHS, ...CLASS_PATHS];
+const ALL: Needs = { deciding: false, onCourse: false, entries: ['K1M'], standings: ['K1M'], attempts: ['K1M_BR1', 'K1M_BR2'] };
 
 function routesOf(eventId: string, edit: (r: Record<string, Route>) => void = () => {}): Record<string, Route> {
   const text = JSON.stringify(fixture.hydrationStep.responses).replaceAll(A, eventId);
@@ -178,7 +182,7 @@ let streams: FakeEventSource[];
 let server: ReturnType<typeof createFakeServer>;
 let transport: Transport;
 
-function setup(routes: Record<string, Route>) {
+function setup(routes: Record<string, Route>, random: () => number = () => 0) {
   log = [];
   clock = createTestClock({ now: Date.parse(fixture.hydrationStep.observedAt) + 250 });
   const inner = createEventStore();
@@ -213,6 +217,7 @@ function setup(routes: Record<string, Route>) {
     },
     clock,
     store,
+    random,
   });
 }
 
@@ -224,7 +229,15 @@ function deliver(message: PublicStreamMessage) {
   clock.flushFrames();
 }
 
+/** The page of the event: the handshake, then the reads of the class it shows. */
 async function openLive(eventId = A) {
+  await openHandshakeOnly(eventId);
+  transport.want(ALL);
+  await settle();
+}
+
+/** The handshake alone: what a page holds before it has asked for anything more. */
+async function openHandshakeOnly(eventId = A) {
   transport.open(eventId);
   last().open();
   await settle();
@@ -251,7 +264,7 @@ describe('handshake: stream first, then every read (§1.6 steps 1–3)', () => {
     expect(log[0]).toBe(`stream ${STREAM}`);
     expect(log[1]).toBe(`open ${STREAM}`);
     expect(log[2]).toBe(`GET ${EVENT}`);
-    expect([...server.requests.map((r) => r.url)].sort()).toEqual([...PATHS].sort());
+    expect([...server.requests.map((r) => r.url)].sort()).toEqual([...HANDSHAKE_PATHS].sort());
   });
 
   it('resets the store to the event before the first hydration, and hydrates under the read path tag', async () => {
@@ -294,22 +307,21 @@ describe('handshake: buffer, discard at or below the smallest asOfSeq, apply the
     transport.open(A);
     last().open();
     await settle();
-    // at or below hydratedSeq 40: would mark the athlete finished if applied
-    last().send({ ...(update(46) as Extract<PublicStreamMessage, { type: 'attempt.updated' }>), seq: 40 });
-    last().send(update(42)); // on-course
-    last().send(update(41)); // at-start, arrives out of order
-    last().send(update(43));
-    expect(store.getState().attempts.size).toBe(0);
+    const onCourse = (seq: number, attemptIds: string[]): PublicStreamMessage => ({ seq, type: 'oncourse.updated', attemptIds, featuredByUpstream: null, asOf: '2026-09-19T10:00:10.000Z' });
+    // at or below hydratedSeq 40: would put a rider on course if applied
+    last().send(onCourse(40, ['K1M_BR1:2']));
+    last().send(onCourse(47, [])); // arrives before the one it follows
+    last().send(onCourse(43, ['K1M_BR1:1']));
+    expect(store.getState().event).toBeNull();
     expect(calls).toEqual([`reset ${A}`]);
 
     server.release();
     await settle();
     expect(calls).toEqual([`reset ${A}`, `hydrate ${A}`]);
     const state = store.getState();
-    expect(statusOf(store, 'K1M_BR1:1')).toBe('on-course');
-    expect(state.onCourse.attemptIds).toEqual(['K1M_BR1:1']);
+    expect(state.onCourse.attemptIds).toEqual([]);
     expect(state.hydratedSeq).toBe(40);
-    expect(state.appliedSeq).toBe(43);
+    expect(state.appliedSeq).toBe(47);
   });
 
   it('applies live messages after the hydration as they come', async () => {
@@ -772,3 +784,198 @@ describe('a 429 on a read: nothing is sent until Retry-After has passed (CONTRAC
     expect(streams).toHaveLength(2);
   });
 });
+
+describe('the wait before a repeated handshake is spread, so phones that lost the service together do not return together', () => {
+  const limited = (retryAfter: string): Route => ({ status: 429, body: envelope('rate-limited', []), retryAfter });
+
+  it('a reconnect waits its backoff step plus a random share of that step', async () => {
+    setup(routesOf(A), () => 0.5);
+    await openLive();
+    clock.advance(STALE_AFTER_MS);
+    clock.advance(RECONNECT_BACKOFF_MS[0] * 1.5 - 1);
+    expect(streams).toHaveLength(1);
+    clock.advance(1);
+    expect(streams).toHaveLength(2);
+  });
+
+  it('a reconnect that draws the lowest value waits the plain step, never less', async () => {
+    setup(routesOf(A), () => 0);
+    await openLive();
+    clock.advance(STALE_AFTER_MS);
+    clock.advance(RECONNECT_BACKOFF_MS[0] - 1);
+    expect(streams).toHaveLength(1);
+    clock.advance(1);
+    expect(streams).toHaveLength(2);
+  });
+
+  it('the spread grows with the step, so a longer outage spreads the crowd wider', async () => {
+    setup(routesOf(A), () => 0.5);
+    transport.open(A);
+    last().fail();
+    await settle();
+    clock.advance(RECONNECT_BACKOFF_MS[0] * 1.5);
+    expect(streams).toHaveLength(2);
+    last().fail();
+    await settle();
+    clock.advance(RECONNECT_BACKOFF_MS[1] * 1.5 - 1);
+    expect(streams).toHaveLength(2);
+    clock.advance(1);
+    expect(streams).toHaveLength(3);
+  });
+
+  it('after a 429 the wait is Retry-After plus a random share of the backoff step, never less than Retry-After', async () => {
+    const routes = routesOf(A);
+    setup(routes, () => 0.5);
+    transport.open(A);
+    routes[EVENT] = limited('7');
+    last().open();
+    await settle();
+    clock.advance(7_000 + RECONNECT_BACKOFF_MS[0] * 0.5 - 1);
+    expect(streams).toHaveLength(1);
+    clock.advance(1);
+    expect(streams).toHaveLength(2);
+  });
+
+  it('two phones refused together draw different waits from the random source', async () => {
+    const draws = [0.1, 0.9];
+    const waits: number[] = [];
+    for (const draw of draws) {
+      const routes = routesOf(A);
+      setup(routes, () => draw);
+      transport.open(A);
+      routes[EVENT] = limited('3');
+      last().open();
+      await settle();
+      let waited = 0;
+      while (streams.length === 1 && waited < 10_000) {
+        clock.advance(10);
+        waited += 10;
+      }
+      waits.push(waited);
+    }
+    expect(waits[1]! - waits[0]!).toBeGreaterThanOrEqual(700);
+  });
+});
+
+// ---------------------------------------------------------------- reads on demand
+
+describe('reads on demand: what the page asks for, once, with the stream open (§1.6)', () => {
+  it('reads the event and the on-course set and nothing of any class or Phase until the page asks', async () => {
+    await openHandshakeOnly();
+    expect(server.requests.map((r) => r.url).sort()).toEqual([...HANDSHAKE_PATHS].sort());
+    expect(store.getState().entries.size).toBe(0);
+    expect(store.getState().attempts.size).toBe(0);
+  });
+
+  it('asks for what is missing only, and not again for what is read or being read', async () => {
+    await openHandshakeOnly();
+    server.hold();
+    transport.want(ALL);
+    transport.want(ALL);
+    await settle();
+    expect(CLASS_PATHS.map((p) => server.count(p))).toEqual([1, 1, 1, 1]);
+    server.release();
+    await settle();
+    transport.want(ALL);
+    await settle();
+    expect(CLASS_PATHS.map((p) => server.count(p))).toEqual([1, 1, 1, 1]);
+    expect(store.getState().attempts.size).toBe(6);
+  });
+
+  it('opens the stream before the first of them, as before the first read of the handshake', async () => {
+    await openHandshakeOnly();
+    transport.want(ALL);
+    await settle();
+    expect(log.findIndex((l) => l.startsWith('open '))).toBeLessThan(log.findIndex((l) => l.includes('/classes/K1M/entries')));
+  });
+
+  it('takes a class or Phase the service does not know as read, and does not ask for it again', async () => {
+    setup(
+      routesOf(A, (r) => {
+        r[`${EVENT}/phases/K1M_BR2/attempts`] = { status: 404, body: envelope('phase-not-found', messageReads) };
+      }),
+    );
+    await openLive();
+    expect(store.getState().loaded.attempts.has('K1M_BR2')).toBe(true);
+    transport.want(ALL);
+    await settle();
+    expect(server.count(`${EVENT}/phases/K1M_BR2/attempts`)).toBe(1);
+    expect(transport.getState().status).toBe('live');
+  });
+
+  it('reads the on-course set again when it lists an Attempt not held, and only once for the same Attempt', async () => {
+    await openHandshakeOnly();
+    const listing: PublicStreamMessage = { seq: 41, type: 'oncourse.updated', attemptIds: ['K1M_BR2:7'], featuredByUpstream: null, asOf: '2026-09-19T10:00:00.000Z' };
+    deliver(listing);
+    const needs = { ...ALL, onCourse: true };
+    transport.want(needs);
+    await settle();
+    expect(server.count(`${EVENT}/oncourse`)).toBe(2);
+    deliver({ ...listing, seq: 42 });
+    transport.want(needs);
+    await settle();
+    expect(server.count(`${EVENT}/oncourse`)).toBe(2);
+  });
+
+  it('does not take the wishes of a page that still shows another event', async () => {
+    await openHandshakeOnly();
+    store.reset(B);
+    transport.want(ALL);
+    await settle();
+    expect(CLASS_PATHS.map((p) => server.count(p))).toEqual([0, 0, 0, 0]);
+  });
+
+  it('a read that fails with the stream open repeats the whole handshake, the wish included', async () => {
+    const routes = routesOf(A);
+    setup(routes);
+    await openHandshakeOnly();
+    routes[`${EVENT}/classes/K1M/standings`] = { status: 200, html: '<html>' };
+    transport.want(ALL);
+    await settle();
+    expect(transport.getState().status).toBe('stale');
+    expect(streams[0]!.closed).toBe(true);
+    routes[`${EVENT}/classes/K1M/standings`] = routesOf(A)[`${EVENT}/classes/K1M/standings`]!;
+    clock.advance(RECONNECT_BACKOFF_MS[0]);
+    last().open();
+    await settle();
+    expect(transport.getState().status).toBe('live');
+    expect(store.getState().loaded.standings.has('K1M')).toBe(true);
+  });
+
+  it('reads the on-course set again for a rider listed while the first re-read is out, which that read does not hold', async () => {
+    await openHandshakeOnly();
+    const listing = (seq: number, attemptIds: string[]): PublicStreamMessage => ({ seq, type: 'oncourse.updated', attemptIds, featuredByUpstream: null, asOf: '2026-09-19T10:00:00.000Z' });
+    const needs = { ...ALL, onCourse: true };
+    deliver(listing(41, ['K1M_BR2:7']));
+    server.hold(`${EVENT}/oncourse`);
+    transport.want(needs);
+    await settle();
+    deliver(listing(42, ['K1M_BR2:7', 'K1M_BR2:8']));
+    transport.want(needs);
+    server.release();
+    await settle();
+    transport.want(needs);
+    await settle();
+    expect(server.count(`${EVENT}/oncourse`)).toBe(3);
+  });
+
+  it('sends no read on demand while the wait after a 429 is out, nor while the connection is down', async () => {
+    const routes = routesOf(A);
+    setup(routes);
+    await openHandshakeOnly();
+    routes[`${EVENT}/classes/K1M/standings`] = { status: 429, body: envelope('rate-limited', []), retryAfter: '10' };
+    transport.want(ALL);
+    await settle();
+    expect(transport.getState().status).toBe('stale');
+    server.requests.length = 0;
+    clock.advance(2_000);
+    transport.want({ ...ALL, entries: ['K1M'] });
+    await settle();
+    expect(server.requests).toEqual([]);
+    routes[`${EVENT}/classes/K1M/standings`] = routesOf(A)[`${EVENT}/classes/K1M/standings`]!;
+    clock.advance(8_000);
+    expect(streams).toHaveLength(2);
+    expect(server.requests).toEqual([]);
+  });
+});
+

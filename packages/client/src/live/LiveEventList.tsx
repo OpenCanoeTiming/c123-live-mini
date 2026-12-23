@@ -40,14 +40,14 @@ export function LiveEventList({ load }: LiveEventListProps) {
   }, []);
 
   useCalendarRefresh(
-    useCallback(() => {
-      loadRef.current().then(
-        (r) => {
+    useCallback(
+      () =>
+        loadRef.current().then((r) => {
           if (mounted.current && r.kind === 'ok') setResult(r);
-        },
-        () => {}, // a failed re-read keeps the list on screen
-      );
-    }, []),
+          return r; // the refresh timer reads a `429` and its `Retry-After` from it
+        }),
+      [],
+    ),
   );
 
   useEffect(() => {

@@ -20,6 +20,7 @@ import type {
 import { useI18n } from '../i18n';
 import { isPerRaceView, type DataView } from '../utils/dataView';
 import { AppShell } from '../components/AppShell';
+import { FrameAgeContext } from '../components/FrameAge';
 import { EventHeader } from '../components/EventHeader';
 import { EventNav } from '../components/EventNav';
 import { ViewBottomBar } from '../components/ViewBottomBar';
@@ -175,7 +176,7 @@ export function EventDetailView({
   const perRaceView = isPerRaceView(dataView);
   const raceLoaded = view.race === 'success';
 
-  return (
+  const page = (
     <AppShell
       stickyHeader={
         view.header && (
@@ -184,7 +185,6 @@ export function EventDetailView({
             live={view.live}
             connectionState={view.connectionState}
             hasConnected={view.hasConnected}
-            receivedAt={view.receivedAt}
             condensed={headerCondensed}
             headerRef={headerRef}
           />
@@ -262,7 +262,7 @@ export function EventDetailView({
             favoritesCount={view.favorites.count}
             state={results.state}
             progress={results.progress}
-            receivedAt={results.receivedAt}
+            showDataAge={results.receivedAt !== undefined}
           />
         )}
 
@@ -324,4 +324,7 @@ export function EventDetailView({
       </section>
     </AppShell>
   );
+
+  // The data age is drawn from the context, so the frame that moves it draws that and nothing around it.
+  return <FrameAgeContext.Provider value={view.receivedAt}>{page}</FrameAgeContext.Provider>;
 }

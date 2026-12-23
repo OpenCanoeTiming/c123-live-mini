@@ -55,6 +55,9 @@ export function createFixtureTransport(raws: unknown[], deps: { clock: Clock; st
       set({ status: 'idle' });
     },
 
+    // A fixture is played whole: every class and Phase is in the store from the start.
+    want() {},
+
     getState: () => state,
 
     subscribe(listener) {

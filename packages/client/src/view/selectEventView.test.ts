@@ -232,3 +232,26 @@ describe('the on-course panel and the connection (CO L66)', () => {
     expect(view.onCourse.riders.map((r) => r.bib)).toEqual([2, 3, 1]);
   });
 });
+
+describe('what the page has not read yet', () => {
+  it('is the page\'s own loading state for the first view, with the event in the store', () => {
+    expect(selectEventView(input({ loading: 'page' })).page).toBe('loading');
+  });
+
+  it('is the race\'s loading state, with the navigation, the programme and the on-course panel as they are, for a race read now', () => {
+    const view = selectEventView(input({ addressPhaseId: 'p-a21', loading: 'race' }));
+    expect(view.page).toBe('ready');
+    expect(view.race).toBe('loading');
+    expect(view.results).toEqual({ kind: 'empty' });
+    expect(view.startlist).toBeNull();
+    expect(view.selection.raceId).toBe('p-a21');
+    expect(view.nav.classes.length).toBeGreaterThan(0);
+    expect(view.programme.length).toBeGreaterThan(0);
+    expect(selectEventView(input({ addressPhaseId: 'p-a21' })).race).toBe('success');
+  });
+
+  it('still says an event or a race that is not found, whatever is not read', () => {
+    expect(selectEventView(input({ addressPhaseId: 'p-a21', raceMissing: true, loading: 'page' })).page).toBe('error');
+    expect(selectEventView(input({ connection: { status: 'event-not-found', eventId: EVENT }, loading: 'page' })).page).toBe('error');
+  });
+});

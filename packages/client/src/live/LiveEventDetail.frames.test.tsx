@@ -48,6 +48,7 @@ function mountBusyEvent() {
   const transport: Transport = {
     open: () => {},
     close: () => {},
+    want: () => {},
     getState: () => connection,
     subscribe: (l) => {
       listeners.add(l);

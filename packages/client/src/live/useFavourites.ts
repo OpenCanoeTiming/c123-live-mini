@@ -36,7 +36,11 @@ export type FavouritesHandle = {
   setShowOnly: (showOnly: boolean) => void;
 };
 
-export function useFavourites(eventId: string, state: EventState): FavouritesHandle {
+/**
+ * `settled`: the page has what it first shows, riders on course included; those on course by then
+ * raise no highlight, and a rider whose class is read later does, as one who went on course.
+ */
+export function useFavourites(eventId: string, state: EventState, settled: boolean): FavouritesHandle {
   const clock = useClock();
   const i18n = useI18n();
   const [held, setHeld] = useState<{ eventId: string; favourites: Favourites }>(() => ({
@@ -75,7 +79,7 @@ export function useFavourites(eventId: string, state: EventState): FavouritesHan
   useEffect(() => {
     const riders = courseSnapshot(state);
     const prev = previous.current;
-    const hydrated = state.eventId === eventId && state.event !== null;
+    const hydrated = state.eventId === eventId && state.event !== null && settled;
     previous.current = { eventId, hydrated, riders };
     if (!prev || !prev.hydrated || prev.eventId !== eventId || !hydrated) return;
     if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
