@@ -7,7 +7,7 @@ import { createTestClock } from '@czechcanoe/rvp-design-system';
 import type { PublicStreamMessage } from '@opencanoetiming/c123-contract';
 import { createEventStore } from '../store/eventStore';
 import { noteArrival } from '../store/arrival';
-import { known } from '../test/builders';
+import { attempt, known } from '../test/builders';
 import { BUSY_EVENT_ID, OPEN_PHASE, busyHydration } from '../test/busyEvent';
 import { createReceiptBook } from './runningTime';
 
@@ -50,5 +50,26 @@ describe('the receipt of a running value', () => {
   it('is nothing for a value from a read, whatever arrival was noted', () => {
     const { store, book } = pageHolding();
     expect(book.observe(store.getState()).get(`${OPEN_PHASE}:3`)?.receivedAt).toBeNull();
+  });
+
+  it('is the instant the message arrived when the running Attempt came with a replaced scope, not as an update', () => {
+    const { clock, store, book } = pageHolding();
+    const message = {
+      type: 'scope.replaced',
+      seq: 101,
+      scope: { phaseId: OPEN_PHASE },
+      attempts: [
+        attempt(OPEN_PHASE, '3', {
+          status: known('on-course'),
+          outcome: known({ kind: 'running', elapsedSeconds: 9, penaltySeconds: 0 }),
+        }),
+      ],
+      standings: [],
+    } as unknown as PublicStreamMessage;
+    noteArrival(message, clock.now());
+    const arrived = clock.now();
+    clock.advance(100);
+    store.apply(BUSY_EVENT_ID, message);
+    expect(book.observe(store.getState()).get(`${OPEN_PHASE}:3`)?.receivedAt).toBe(arrived);
   });
 });
