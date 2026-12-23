@@ -59,4 +59,39 @@ describe('the rows of the results selected again', () => {
     const after = rowsOf(store.getState(), (id) => id === 'e12');
     expect(after.filter((row, i) => row !== before[i]).map((r) => r.bib)).toEqual([12]);
   });
+
+  it.each([
+    ['a phase', { type: 'phase.updated', seq: 102, phaseId: 'C03_R2', fields: { status: known('paused') } }],
+    ['an entry', { type: 'entry.updated', seq: 103, entryId: 'e3007', fields: { club: known('Another club') } }],
+    ['a class', { type: 'class.updated', seq: 104, classId: 'C03', fields: { name: known('Another name') } }],
+  ])('are the same objects after a message about %s of another class', (_what, message) => {
+    const store = busyStore();
+    const before = rowsOf(store.getState());
+    store.apply(BUSY_EVENT_ID, message as unknown as PublicStreamMessage);
+    expect(rowsOf(store.getState()).every((row, i) => row === before[i])).toBe(true);
+  });
+
+  it('are the same objects after a standing of another class changed', () => {
+    const store = busyStore();
+    const before = rowsOf(store.getState());
+    const standing = JSON.parse(JSON.stringify(store.getState().standings.get('C03_R2:phase'))) as { entries: { behindSeconds: number }[] };
+    standing.entries[3]!.behindSeconds = 77;
+    store.apply(BUSY_EVENT_ID, { type: 'standing.updated', seq: 105, standing } as unknown as PublicStreamMessage);
+    expect(rowsOf(store.getState()).every((row, i) => row === before[i])).toBe(true);
+  });
+
+  it('change, after a standing of this phase changed, for exactly the boats whose rank or gap changed', () => {
+    const store = busyStore();
+    const before = rowsOf(store.getState());
+    // The service sends the whole standing again, parsed afresh: every entry of it is a new object.
+    const standing = JSON.parse(JSON.stringify(store.getState().standings.get(`${OPEN_PHASE}:phase`))) as {
+      entries: { entryId: string; rank: number; behindSeconds: number }[];
+    };
+    standing.entries.find((e) => e.entryId === 'e12')!.behindSeconds = 55;
+    standing.entries.find((e) => e.entryId === 'e13')!.rank = 40;
+    store.apply(BUSY_EVENT_ID, { type: 'standing.updated', seq: 106, standing } as unknown as PublicStreamMessage);
+    const after = rowsOf(store.getState());
+    expect(after).toHaveLength(80);
+    expect(after.filter((row, i) => row !== before[i]).map((r) => r.bib)).toEqual([12, 13]);
+  });
 });

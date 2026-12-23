@@ -15,13 +15,39 @@ import { memoryLocation } from 'wouter/memory-location';
 import { ClockProvider, createTestClock } from '@czechcanoe/rvp-design-system';
 import type { PublicStreamMessage } from '@opencanoetiming/c123-contract';
 import { createEventStore } from '../store/eventStore';
+import { createI18n } from '../i18n/createI18n';
+import { cs } from '../i18n/cs';
+import { selectResults } from '../view/results';
 import type { ConnectionState, Transport } from '../transport/handshake';
 import { known } from '../test/builders';
+import { compared } from '../view/keepIdentity';
 import { BUSY_EVENT_ID, OPEN_PHASE, busyHydration, runningFrames } from '../test/busyEvent';
 import { LiveEventDetail } from './LiveEventDetail';
 
-/** How often the page selected its view from the store. */
-const selected = vi.hoisted(() => ({ count: 0 }));
+/** How often the page selected its view from the store, the on-course view, and the favourites' snapshot. */
+const selected = vi.hoisted(() => ({ count: 0, onCourse: 0, snapshots: 0 }));
+
+vi.mock('../view/onCourse', async (original) => {
+  const actual = await original<typeof import('../view/onCourse')>();
+  return {
+    ...actual,
+    selectOnCourse: (...args: Parameters<typeof actual.selectOnCourse>) => {
+      selected.onCourse += 1;
+      return actual.selectOnCourse(...args);
+    },
+  };
+});
+
+vi.mock('../view/favourites', async (original) => {
+  const actual = await original<typeof import('../view/favourites')>();
+  return {
+    ...actual,
+    courseSnapshot: (...args: Parameters<typeof actual.courseSnapshot>) => {
+      selected.snapshots += 1;
+      return actual.courseSnapshot(...args);
+    },
+  };
+});
 
 vi.mock('../view/selectEventView', async (original) => {
   const actual = await original<typeof import('../view/selectEventView')>();
@@ -71,6 +97,8 @@ vi.mock('@czechcanoe/rvp-design-system', async (original) => {
 afterEach(() => {
   cleanup();
   selected.count = 0;
+  selected.onCourse = 0;
+  selected.snapshots = 0;
   for (const name of Object.keys(draws) as (keyof typeof draws)[]) draws[name] = 0;
 });
 
@@ -124,6 +152,8 @@ function mountBusyEvent() {
   const pass = (ms: number) => act(() => clock.advance(ms));
   const reset = () => {
     selected.count = 0;
+    selected.onCourse = 0;
+    selected.snapshots = 0;
     for (const name of Object.keys(draws) as (keyof typeof draws)[]) draws[name] = 0;
   };
   return { deliver, pass, reset };
@@ -165,12 +195,47 @@ describe('what a busy event page draws again', () => {
     expect(selected.count).toBe(1);
   });
 
-  it('draws the two data ages at most twice a second for frames ten times a second', () => {
+  it('draws the two data ages once for each step of frames', () => {
     const page = mountBusyEvent();
     page.reset();
-    for (let n = 0; n < 20; n += 1) page.deliver(elsewhere(n));
-    // Twenty frames of 100 ms: two seconds of frames.
-    expect(draws.DataAge).toBeLessThanOrEqual(2 * 2 * 2 + 2);
+    for (let n = 0; n < 10; n += 1) page.deliver(elsewhere(n));
+    // Ten steps of frames: each draws the two data ages, once.
+    expect(draws.DataAge).toBeLessThanOrEqual(2 * 10);
+    expect(draws.DataAge).toBeGreaterThan(0);
+  });
+
+  it('selects the on-course view again for a frame that moves a running time', () => {
+    const page = mountBusyEvent();
+    page.reset();
+    for (const frame of runningFrames(6)) page.deliver(frame);
+    expect(selected.onCourse).toBeGreaterThan(0);
+  });
+
+  it('selects neither the on-course view nor the favourites snapshot again for a frame of a class that is not shown', () => {
+    const page = mountBusyEvent();
+    page.reset();
+    for (let n = 0; n < 8; n += 1) page.deliver(elsewhere(n));
+    expect(selected.onCourse).toBe(0);
+    expect(selected.snapshots).toBe(0);
+  });
+
+  it('compares less of the view than the rows hold when a message about another class changes the store', () => {
+    // The values the 80 rows hold: what a comparison that went into them would look at.
+    const rowValues = (value: unknown): number =>
+      typeof value === 'object' && value !== null ? 1 + Object.values(value).reduce((n: number, v) => n + rowValues(v), 0) : 1;
+    const held = createEventStore();
+    held.reset(BUSY_EVENT_ID);
+    held.hydrate(BUSY_EVENT_ID, busyHydration());
+    const listed = selectResults(held.getState(), OPEN_PHASE, { catId: null, club: null, query: '', showOnlyFavorites: false }, createI18n('cs', cs)).results;
+    const rowTotal = listed.kind === 'list' ? rowValues(listed.view.rows) : 0;
+    const page = mountBusyEvent();
+    page.reset();
+    const before = compared.values;
+    for (let n = 0; n < 4; n += 1) page.deliver(elsewhere(n));
+    const perFrame = (compared.values - before) / 4;
+    // 80 rows with their details are well over a thousand values; none of them is looked at.
+    expect(rowTotal).toBeGreaterThan(1000);
+    expect(perFrame).toBeLessThan(rowTotal / 4);
   });
 
   it('draws only the on-course panel when a second passes with no frame', () => {

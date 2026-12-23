@@ -173,13 +173,18 @@ function tableArea(
   table: TableInput,
   receivedAt: number | null,
   i18n: I18n,
+  dataView: DataView,
   input?: Pick<EventViewInput, 'live' | 'favourites' | 'connection' | 'calendarEntry'>,
 ): { area: TableArea; catId: string | null } {
-  const selected = state && open !== null ? selectResults(state, open, table, i18n) : null;
+  // The rows are built for the results view and the start list for the start list; the other view
+  // is only asked whether it has anything (the page opens a fresh race on the one that has).
+  const selected = state && open !== null ? selectResults(state, open, table, i18n, dataView === 'results') : null;
+  const hasList = selected?.results.kind === 'list';
+  const wantsStartlist = dataView === 'startlist' || (dataView === 'results' && !hasList);
   const area: TableArea = {
     race: 'success',
     results: selected?.results.kind === 'list' ? { ...selected.results, receivedAt } : (selected?.results ?? { kind: 'empty' }),
-    startlist: state && open !== null ? selectStartlist(state, open, table) : null,
+    startlist: state && open !== null && wantsStartlist ? selectStartlist(state, open, table) : null,
     categories: selected?.categories ?? [],
     resultClubs: selected?.clubs ?? [],
     club: table.club ?? null,
@@ -200,7 +205,7 @@ export function selectEventView(input: EventViewInput): EventDetailViewModel {
   const { t } = i18n;
   const chosen = input.table ?? NO_TABLE;
   const choices: TableInput = input.favourites ? { ...chosen, isFavorite: input.favourites.isFavorite } : chosen;
-  const table = tableArea(null, null, choices, null, i18n).area;
+  const table = tableArea(null, null, choices, null, i18n, dataView).area;
   const base: EventDetailViewModel = {
     page: 'loading',
     error: null,
@@ -255,7 +260,7 @@ export function selectEventView(input: EventViewInput): EventDetailViewModel {
   });
   const classId = openRound?.classId ?? null;
   const roundsOfClass = ofDay.filter((r) => r.classId === classId);
-  const { area, catId } = tableArea(state, open, choices, base.receivedAt, i18n, input);
+  const { area, catId } = tableArea(state, open, choices, base.receivedAt, i18n, dataView, input);
 
   return {
     ...base,

@@ -156,13 +156,20 @@ describe('the table area', () => {
     ...over,
   });
 
-  it('fills the results, the categories and the start list of the open race from the store', () => {
+  it('fills the results and the categories of the open race from the store, and builds no start list while the results are shown', () => {
     const view = selectEventView(finalInput());
     expect(view.race).toBe('success');
     expect(view.results).toMatchObject({ kind: 'list', progress: 'Finále · 12 z 13 v cíli', receivedAt: 2_000 });
     expect(view.categories.map((c) => c.id)).toEqual(['U23', 'SEN']);
-    expect(view.startlist?.total).toBe(13);
+    expect(view.startlist).toBeNull();
     expect(view.detailedLoading.size).toBe(0);
+  });
+
+  it('builds the start list and no rows of the results while the start list is shown, and still says there is a list', () => {
+    const view = selectEventView(finalInput({ dataView: 'startlist' }));
+    expect(view.startlist?.total).toBe(13);
+    expect(view.results.kind).toBe('list');
+    expect(view.results.kind === 'list' && view.results.view.rows).toEqual([]);
   });
 
   it("applies the spectator's category, search, view mode and expanded rows", () => {

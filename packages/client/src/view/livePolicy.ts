@@ -52,11 +52,12 @@ export const PROBE_TIMEOUT_MS = 10_000;
 export const READ_TIMEOUT_MS = 20_000;
 
 /**
- * The data age is told of a newer frame at most this often (a burst's last frame at the end of the
- * step): frames come several times a second and the age shows whole seconds. What it reads is
- * always the last frame's time.
+ * The page is told of what the stream delivered once per step: the frames that arrive within one
+ * step are applied together, so a stream of several chunks a second costs the page one draw a step
+ * and not one for each chunk. A tab that is not visible is told every `HIDDEN_STEP_MS`.
  */
-export const FRAME_AGE_STEP_MS = 500;
+export const FRAME_STEP_MS = 100;
+export const HIDDEN_STEP_MS = 500;
 
 /** The tick period of the display-lifetime rules. */
 export const TICK_MS = 1_000;

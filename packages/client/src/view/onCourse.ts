@@ -101,6 +101,14 @@ function rider(input: OnCourseInput, a: Attempt, status: AttemptStatus): OnCours
   return { ...base, mark: status === 'other' ? input.i18n.t('status.other') : MARK[status] };
 }
 
+/**
+ * What the on-course view reads of the store, one value each: the set, the Attempts it lists and the
+ * maps their names, race labels and gate grids come from. Equal twice over, the view is the same.
+ */
+export function onCourseInputs(state: EventState): unknown[] {
+  return [state.onCourse, ...state.onCourse.attemptIds.map((id) => state.attempts.get(id)), state.entries, state.phases, state.classes, state.courses];
+}
+
 export function selectOnCourse(input: OnCourseInput): OnCourseSelection {
   const { state } = input;
   const listed = onCourseAttempts(state).filter((a) => a.status.state === 'known' && !NOT_LISTED.has(a.status.value));

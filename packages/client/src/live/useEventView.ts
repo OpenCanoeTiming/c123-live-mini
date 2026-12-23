@@ -14,6 +14,7 @@ import type { ConnectionState, Transport } from '../transport/handshake';
 import type { EventDetailViewModel } from '../shell/EventDetailView';
 import { isPerRaceView, type DataView } from '../utils/dataView';
 import type { ViewMode } from '../components/ResultList';
+import { onCourseInputs } from '../view/onCourse';
 import { onCourseArea, selectEventView, type CalendarEntry, type TableInput } from '../view/selectEventView';
 import { stateForTables } from '../view/tableState';
 import { listedRounds, roundForClass, roundForDay } from '../view/navigation';
@@ -27,6 +28,7 @@ import { neededScopes, satisfied } from '../view/needs';
 import { TICK_MS } from '../view/livePolicy';
 import { useFavourites } from './useFavourites';
 import { createFrameAgeSource } from './frameAge';
+import { useShallowStable } from './useShallowStable';
 import type { FrameAgeSource } from '../components/FrameAge';
 
 export type EventViewDeps = {
@@ -109,7 +111,7 @@ export function useEventView(
   const sameState = connectionRef.current.status === connection.status && eventOf(connectionRef.current) === eventOf(connection);
   const selected = sameState ? connectionRef.current : connection;
   connectionRef.current = selected;
-  const frameAge = useMemo(() => createFrameAgeSource(transport, clock), [transport, clock]);
+  const frameAge = useMemo(() => createFrameAgeSource(transport), [transport]);
   const [dataView, setDataView] = useState<DataView>('results');
   const [onCourseOpen, setOnCourseOpen] = useState(true);
   const [catId, setCatId] = useState<string | null>(null);
@@ -163,28 +165,36 @@ export function useEventView(
       }),
     [eventId, raceId, raceMissing, tableState, selected, dataView, onCourseOpen, table, favourites.isFavorite, favourites.count, calendarEntry, loading, i18n],
   );
-  const built = useMemo<EventDetailViewModel>(
+  // The on-course view is selected again only when what it reads changed, or the Clock moved: the
+  // rest of the view (the table side, which a frame of another class does change) is not its input.
+  const courseKey = useShallowStable(onCourseInputs(state));
+  const stateRef = useRef(state);
+  stateRef.current = state;
+  // The Clock is an input only while a running value that was received can still change with it.
+  const clockInput = [...receipts.values()].some((r) => r.receivedAt !== null) ? viewNow : 0;
+  const ready = base.page === 'ready';
+  const receivedAt = base.receivedAt;
+  const onCourseView = useMemo(
     () =>
-      base.page === 'ready'
-        ? {
-            ...base,
-            onCourse: {
-              ...onCourseArea(
-                state,
-                {
-                  live: { receipts, now: viewNow },
-                  favourites: { isFavorite: favourites.isFavorite, count: favourites.count },
-                  connection,
-                  calendarEntry,
-                  i18n,
-                },
-                base.receivedAt,
-              ),
-              isOpen: onCourseOpen,
+      ready
+        ? onCourseArea(
+            stateRef.current,
+            {
+              live: { receipts, now: viewNow },
+              favourites: { isFavorite: favourites.isFavorite, count: favourites.count },
+              connection: selected,
+              calendarEntry,
+              i18n,
             },
-          }
-        : base,
-    [base, state, receipts, viewNow, favourites.isFavorite, favourites.count, connection, calendarEntry, onCourseOpen, i18n],
+            receivedAt,
+          )
+        : null,
+    // `courseKey` stands for the parts of the store the on-course view reads; stateRef holds that state.
+    [ready, courseKey, receipts, clockInput, favourites.isFavorite, favourites.count, selected, calendarEntry, i18n, receivedAt],
+  );
+  const built = useMemo<EventDetailViewModel>(
+    () => (onCourseView ? { ...base, onCourse: { ...onCourseView, isOpen: onCourseOpen } } : base),
+    [base, onCourseView, onCourseOpen],
   );
   // Every frame builds the view anew; the parts that did not change keep the objects of the last
   // view, so the rows of the table that a frame did not touch are not rendered again.
