@@ -68,6 +68,13 @@ export function registerLive(app: FastifyInstance, options: LiveOptions): LiveCo
     calendarGenerations: createCalendarGenerations(),
     limits: options.limits,
   }
+  // A public read waits its turn before the rest of its HTTP work (the security headers, the logging, the
+  // limit, the handler, the reply): a turn of the loop holds thousands of requests, and what is done at
+  // their arrival is most of what an ingest request waits behind. Added here, before the helmet plugin
+  // of the app loads, so that it runs first.
+  app.addHook('onRequest', async (request) => {
+    if (request.method === 'GET' && request.url.startsWith('/public/')) await ctx.reads.run(async () => undefined)
+  })
   registerPublicLimit(app, ctx)
   registerIngestEntities(app, ctx)
   registerIngestAttempts(app, ctx)
