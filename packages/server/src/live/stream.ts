@@ -19,8 +19,12 @@ export const HEARTBEAT_MS = 15_000
 export const STREAM_CAP_TOTAL = 5000
 // Twice a 300-phone venue: a phone that reconnects opens its new stream before the service has seen the old one close.
 export const STREAM_CAP_PER_ADDRESS = 600
-/** A stream whose unsent bytes pass this, or that stays blocked longer than the time, is dropped. */
-export const STREAM_MAX_PENDING_BYTES = 1024 * 1024
+/**
+ * A stream whose unsent bytes pass this, or that stays blocked longer than the time, is dropped. A quarter of a MiB holds
+ * a frame of 100 KiB with room (a test keeps that), and bounds what the streams of one address can leave unread at
+ * 600 x 256 KiB = 150 MiB, where a MiB each would let one address pin 600 MiB.
+ */
+export const STREAM_MAX_PENDING_BYTES = 256 * 1024
 export const STREAM_MAX_BLOCKED_MS = 30_000
 /** Seconds a refused client waits before it repeats the handshake. */
 export const STREAM_RETRY_AFTER_S = 10
