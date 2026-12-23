@@ -177,6 +177,8 @@ export const CALENDAR_REFUSED_SPREAD = 0.5
  */
 export async function runClient({ id, eventId, race = null, fetch, wait, timer, rule, random, now, record, signal }) {
   let failures = 0
+  // What the open view last asked for: a repeated handshake reads it with the event, as the client's does.
+  let lastView = []
   const base = `/public/events/${encodeURIComponent(eventId)}`
   const read = async (path, attempt, limitMs = READ_LIMIT_MS) => {
     const own = new AbortController()
@@ -289,7 +291,7 @@ export async function runClient({ id, eventId, race = null, fetch, wait, timer, 
             return { failed, retryAfter, bodies }
           }
           const [eventPath, onCoursePath] = firstReads(eventId)
-          const first = await together([eventPath, onCoursePath])
+          const first = await together([eventPath, onCoursePath, ...lastView])
           if (first.failed) return { retryAfter: first.retryAfter }
           const event = first.bodies[eventPath] ?? {}
           const onCourse = first.bodies[onCoursePath] ?? {}
@@ -297,6 +299,7 @@ export async function runClient({ id, eventId, race = null, fetch, wait, timer, 
           for (;;) {
             const view = viewReads(eventId, event, onCourse, standings, race)
             const next = await together(view.paths)
+            lastView = [...new Set([...lastView, ...view.paths])]
             if (next.failed) return { retryAfter: next.retryAfter }
             if (!view.deciding) return null
             // The standings read for the decision; the round can be told now.
