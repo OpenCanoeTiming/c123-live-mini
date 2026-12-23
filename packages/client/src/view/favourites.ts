@@ -66,6 +66,11 @@ export function favouriteEntry(state: EventState, phaseId: string, bib: number |
   return null;
 }
 
+/** What `courseSnapshot` reads of the store, one value each: the snapshot is the same while these are. */
+export function courseInputs(state: EventState): unknown[] {
+  return onCourseAttempts(state).flatMap((a) => [a.attemptId, a.status.state === 'known' ? a.status.value : null, entryOf(state, a)]);
+}
+
 export type CourseRider = { status: AttemptStatus | null; entryId: string | null; name: string; club: string | null };
 
 /** The Attempts of the on-course set by `attemptId`, with what a highlight says. */
