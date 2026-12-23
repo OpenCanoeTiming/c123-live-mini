@@ -57,6 +57,8 @@ export type Loaded = {
   entries: ReadonlySet<string>;
   standings: ReadonlySet<string>;
   attempts: ReadonlySet<string>;
+  /** Classes read whose entries are to be read again: an Entry moved into one arrived part only. */
+  reread: ReadonlySet<string>;
 };
 
 export function isLoaded(state: Pick<EventState, 'loaded'>, kind: 'entries' | 'standings' | 'attempts', id: string): boolean {
@@ -130,7 +132,7 @@ const EMPTY: EventState = {
   attempts: new Map(),
   standings: new Map(),
   onCourse: { attemptIds: [], featuredByUpstream: null, asOf: null },
-  loaded: { complete: true, entries: new Set(), standings: new Set(), attempts: new Set() },
+  loaded: { complete: true, entries: new Set(), standings: new Set(), attempts: new Set(), reread: new Set() },
   hydratedSeq: 0,
   appliedSeq: 0,
   readOutcomes: new WeakSet(),
@@ -186,6 +188,18 @@ function admits(state: EventState, m: StateMessage): boolean {
     default:
       return true;
   }
+}
+
+/**
+ * Applies a message the store admits. An `entry.updated` it does not admit for a class read is an
+ * Entry that moved in from a class not read, part of one: the class's entries are marked to be read again.
+ */
+function take(state: EventState, m: StateMessage): EventState {
+  if (admits(state, m)) return reduce(state, m);
+  if (m.type === 'entry.updated' && !state.entries.has(m.entryId) && m.fields.classId !== undefined && state.loaded.entries.has(m.fields.classId)) {
+    return { ...state, loaded: { ...state.loaded, reread: new Set([...state.loaded.reread, m.fields.classId]) } };
+  }
+  return state;
 }
 
 function reduce(state: EventState, m: StateMessage): EventState {
@@ -244,8 +258,7 @@ export function createEventStore(): EventStore {
 
   function step(current: EventState, message: PublicStreamMessage): EventState {
     if (message.type === 'heartbeat' || message.seq <= current.appliedSeq) return current;
-    if (!admits(current, message)) return current;
-    return { ...reduce(current, message), appliedSeq: message.seq };
+    return { ...take(current, message), appliedSeq: message.seq };
   }
 
   return {
@@ -291,8 +304,9 @@ export function createEventStore(): EventStore {
               entries: new Set(bodies.scopes.entries),
               standings: new Set(bodies.scopes.standings),
               attempts: new Set(bodies.scopes.attempts),
+              reread: new Set(),
             }
-          : { complete: true, entries: new Set(), standings: new Set(), attempts: new Set() },
+          : { complete: true, entries: new Set(), standings: new Set(), attempts: new Set(), reread: new Set() },
         hydratedSeq,
         appliedSeq: hydratedSeq,
         readOutcomes,
@@ -343,6 +357,7 @@ export function createEventStore(): EventStore {
           entries: new Set([...state.loaded.entries, ...bodies.entries.map((b) => b.classId)]),
           standings: new Set([...state.loaded.standings, ...bodies.standings.map((b) => b.classId)]),
           attempts: new Set([...state.loaded.attempts, ...phases]),
+          reread: new Set([...state.loaded.reread].filter((c) => !bodies.entries.some((b) => b.classId === c))),
         },
       };
       // Every message that arrived while the reads were out, above the smallest `asOfSeq`, in order;
@@ -351,7 +366,7 @@ export function createEventStore(): EventStore {
         .filter((m): m is StateMessage => m.type !== 'heartbeat' && m.seq > floor)
         .sort((a, b) => a.seq - b.seq);
       for (const m of ordered) {
-        if (admits(next, m)) next = reduce(next, m);
+        next = take(next, m);
         next = { ...next, appliedSeq: Math.max(next.appliedSeq, m.seq) };
       }
       set(next);

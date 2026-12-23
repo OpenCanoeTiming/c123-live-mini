@@ -48,6 +48,12 @@ function inCourseOrder(attemptIds: readonly string[], stored: readonly Attempt[]
   })
 }
 
+/**
+ * Every read below takes its `asOfSeq` inside its own transaction (`tx.currentSeq()`), and the bus
+ * publishes after the commit. The client relies on it: a stream message it received before it sent a
+ * read has a `seq` at or below that read's `asOfSeq`, so it drops such messages for what it has not
+ * read. A separate read connection must keep `currentSeq()` inside the read's own transaction.
+ */
 export function registerPublicReads(app: FastifyInstance, ctx: LiveContext): void {
   async function read<T extends object>(reply: FastifyReply, fn: (tx: LiveStoreReader) => Promise<T | NotFound>): Promise<T | FastifyReply> {
     const result = await ctx.store.transaction(fn)

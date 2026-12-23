@@ -475,7 +475,7 @@ export function createTransport(options: TransportOptions): Transport {
     const state = store.getState();
     if (state.event === null) return;
     const { inflight } = s.reading;
-    const reads = readsOf(needs).filter((r) => !isLoaded(state, r.kind, r.id) && !inflight.has(keyOf(r)));
+    const reads = readsOf(needs).filter((r) => (!isLoaded(state, r.kind, r.id) || (r.kind === 'entries' && state.loaded.reread.has(r.id))) && !inflight.has(keyOf(r)));
     const unheld = state.onCourse.attemptIds.filter((id) => !state.attempts.has(id));
     const onCourse = needs.onCourse && !inflight.has('oncourse') && unheld.some((id) => !s.askedOnCourse.has(id));
     // Only what the read sent now can hold is marked asked: one listed while a read is out is not in it.
