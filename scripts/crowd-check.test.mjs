@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import {
-  CALENDAR_PERIOD_MS, CALENDAR_REFUSED_SPREAD, CALENDAR_RETRY_AFTER_CAP_MS, PROBE_LIMIT_MS, READ_LIMIT_MS, RECONNECT_BACKOFF_MS, RETRY_AFTER_CAP_MS, SILENCE_LIMIT_MS, aggregate, createRecorder, latencies, restartTimes, handshakeReads, parseArgs, runClient, summarise, waitAfterFailure, UsageError,
+  CALENDAR_PERIOD_MS, CALENDAR_REFUSED_SPREAD, CALENDAR_RETRY_AFTER_CAP_MS, PROBE_LIMIT_MS, READ_LIMIT_MS, RECONNECT_BACKOFF_MS, RETRY_AFTER_CAP_MS, SILENCE_LIMIT_MS, aggregate, createRecorder, latencies, restartTimes, firstReads, parseArgs, runClient, summarise, viewReads, waitAfterFailure, UsageError,
 } from './crowd-check-core.mjs'
 
 // The crowd check runs N simulated pages behind one address against a local service. Its logic is held here without the load:
@@ -44,17 +44,81 @@ describe('the wait rules', () => {
 })
 
 describe('what a page reads', () => {
-  it('is the event, then the entries and standings of every class, the Attempts of every Phase and the on-course set', () => {
-    const reads = handshakeReads('e1', { classes: [{ classId: 'K1M' }, { classId: 'C1W' }], phases: [{ phaseId: 'p1' }] })
-    expect(reads.first).toBe('/public/events/e1')
-    expect(reads.rest).toEqual([
-      '/public/events/e1/classes/K1M/entries',
-      '/public/events/e1/classes/C1W/entries',
-      '/public/events/e1/classes/K1M/standings',
-      '/public/events/e1/classes/C1W/standings',
-      '/public/events/e1/phases/p1/attempts',
-      '/public/events/e1/oncourse',
-    ])
+  const phase = (phaseId, classId, order, over = {}) => ({ phaseId, classId, kind: 'race', programmeOrder: { state: 'known', value: order }, pair: null, ...over })
+  const event = {
+    classes: [{ classId: 'K1M' }, { classId: 'C1W' }, { classId: 'X1', discipline: 'cross' }],
+    phases: [phase('k1', 'K1M', 1), phase('c1', 'C1W', 2), phase('x1', 'X1', 3)],
+  }
+  const standing = (phaseId, asOf) => ({ scope: { kind: 'phase', phaseId }, asOf })
+
+  it('is the event and the on-course set, together', () => {
+    expect(firstReads('e1')).toEqual(['/public/events/e1', '/public/events/e1/oncourse'])
+  })
+
+  it('then, with nobody on course, the standings of every class that has a round, to tell which round opens', () => {
+    const view = viewReads('e1', event, { attempts: [] })
+    expect(view).toMatchObject({ deciding: true, classes: ['K1M', 'C1W'] })
+    expect(view.paths).toEqual(['/public/events/e1/classes/K1M/standings', '/public/events/e1/classes/C1W/standings'])
+  })
+
+  it('opens the round whose standing changed last, and reads its class and its run', () => {
+    const standings = { K1M: [standing('k1', '2026-09-19T10:00:00Z')], C1W: [standing('c1', '2026-09-19T11:00:00Z')] }
+    const view = viewReads('e1', event, { attempts: [] }, standings)
+    expect(view.deciding).toBe(false)
+    expect(view.paths.sort()).toEqual(
+      ['/public/events/e1/classes/C1W/entries', '/public/events/e1/classes/C1W/standings', '/public/events/e1/classes/K1M/standings', '/public/events/e1/phases/c1/attempts'].sort(),
+    )
+  })
+
+  it('opens the first round when no class has a standing', () => {
+    const view = viewReads('e1', event, { attempts: [] }, { K1M: [], C1W: [] })
+    expect(view.paths).toContain('/public/events/e1/phases/k1/attempts')
+  })
+
+  it('with someone on course opens his round and reads the entries of his class, and no standings of other classes', () => {
+    const view = viewReads('e1', event, { attempts: [{ phaseId: 'c1' }] })
+    expect(view.deciding).toBe(false)
+    expect(view.paths.sort()).toEqual(
+      ['/public/events/e1/classes/C1W/entries', '/public/events/e1/classes/C1W/standings', '/public/events/e1/phases/c1/attempts'].sort(),
+    )
+  })
+
+  it('for a deep link reads the class and the run it names, and no standing of another class, whoever is on course', () => {
+    const view = viewReads('e1', event, { attempts: [] }, {}, 'c1')
+    expect(view.deciding).toBe(false)
+    expect(view.paths.sort()).toEqual(
+      ['/public/events/e1/classes/C1W/entries', '/public/events/e1/classes/C1W/standings', '/public/events/e1/phases/c1/attempts'].sort(),
+    )
+    const course = viewReads('e1', event, { attempts: [{ phaseId: 'k1' }] }, {}, 'c1')
+    expect(course.paths).toContain('/public/events/e1/classes/K1M/entries')
+    expect(course.paths).toContain('/public/events/e1/phases/c1/attempts')
+  })
+
+  it('reads the first run of a pair with its second', () => {
+    const pair = {
+      classes: [{ classId: 'K1M' }],
+      phases: [
+        phase('r1', 'K1M', 1, { pair: { role: 'first', siblingPhaseId: 'r2' } }),
+        phase('r2', 'K1M', 2, { pair: { role: 'second', siblingPhaseId: 'r1' } }),
+      ],
+    }
+    const view = viewReads('e1', pair, { attempts: [{ phaseId: 'r1' }] })
+    expect(view.paths.filter((p) => p.endsWith('/attempts')).sort()).toEqual(['/public/events/e1/phases/r1/attempts', '/public/events/e1/phases/r2/attempts'])
+  })
+
+  it('is a few reads for an event of 12 classes and 29 Phases when someone is on course, and 12 more when nobody is', () => {
+    const big = {
+      classes: Array.from({ length: 12 }, (_, i) => ({ classId: `C${i}` })),
+      phases: Array.from({ length: 29 }, (_, i) => phase(`P${i}`, `C${i % 12}`, i)),
+    }
+    const onCourse = new Set([...firstReads('e1'), ...viewReads('e1', big, { attempts: [{ phaseId: 'P5' }] }).paths])
+    expect(onCourse.size).toBe(2 + 3)
+    const quiet = viewReads('e1', big, { attempts: [] })
+    expect(quiet.deciding).toBe(true)
+    const standings = Object.fromEntries(big.classes.map((c) => [c.classId, []]))
+    const nobody = new Set([...firstReads('e1'), ...quiet.paths, ...viewReads('e1', big, { attempts: [] }, standings).paths])
+    // the event, the on-course set, a standing for each class, then the entries and the Attempts of the first round
+    expect(nobody.size).toBe(2 + 12 + 1 + 1)
   })
 })
 
@@ -154,13 +218,31 @@ describe('one simulated page', () => {
     await p.done
   }
 
+  it('on a deep link reads the event, the on-course set and the race it names, with no standing of other classes', async () => {
+    const calls = []
+    const stop = new AbortController()
+    const fetch = async (url, init) => {
+      calls.push(url)
+      return url.endsWith('/stream') ? hold(init.signal, []) : { ...answer(200), json: async () => ({ classes: [{ classId: 'K1M' }], phases: [{ phaseId: 'p1', classId: 'K1M', kind: 'race' }] }) }
+    }
+    const timer = (ms, signal) => new Promise((resolve) => signal?.addEventListener('abort', () => resolve(false)))
+    const done = runClient({ id: 'a', eventId: 'e1', race: 'p1', fetch, record: createRecorder(), rule: 'plain', random: () => 0, now: () => 0, signal: stop.signal, timer, wait: async () => {} })
+    await tick()
+    expect(calls.filter((c) => c !== '/public/events' && !c.endsWith('/stream')).sort()).toEqual(
+      ['/public/events/e1', '/public/events/e1/oncourse', '/public/events/e1/classes/K1M/entries', '/public/events/e1/classes/K1M/standings', '/public/events/e1/phases/p1/attempts'].sort(),
+    )
+    stop.abort()
+    await done
+  })
+
   it('opens the stream first, then reads, and is live when every read has answered', async () => {
     const p = page(() => undefined)
     await tick()
     const calls = handshakeOf(p.calls)
     expect(calls[0]).toBe('/public/events/e1/stream')
-    expect(calls[1]).toBe('/public/events/e1')
-    expect(calls).toHaveLength(2 + 4)
+    expect(calls.slice(1, 3).sort()).toEqual(['/public/events/e1', '/public/events/e1/oncourse'])
+    // The event of the test has one class and one Phase, nobody on course: its standings, then its entries and Attempts.
+    expect(calls).toHaveLength(1 + 2 + 1 + 2)
     expect(p.recorder.data().live).toEqual([['a', 0]])
     await finish(p)
   })
@@ -187,6 +269,25 @@ describe('one simulated page', () => {
     await tick()
     expect(p.timerOf(60_000)).toBeDefined()
     await finish(p)
+  })
+
+  it('a repeated handshake reads the event, the on-course set and the last view together, in one round, as the client does', async () => {
+    let streams = 0
+    const p = page((url) => {
+      if (url.endsWith('/stream')) streams += 1
+      if (streams === 2 && url === '/public/events/e1') return never
+      if (!url.endsWith('/stream')) return { ...answer(200), json: async () => ({ classes: [{ classId: 'K1M' }], phases: [{ phaseId: 'p1', classId: 'K1M', kind: 'race' }] }) }
+    })
+    await tick()
+    p.end()
+    await tick()
+    expect(streams).toBe(2)
+    const second = p.calls.slice(p.calls.lastIndexOf('/public/events/e1/stream') + 1).filter((c) => c !== '/public/events')
+    // The first read of the round does not answer, and every other read of it is already out.
+    expect(second.sort()).toEqual(
+      ['/public/events/e1', '/public/events/e1/oncourse', '/public/events/e1/classes/K1M/entries', '/public/events/e1/classes/K1M/standings', '/public/events/e1/phases/p1/attempts'].sort(),
+    )
+    p.stop.abort() // the read that does not answer ends nothing, so the page is not waited for
   })
 
   it('a read refused in the middle repeats the whole handshake, after the Retry-After it was given', async () => {
@@ -307,6 +408,10 @@ describe('what is counted besides refusals', () => {
 })
 
 describe('the arguments', () => {
+  it('takes the Phase the pages open on', () => {
+    expect(parseArgs([]).race).toBeNull()
+    expect(parseArgs(['--race', 'P0']).race).toBe('P0')
+  })
   it('has the sizes and situations of the measurement as its defaults', () => {
     expect(parseArgs([])).toMatchObject({ clients: [100, 300], scenarios: ['cold', 'restart'], waits: 'plain', classes: 12, phases: 29 })
   })
