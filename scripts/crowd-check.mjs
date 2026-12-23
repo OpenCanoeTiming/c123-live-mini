@@ -3,7 +3,8 @@
 // reads the event and the on-course set, then what the open view shows, with no race in the address, then holds the stream)
 // against a local service started by this script, in two situations: a cold start, and a service restart with every client connected.
 //   node scripts/crowd-check.mjs [--clients 100,300] [--scenarios cold,restart] [--waits plain|spread] [--classes 12] [--phases 29]
-//     [--down 3] [--timeout 240] [--json]
+//     [--down 3] [--timeout 240] [--race P0] [--json]
+// --race names a Phase of the seeded event (P0 ...): the pages open on a deep link to it, as a phone does on a race day; without it no race is named.
 // --waits plain is the client's wait rule without a random spread, spread is the client with it (the logic is in crowd-check-core.mjs).
 // The service takes its limits from the environment as in production (PUBLIC_RATE_BURST, PUBLIC_RATE_PER_SECOND, STREAM_CAP_PER_ADDRESS,
 // STREAM_CAP_TOTAL), so a different setting is tried by exporting it; one page load of the seeded event (12 classes, 29 Phases, nobody on course) is 16 reads.
@@ -131,7 +132,7 @@ async function scenario(name, clients, o, dir) {
     service = await startService({ port, dbPath, env: name === 'restart' ? UNLIMITED : {} })
     const eventId = await seed(base, o)
     const pages = Array.from({ length: clients }, (_, i) =>
-      runClient({ id: `c${i}`, eventId, fetch: fetchOf, wait: abortableWait, rule: o.waits, random: Math.random, now: Date.now, record: recorder, signal: stop.signal }),
+      runClient({ id: `c${i}`, eventId, race: o.race, fetch: fetchOf, wait: abortableWait, rule: o.waits, random: Math.random, now: Date.now, record: recorder, signal: stop.signal }),
     )
     let from = Date.now()
     if (name === 'restart') {

@@ -51,14 +51,14 @@ function roundOf(event, phaseId) {
  * (packages/client/src/view/needs.ts): the entries of the class of everyone on course; the round of the first of them opens, or
  * else the round whose Standing changed last, which takes the standings of every class (`standings`: the bodies read so far, by
  * class), or else the first round. The open round needs its class's entries and standings and the Attempts of its runs.
- * `deciding`: the round cannot be told yet, and `classes` are the standings still to read for it.
+ * `address`: the race a deep link names, which opens when it is a round of the event. `deciding`: the round cannot be told yet, and `classes` are the standings still to read for it.
  */
-export function viewReads(eventId, event, onCourse, standings = {}) {
+export function viewReads(eventId, event, onCourse, standings = {}, address = null) {
   const base = `/public/events/${encodeURIComponent(eventId)}`
   const id = encodeURIComponent
   const classOfPhase = (phaseId) => (event.phases ?? []).find((p) => p.phaseId === phaseId)?.classId
   const entries = new Set()
-  let open = null
+  let open = address === null ? null : roundOf(event, address)
   for (const a of onCourse.attempts ?? []) {
     const classId = classOfPhase(a.phaseId)
     if (classId !== undefined) entries.add(classId)
@@ -149,7 +149,7 @@ const retryAfterOf = (response) => {
  * wait. Live when the first view is read.
  * Runs until `signal` aborts. `fetch(path, { signal })` answers like fetch; `wait(ms, signal)` resolves after ms.
  */
-export async function runClient({ id, eventId, fetch, wait, rule, random, now, record, signal }) {
+export async function runClient({ id, eventId, race = null, fetch, wait, rule, random, now, record, signal }) {
   let failures = 0
   const base = `/public/events/${encodeURIComponent(eventId)}`
   const read = async (path, attempt) => {
@@ -222,7 +222,7 @@ export async function runClient({ id, eventId, fetch, wait, rule, random, now, r
         const onCourse = first.bodies[onCoursePath] ?? {}
         const standings = {}
         for (;;) {
-          const view = viewReads(eventId, event, onCourse, standings)
+          const view = viewReads(eventId, event, onCourse, standings, race)
           const next = await together(view.paths)
           if (next.failed) return { retryAfter: next.retryAfter }
           if (!view.deciding) return null
@@ -256,7 +256,7 @@ export async function runClient({ id, eventId, fetch, wait, rule, random, now, r
 const SCENARIOS = ['cold', 'restart']
 
 export function parseArgs(argv) {
-  const o = { clients: [100, 300], scenarios: [...SCENARIOS], waits: 'plain', classes: 12, phases: 29, down: 3, timeout: 240, json: false }
+  const o = { clients: [100, 300], scenarios: [...SCENARIOS], waits: 'plain', classes: 12, phases: 29, down: 3, timeout: 240, json: false, race: null }
   const list = (v) => v.split(',').map((x) => x.trim()).filter(Boolean)
   for (let i = 0; i < argv.length; i += 1) {
     const a = argv[i]
@@ -268,6 +268,7 @@ export function parseArgs(argv) {
     else if (a === '--phases') o.phases = Number(next())
     else if (a === '--down') o.down = Number(next())
     else if (a === '--timeout') o.timeout = Number(next())
+    else if (a === '--race') o.race = next()
     else if (a === '--json') o.json = true
     else throw new UsageError(`unknown argument ${a}`)
   }
