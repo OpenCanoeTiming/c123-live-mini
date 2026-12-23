@@ -28,22 +28,41 @@ export interface Liveness {
 export function watchLiveness(clock: Clock, onSilence: () => void): Liveness {
   let timer: ClockHandle | null = null;
   let deadline = 0;
+  let reported = false;
   const arm = (ms: number) => {
     timer = clock.setTimeout(() => {
       timer = null;
       const left = deadline - clock.now();
       if (left > 0) arm(left);
-      else onSilence();
+      else {
+        reported = true;
+        onSilence();
+      }
     }, ms);
   };
   const frame = () => {
     deadline = clock.now() + STALE_AFTER_MS;
+    reported = false;
     if (timer === null) arm(STALE_AFTER_MS);
   };
   const stop = () => {
     if (timer !== null) clock.clearTimeout(timer);
     timer = null;
+    if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', onVisible);
   };
+  /**
+   * A tab hidden for minutes runs its timers late or not at all, so a silence could be noticed
+   * long after its deadline. On return the deadline is looked at at once: the stream is stale
+   * if it has passed.
+   */
+  function onVisible() {
+    if (reported || document.visibilityState !== 'visible' || deadline - clock.now() > 0) return;
+    if (timer !== null) clock.clearTimeout(timer);
+    timer = null;
+    reported = true;
+    onSilence();
+  }
+  if (typeof document !== 'undefined') document.addEventListener('visibilitychange', onVisible);
   frame();
   return { frame, stop };
 }

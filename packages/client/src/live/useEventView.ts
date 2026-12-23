@@ -109,7 +109,7 @@ export function useEventView(
   const sameState = connectionRef.current.status === connection.status && eventOf(connectionRef.current) === eventOf(connection);
   const selected = sameState ? connectionRef.current : connection;
   connectionRef.current = selected;
-  const frameAge = useMemo(() => createFrameAgeSource(transport), [transport]);
+  const frameAge = useMemo(() => createFrameAgeSource(transport, clock), [transport, clock]);
   const [dataView, setDataView] = useState<DataView>('results');
   const [onCourseOpen, setOnCourseOpen] = useState(true);
   const [catId, setCatId] = useState<string | null>(null);

@@ -52,10 +52,9 @@ export const PROBE_TIMEOUT_MS = 10_000;
 export const READ_TIMEOUT_MS = 20_000;
 
 /**
- * The data age follows the time of the last frame of the stream in steps of at least this long:
- * frames come several times a second and the age shows whole seconds, so it is told of a newer
- * frame only when that is this much later than the one it holds (the shown age is then at most
- * this much older than the last frame).
+ * The data age is told of a newer frame at most this often (a burst's last frame at the end of the
+ * step): frames come several times a second and the age shows whole seconds. What it reads is
+ * always the last frame's time.
  */
 export const FRAME_AGE_STEP_MS = 500;
 

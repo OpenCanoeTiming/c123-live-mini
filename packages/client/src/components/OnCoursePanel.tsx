@@ -11,7 +11,10 @@ interface OnCoursePanelProps {
   phaseLabel?: string;
   isOpen: boolean;
   onToggle: () => void;
-  /** `clock.now()` when the on-course list arrived: the running times tick from it. */
+  /**
+   * `clock.now()` of the last frame at the last change of the connection's state (not of every
+   * frame): what a rider without a receipt of its own and the stale header start from.
+   */
   receivedAt: number | null;
   /** No live data: the riders stay, the header says since when. */
   stale?: boolean;
