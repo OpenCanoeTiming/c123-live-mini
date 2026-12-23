@@ -30,7 +30,40 @@ export type HydrationBodies = {
   standings: PublicStandingsResponse[];
   attempts: PublicAttemptsResponse[];
   onCourse: PublicOnCourseResponse | null;
+  /**
+   * The classes and Phases the bodies above were read for. Absent: the bodies are every class and
+   * Phase of the event (a fixture, a test), and every message is applied.
+   */
+  scopes?: ScopeIds;
 };
+
+/** The classes whose entries or standings, and the Phases whose Attempts, have been read. */
+export type ScopeIds = { entries: string[]; standings: string[]; attempts: string[] };
+
+/**
+ * What a page reads on demand after the handshake: one body per class or Phase, `null` for one the
+ * service does not know (`class-not-found`, `phase-not-found`): it counts as read and holds nothing.
+ */
+export type ScopeBodies = {
+  entries: { classId: string; body: PublicEntriesResponse | null }[];
+  standings: { classId: string; body: PublicStandingsResponse | null }[];
+  attempts: { phaseId: string; body: PublicAttemptsResponse | null }[];
+  onCourse: PublicOnCourseResponse | null;
+};
+
+/** Which entries, standings and Attempts the store holds whole. `complete`: all of them. */
+export type Loaded = {
+  complete: boolean;
+  entries: ReadonlySet<string>;
+  standings: ReadonlySet<string>;
+  attempts: ReadonlySet<string>;
+  /** Classes read whose entries are to be read again: an Entry moved into one arrived part only. */
+  reread: ReadonlySet<string>;
+};
+
+export function isLoaded(state: Pick<EventState, 'loaded'>, kind: 'entries' | 'standings' | 'attempts', id: string): boolean {
+  return state.loaded.complete || state.loaded[kind].has(id);
+}
 
 export type OnCourse = { attemptIds: string[]; featuredByUpstream: string | null; asOf: Timestamp | null };
 
@@ -47,6 +80,11 @@ export type EventState = {
   /** Keyed by `standingKey`. */
   standings: ReadonlyMap<string, PublicStanding>;
   onCourse: OnCourse;
+  /**
+   * What has been read. A message for something not read, which the store does not hold, is not
+   * applied: the read that comes later was made after it and reflects it (CONTRACTS §1.6).
+   */
+  loaded: Loaded;
   /** The smallest `asOfSeq` of the hydration bodies. */
   hydratedSeq: number;
   /** The highest `seq` incorporated: hydration, then every message applied. */
@@ -68,6 +106,13 @@ export interface EventStore {
    */
   hydrate(eventId: string, bodies: HydrationBodies, buffered?: PublicStreamMessage[]): void;
   /**
+   * Adds what was read on demand: replaces the entries and standings of those classes and the
+   * Attempts of those Phases, then applies the messages that arrived while the reads were out,
+   * those above the smallest `asOfSeq` of the bodies, in `seq` order (§1.6 step 4). Dropped
+   * unless `eventId` is the event the store holds.
+   */
+  load(eventId: string, bodies: ScopeBodies, arrived: PublicStreamMessage[]): void;
+  /**
    * Applies one stream message of `eventId`; one of another event, or at or below `appliedSeq`,
    * is discarded.
    */
@@ -87,6 +132,7 @@ const EMPTY: EventState = {
   attempts: new Map(),
   standings: new Map(),
   onCourse: { attemptIds: [], featuredByUpstream: null, asOf: null },
+  loaded: { complete: true, entries: new Set(), standings: new Set(), attempts: new Set(), reread: new Set() },
   hydratedSeq: 0,
   appliedSeq: 0,
   readOutcomes: new WeakSet(),
@@ -106,7 +152,57 @@ function merged<T extends object>(held: T | undefined, id: Partial<T>, fields: P
   return { ...(held ?? {}), ...fields, ...id } as T;
 }
 
-function reduce(state: EventState, m: Exclude<PublicStreamMessage, { type: 'heartbeat' }>): EventState {
+type StateMessage = Exclude<PublicStreamMessage, { type: 'heartbeat' }>;
+
+/**
+ * Whether the store takes a message. What the page has not read is not built from messages: a
+ * message for an Attempt, Entry or Standing the store does not hold, of a class or Phase not read,
+ * would make a part of one (a message carries only what changed), and the read that comes later was
+ * made after it and shows it. What the store holds, and everything of the event itself (Phases,
+ * Classes, Courses, the on-course set), is taken as before.
+ */
+function admits(state: EventState, m: StateMessage): boolean {
+  if (state.loaded.complete) return true;
+  const { loaded } = state;
+  switch (m.type) {
+    case 'attempt.updated': {
+      const phaseId = m.fields.phaseId;
+      return state.attempts.has(m.attemptId) || (phaseId !== undefined && loaded.attempts.has(phaseId));
+    }
+    case 'entry.updated': {
+      const classId = m.fields.classId;
+      // One that moves into a class from one not read arrives with what changed only: not a whole Entry, so none is made of it.
+      return state.entries.has(m.entryId) || (classId !== undefined && loaded.entries.has(classId) && m.fields.displayName !== undefined);
+    }
+    case 'standing.updated':
+      return state.standings.has(m.standing.standingKey) || loaded.standings.has(m.standing.classId);
+    case 'scope.replaced': {
+      const classId = state.phases.get(m.scope.phaseId)?.classId;
+      // The Attempts held from a Phase not read (a rider on course) are replaced with it, and a page that holds none takes nothing of it.
+      return (
+        loaded.attempts.has(m.scope.phaseId) ||
+        (classId !== undefined && loaded.standings.has(classId)) ||
+        [...state.attempts.values()].some((a) => a.phaseId === m.scope.phaseId)
+      );
+    }
+    default:
+      return true;
+  }
+}
+
+/**
+ * Applies a message the store admits. An `entry.updated` it does not admit for a class read is an
+ * Entry that moved in from a class not read, part of one: the class's entries are marked to be read again.
+ */
+function take(state: EventState, m: StateMessage): EventState {
+  if (admits(state, m)) return reduce(state, m);
+  if (m.type === 'entry.updated' && !state.entries.has(m.entryId) && m.fields.classId !== undefined && state.loaded.entries.has(m.fields.classId)) {
+    return { ...state, loaded: { ...state.loaded, reread: new Set([...state.loaded.reread, m.fields.classId]) } };
+  }
+  return state;
+}
+
+function reduce(state: EventState, m: StateMessage): EventState {
   switch (m.type) {
     case 'attempt.updated':
       return {
@@ -162,7 +258,7 @@ export function createEventStore(): EventStore {
 
   function step(current: EventState, message: PublicStreamMessage): EventState {
     if (message.type === 'heartbeat' || message.seq <= current.appliedSeq) return current;
-    return { ...reduce(current, message), appliedSeq: message.seq };
+    return { ...take(current, message), appliedSeq: message.seq };
   }
 
   return {
@@ -202,14 +298,77 @@ export function createEventStore(): EventStore {
               asOf: bodies.onCourse.asOf,
             }
           : EMPTY.onCourse,
+        loaded: bodies.scopes
+          ? {
+              complete: false,
+              entries: new Set(bodies.scopes.entries),
+              standings: new Set(bodies.scopes.standings),
+              attempts: new Set(bodies.scopes.attempts),
+              reread: new Set(),
+            }
+          : { complete: true, entries: new Set(), standings: new Set(), attempts: new Set(), reread: new Set() },
         hydratedSeq,
         appliedSeq: hydratedSeq,
         readOutcomes,
       };
       const ordered = buffered
-        .filter((m): m is Exclude<PublicStreamMessage, { type: 'heartbeat' }> => m.type !== 'heartbeat')
+        .filter((m): m is StateMessage => m.type !== 'heartbeat')
         .sort((a, b) => a.seq - b.seq);
       for (const m of ordered) next = step(next, m);
+      set(next);
+    },
+
+    load(eventId, bodies, arrived) {
+      if (eventId !== state.eventId || state.loaded.complete) return;
+      const phases = new Set(bodies.attempts.map((b) => b.phaseId));
+      const read = [
+        ...bodies.entries.flatMap((b) => (b.body ? [b.body.asOfSeq] : [])),
+        ...bodies.standings.flatMap((b) => (b.body ? [b.body.asOfSeq] : [])),
+        ...bodies.attempts.flatMap((b) => (b.body ? [b.body.asOfSeq] : [])),
+        ...(bodies.onCourse ? [bodies.onCourse.asOfSeq] : []),
+      ];
+      const floor = Math.min(...read);
+
+      const entries = new Map([...state.entries].filter(([, e]) => !bodies.entries.some((b) => b.classId === e.classId)));
+      for (const b of bodies.entries) if (b.body) byKey(b.body.entries, (e) => e.entryId, entries);
+      const standings = new Map([...state.standings].filter(([, s]) => !bodies.standings.some((b) => b.classId === s.classId)));
+      for (const b of bodies.standings) if (b.body) byKey(b.body.standings, (s) => s.standingKey, standings);
+      const attempts = new Map([...state.attempts].filter(([, a]) => !phases.has(a.phaseId)));
+      for (const b of bodies.attempts) if (b.body) byKey(b.body.attempts, (a) => a.attemptId, attempts);
+      if (bodies.onCourse) byKey(bodies.onCourse.attempts, (a) => a.attemptId, attempts);
+      const readOutcomes = state.readOutcomes;
+      for (const b of bodies.attempts) for (const a of b.body?.attempts ?? []) readOutcomes.add(a.outcome);
+      for (const a of bodies.onCourse?.attempts ?? []) readOutcomes.add(a.outcome);
+
+      let next: EventState = {
+        ...state,
+        entries,
+        standings,
+        attempts,
+        onCourse: bodies.onCourse
+          ? {
+              attemptIds: bodies.onCourse.attempts.map((a) => a.attemptId),
+              featuredByUpstream: bodies.onCourse.featuredByUpstream,
+              asOf: bodies.onCourse.asOf,
+            }
+          : state.onCourse,
+        loaded: {
+          complete: false,
+          entries: new Set([...state.loaded.entries, ...bodies.entries.map((b) => b.classId)]),
+          standings: new Set([...state.loaded.standings, ...bodies.standings.map((b) => b.classId)]),
+          attempts: new Set([...state.loaded.attempts, ...phases]),
+          reread: new Set([...state.loaded.reread].filter((c) => !bodies.entries.some((b) => b.classId === c))),
+        },
+      };
+      // Every message that arrived while the reads were out, above the smallest `asOfSeq`, in order;
+      // the ones for what is held were applied as they came, and apply again to the same state.
+      const ordered = arrived
+        .filter((m): m is StateMessage => m.type !== 'heartbeat' && m.seq > floor)
+        .sort((a, b) => a.seq - b.seq);
+      for (const m of ordered) {
+        next = take(next, m);
+        next = { ...next, appliedSeq: Math.max(next.appliedSeq, m.seq) };
+      }
       set(next);
     },
 
