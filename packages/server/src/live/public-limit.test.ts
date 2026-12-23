@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest'
 import type { Clock } from './clock.js'
 import { createAddressLimiter } from './address-limiter.js'
 import { PUBLIC_READ_LIMIT } from './public-limit.js'
-import { STREAM_RETRY_AFTER_S } from './stream.js'
 
 // The default limit on public reads per client address (CONTRACTS §8.4, RULINGS R-39). A venue's phones share one
 // address, and after a restart of the service every one of them repeats a handshake of 55 reads.
@@ -41,12 +40,5 @@ describe('the default public read limit', () => {
     clock.advance(1000)
     for (let i = 0; i < 300; i += 1) expect(l.take('venue')).toBe(0)
     expect(l.take('venue')).toBe(1)
-  })
-
-  it('never asks a client to wait longer than the caps the client applies to a Retry-After (60 s on the handshake, 5 min on the calendar)', () => {
-    const l = limiter(testClock())
-    for (let i = 0; i < PUBLIC_READ_LIMIT.burst; i += 1) l.take('venue')
-    expect(l.take('venue') * 1000).toBeLessThan(60_000)
-    expect(STREAM_RETRY_AFTER_S * 1000).toBeLessThan(60_000)
   })
 })

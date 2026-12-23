@@ -122,6 +122,20 @@ describe('the default caps', () => {
     for (let i = 0; i < 600; i += 1) expect(typeof reserveStream(ctx, 'e1', 'venue')).toBe('object')
     expect(openStreamCount(ctx)).toBe(600)
   })
+
+  it('bound the bytes one address can leave unread to under 192 MiB, since every stream may hold up to its pending cap', () => {
+    expect(DEFAULT_STREAM_LIMITS.perAddress * DEFAULT_STREAM_LIMITS.maxPendingBytes).toBeLessThanOrEqual(192 * 1024 * 1024)
+  })
+
+  it('still let a frame the size of a large standing pass to a reader that has not taken what came before', () => {
+    const { socket } = fakeSocket({ writeResult: () => false })
+    const ctx = makeCtx(DEFAULT_STREAM_LIMITS)
+    const slot = reserveStream(ctx, 'e1', '10.0.0.1')
+    if (typeof slot === 'string') throw new Error(slot)
+    serveStream(ctx, 'e1', slot, socket, { birthDatePublication: 'year' }, 0, {}, () => undefined)
+    ctx.bus.publish('e1', { seq: 1, type: 'attempt.deleted', attemptId: 'x'.repeat(100 * 1024) } as never)
+    expect(socket.destroyed).toBe(false)
+  })
 })
 
 function fakeSocket(options: { writeResult: () => boolean } = { writeResult: () => true }) {
