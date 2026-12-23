@@ -17,7 +17,8 @@ export const HEARTBEAT_MS = 15_000
 
 /** Open streams in total, and per client address (a venue shares one address); RULINGS R-39. */
 export const STREAM_CAP_TOTAL = 5000
-export const STREAM_CAP_PER_ADDRESS = 300
+// Twice a 300-phone venue: a phone that reconnects opens its new stream before the service has seen the old one close.
+export const STREAM_CAP_PER_ADDRESS = 600
 /** A stream whose unsent bytes pass this, or that stays blocked longer than the time, is dropped. */
 export const STREAM_MAX_PENDING_BYTES = 1024 * 1024
 export const STREAM_MAX_BLOCKED_MS = 30_000
