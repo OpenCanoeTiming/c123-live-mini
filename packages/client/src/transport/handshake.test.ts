@@ -941,4 +941,41 @@ describe('reads on demand: what the page asks for, once, with the stream open (Â
     expect(transport.getState().status).toBe('live');
     expect(store.getState().loaded.standings.has('K1M')).toBe(true);
   });
+
+  it('reads the on-course set again for a rider listed while the first re-read is out, which that read does not hold', async () => {
+    await openHandshakeOnly();
+    const listing = (seq: number, attemptIds: string[]): PublicStreamMessage => ({ seq, type: 'oncourse.updated', attemptIds, featuredByUpstream: null, asOf: '2026-09-19T10:00:00.000Z' });
+    const needs = { ...ALL, onCourse: true };
+    deliver(listing(41, ['K1M_BR2:7']));
+    server.hold(`${EVENT}/oncourse`);
+    transport.want(needs);
+    await settle();
+    deliver(listing(42, ['K1M_BR2:7', 'K1M_BR2:8']));
+    transport.want(needs);
+    server.release();
+    await settle();
+    transport.want(needs);
+    await settle();
+    expect(server.count(`${EVENT}/oncourse`)).toBe(3);
+  });
+
+  it('sends no read on demand while the wait after a 429 is out, nor while the connection is down', async () => {
+    const routes = routesOf(A);
+    setup(routes);
+    await openHandshakeOnly();
+    routes[`${EVENT}/classes/K1M/standings`] = { status: 429, body: envelope('rate-limited', []), retryAfter: '10' };
+    transport.want(ALL);
+    await settle();
+    expect(transport.getState().status).toBe('stale');
+    server.requests.length = 0;
+    clock.advance(2_000);
+    transport.want({ ...ALL, entries: ['K1M'] });
+    await settle();
+    expect(server.requests).toEqual([]);
+    routes[`${EVENT}/classes/K1M/standings`] = routesOf(A)[`${EVENT}/classes/K1M/standings`]!;
+    clock.advance(8_000);
+    expect(streams).toHaveLength(2);
+    expect(server.requests).toEqual([]);
+  });
 });
+

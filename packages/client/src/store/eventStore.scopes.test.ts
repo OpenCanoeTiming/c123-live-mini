@@ -136,3 +136,28 @@ describe('what is read on demand', () => {
     expect(store.getState().readOutcomes.has(store.getState().attempts.get('z-1:2')!.outcome)).toBe(true);
   });
 });
+
+describe('a scope replacement and a moved entry', () => {
+  it('reaches the Attempts the store holds from a Phase that is not read, a rider on course for one', () => {
+    const store = held();
+    const replaced = { ...attempt('m-1', '1', { status: known('finished') }), ...finished(70) };
+    store.apply(EVENT_ID, { type: 'scope.replaced', seq: 101, scope: { kind: 'phase', phaseId: 'm-1' }, attempts: [replaced], standings: [] });
+    expect(store.getState().attempts.get('m-1:1')?.status).toEqual(known('finished'));
+  });
+
+  it('makes nothing of a Phase it holds nothing of and has not read', () => {
+    const store = held();
+    store.apply(EVENT_ID, { type: 'scope.replaced', seq: 101, scope: { kind: 'phase', phaseId: 'z-1' }, attempts: [attempt('z-1', '5')], standings: [] });
+    expect(store.getState().attempts.has('z-1:5')).toBe(false);
+  });
+
+  it('does not make half an Entry of one that moved into a class that is read from one that is not', () => {
+    const store = held();
+    store.load(EVENT_ID, zBodies(110), []);
+    store.apply(EVENT_ID, { type: 'entry.updated', seq: 111, entryId: 'g9', fields: { classId: 'K1Z' } } as PublicStreamMessage);
+    expect(store.getState().entries.has('g9')).toBe(false);
+    store.apply(EVENT_ID, { type: 'entry.updated', seq: 112, entryId: 'g8', fields: entry('g8', { classId: 'K1Z' }) } as PublicStreamMessage);
+    expect(store.getState().entries.has('g8')).toBe(true);
+  });
+});
+

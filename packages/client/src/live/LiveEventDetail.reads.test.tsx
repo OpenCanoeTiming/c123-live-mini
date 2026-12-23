@@ -309,6 +309,16 @@ describe('the on-course view', () => {
     expect(within(panel).getByText('Rider 7002')).toBeInTheDocument();
   });
 
+  it('keeps the table of the open race while the entries of another class on course are read', async () => {
+    await open({ path: `/events/${ID}/race/C00_R2` });
+    server.hold(`${BASE}/classes/C07/entries`);
+    await riderOfAnotherClassStarts();
+    expect(rider(1)).toBeInTheDocument();
+    expect(screen.queryByRole('status', { name: 'Načítání' })).not.toBeInTheDocument();
+    server.release();
+    await settle();
+  });
+
   it('does not list that rider without a name while the class is read', async () => {
     await open({ path: `/events/${ID}/race/C00_R2` });
     server.hold(`${BASE}/classes/C07/entries`);
