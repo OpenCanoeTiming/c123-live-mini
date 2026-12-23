@@ -51,6 +51,14 @@ export const PROBE_TIMEOUT_MS = 10_000;
  */
 export const READ_TIMEOUT_MS = 20_000;
 
+/**
+ * The data age follows the time of the last frame of the stream in steps of at least this long:
+ * frames come several times a second and the age shows whole seconds, so it is told of a newer
+ * frame only when that is this much later than the one it holds (the shown age is then at most
+ * this much older than the last frame).
+ */
+export const FRAME_AGE_STEP_MS = 500;
+
 /** The tick period of the display-lifetime rules. */
 export const TICK_MS = 1_000;
 

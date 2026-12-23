@@ -19,19 +19,30 @@ export interface Liveness {
   stop(): void;
 }
 
-/** Calls `onSilence` once `STALE_AFTER_MS` pass with no `frame()`; the watch starts at once. */
+/**
+ * Calls `onSilence` once `STALE_AFTER_MS` pass with no `frame()`; the watch starts at once.
+ * A frame only moves the deadline: one timer runs to the deadline it had when it was armed and,
+ * finding it moved, runs on to the new one, so a stream of frames costs a timer per interval and
+ * not one for each frame.
+ */
 export function watchLiveness(clock: Clock, onSilence: () => void): Liveness {
   let timer: ClockHandle | null = null;
+  let deadline = 0;
+  const arm = (ms: number) => {
+    timer = clock.setTimeout(() => {
+      timer = null;
+      const left = deadline - clock.now();
+      if (left > 0) arm(left);
+      else onSilence();
+    }, ms);
+  };
+  const frame = () => {
+    deadline = clock.now() + STALE_AFTER_MS;
+    if (timer === null) arm(STALE_AFTER_MS);
+  };
   const stop = () => {
     if (timer !== null) clock.clearTimeout(timer);
     timer = null;
-  };
-  const frame = () => {
-    stop();
-    timer = clock.setTimeout(() => {
-      timer = null;
-      onSilence();
-    }, STALE_AFTER_MS);
   };
   frame();
   return { frame, stop };

@@ -1,3 +1,4 @@
+import { FrameAgeSourceContext } from '../components/FrameAge';
 import { EventDetailView } from '../shell/EventDetailView';
 import { useEventView, type EventViewDeps } from './useEventView';
 
@@ -8,6 +9,10 @@ type LiveEventDetailProps = EventViewDeps & { eventId: string; raceId?: string }
  * shell (shell/EventDetailView).
  */
 export function LiveEventDetail({ eventId, raceId, store, transport, calendarEntry }: LiveEventDetailProps) {
-  const { view, handlers } = useEventView(eventId, raceId, { store, transport, calendarEntry });
-  return <EventDetailView view={view} {...handlers} />;
+  const { view, handlers, frameAge } = useEventView(eventId, raceId, { store, transport, calendarEntry });
+  return (
+    <FrameAgeSourceContext.Provider value={frameAge}>
+      <EventDetailView view={view} {...handlers} />
+    </FrameAgeSourceContext.Provider>
+  );
 }

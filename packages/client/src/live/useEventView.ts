@@ -14,7 +14,7 @@ import type { ConnectionState, Transport } from '../transport/handshake';
 import type { EventDetailViewModel } from '../shell/EventDetailView';
 import { isPerRaceView, type DataView } from '../utils/dataView';
 import type { ViewMode } from '../components/ResultList';
-import { frameTimeOf, onCourseArea, selectEventView, type CalendarEntry, type TableInput } from '../view/selectEventView';
+import { onCourseArea, selectEventView, type CalendarEntry, type TableInput } from '../view/selectEventView';
 import { stateForTables } from '../view/tableState';
 import { listedRounds, roundForClass, roundForDay } from '../view/navigation';
 import { racePath } from '../view/programme';
@@ -26,6 +26,8 @@ import { favouriteEntry } from '../view/favourites';
 import { neededScopes, satisfied } from '../view/needs';
 import { TICK_MS } from '../view/livePolicy';
 import { useFavourites } from './useFavourites';
+import { createFrameAgeSource } from './frameAge';
+import type { FrameAgeSource } from '../components/FrameAge';
 
 export type EventViewDeps = {
   store: EventStore;
@@ -57,7 +59,7 @@ export function useEventView(
   eventId: string,
   raceId: string | undefined,
   { store, transport, calendarEntry = null }: EventViewDeps,
-): { view: EventDetailViewModel; handlers: EventViewHandlers } {
+): { view: EventDetailViewModel; handlers: EventViewHandlers; frameAge: FrameAgeSource } {
   const [, navigate] = useLocation();
   const clock = useClock();
   const i18n = useI18n();
@@ -100,13 +102,14 @@ export function useEventView(
   // Every render (a store change, a tick, a choice) reads the Clock once.
   const viewNow = clock.now();
   const connection = useSyncExternalStore(transport.subscribe, transport.getState);
-  // The time of the last frame moves with every frame and is put into the view below; what the
-  // selectors read of the connection is its state, so they get the same object until that changes.
+  // The time of the last frame moves with every frame and is shown by the data age from its own
+  // source (frameAge); what the selectors read of the connection is its state, so they get the same
+  // object until that changes. A stale connection is a new state, with the exact time of its last frame.
   const connectionRef = useRef(connection);
   const sameState = connectionRef.current.status === connection.status && eventOf(connectionRef.current) === eventOf(connection);
   const selected = sameState ? connectionRef.current : connection;
   connectionRef.current = selected;
-  const frameAt = frameTimeOf(connection);
+  const frameAge = useMemo(() => createFrameAgeSource(transport), [transport]);
   const [dataView, setDataView] = useState<DataView>('results');
   const [onCourseOpen, setOnCourseOpen] = useState(true);
   const [catId, setCatId] = useState<string | null>(null);
@@ -160,32 +163,29 @@ export function useEventView(
       }),
     [eventId, raceId, raceMissing, tableState, selected, dataView, onCourseOpen, table, favourites.isFavorite, favourites.count, calendarEntry, loading, i18n],
   );
-  const built = useMemo<EventDetailViewModel>(() => {
-    const stamped: EventDetailViewModel = {
-      ...base,
-      receivedAt: frameAt,
-      ...(base.results.kind === 'list' ? { results: { ...base.results, receivedAt: frameAt } } : {}),
-    };
-    return base.page === 'ready'
-      ? {
-          ...stamped,
-          onCourse: {
-            ...onCourseArea(
-              state,
-              {
-                live: { receipts, now: viewNow },
-                favourites: { isFavorite: favourites.isFavorite, count: favourites.count },
-                connection,
-                calendarEntry,
-                i18n,
-              },
-              frameAt,
-            ),
-            isOpen: onCourseOpen,
-          },
-        }
-      : stamped;
-  }, [base, frameAt, state, receipts, viewNow, favourites.isFavorite, favourites.count, connection, calendarEntry, onCourseOpen, i18n]);
+  const built = useMemo<EventDetailViewModel>(
+    () =>
+      base.page === 'ready'
+        ? {
+            ...base,
+            onCourse: {
+              ...onCourseArea(
+                state,
+                {
+                  live: { receipts, now: viewNow },
+                  favourites: { isFavorite: favourites.isFavorite, count: favourites.count },
+                  connection,
+                  calendarEntry,
+                  i18n,
+                },
+                base.receivedAt,
+              ),
+              isOpen: onCourseOpen,
+            },
+          }
+        : base,
+    [base, state, receipts, viewNow, favourites.isFavorite, favourites.count, connection, calendarEntry, onCourseOpen, i18n],
+  );
   // Every frame builds the view anew; the parts that did not change keep the objects of the last
   // view, so the rows of the table that a frame did not touch are not rendered again.
   const lastView = useMemo(() => ({ current: null as EventDetailViewModel | null }), []);
@@ -256,5 +256,5 @@ export function useEventView(
     [navigate, go, store, i18n, day, classId, currentKey, openRace, toggleFavourite, setShowOnly],
   );
 
-  return { view, handlers };
+  return { view, handlers, frameAge };
 }
