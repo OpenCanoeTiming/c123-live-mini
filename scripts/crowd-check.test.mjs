@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import {
-  CALENDAR_PERIOD_MS, CALENDAR_REFUSED_SPREAD, CALENDAR_RETRY_AFTER_CAP_MS, PROBE_LIMIT_MS, READ_LIMIT_MS, RECONNECT_BACKOFF_MS, RETRY_AFTER_CAP_MS, SILENCE_LIMIT_MS, aggregate, createRecorder, idlePercent, latencies, restartTimes, handshakeReads, parseArgs, runClient, summarise, waitAfterFailure, UsageError,
+  CALENDAR_PERIOD_MS, CALENDAR_REFUSED_SPREAD, CALENDAR_RETRY_AFTER_CAP_MS, PROBE_LIMIT_MS, READ_LIMIT_MS, RECONNECT_BACKOFF_MS, RETRY_AFTER_CAP_MS, SILENCE_LIMIT_MS, aggregate, createRecorder, idlePercent, untilIdle, latencies, restartTimes, handshakeReads, parseArgs, runClient, summarise, waitAfterFailure, UsageError,
 } from './crowd-check-core.mjs'
 
 // The crowd check runs N simulated pages behind one address against a local service. Its logic is held here without the load:
@@ -320,6 +320,31 @@ describe('the idle time of the machine', () => {
   it('is given as a range over the runs of a case, so a run on a busy machine shows', () => {
     const run = (idle) => ({ allLiveAfterMs: 1_000, startIdlePercent: idle, ingest: {} })
     expect(aggregate([run(98), run(39), run(71)]).startIdlePercent).toEqual({ min: 39, max: 98 })
+  })
+})
+
+describe('starting a run on a quiet machine', () => {
+  const samples = (values) => {
+    const list = [...values]
+    return async () => list.shift()
+  }
+
+  it('takes samples until the machine is idle enough, and says how many it took', async () => {
+    expect(await untilIdle(samples([10, 30, 70, 90]), 60, 10)).toEqual({ idle: 70, samples: 3, reached: true })
+  })
+
+  it('starts at once on a machine that is idle enough', async () => {
+    expect(await untilIdle(samples([95]), 60, 10)).toEqual({ idle: 95, samples: 1, reached: true })
+  })
+
+  it('gives up after the samples it was allowed, and reports the last one, so the run shows its idle and counts as taken on a busy machine', async () => {
+    expect(await untilIdle(samples([10, 20, 15]), 60, 3)).toEqual({ idle: 15, samples: 3, reached: false })
+  })
+
+  it('asks for no wait by default', () => {
+    expect(parseArgs([]).minIdle).toBe(0)
+    expect(parseArgs(['--min-idle', '60']).minIdle).toBe(60)
+    expect(() => parseArgs(['--min-idle', '120'])).toThrow(UsageError)
   })
 })
 
