@@ -1,7 +1,6 @@
 import { memo, useCallback, useMemo, type ReactNode } from 'react';
 import {
   Button,
-  DataAge,
   EmptyState,
   FavoritesToggle,
   ResultsPanel,
@@ -15,6 +14,7 @@ import {
 } from '@czechcanoe/rvp-design-system';
 import { useI18n } from '../i18n';
 import type { CategoryOptionView, ResultRowView, ResultsView } from '../view/types';
+import { FrameDataAge } from './FrameAge';
 import { ClubFilter, hasClubFilter } from './ClubFilter';
 
 /** "Detailed" off: rows expand one by one; on: every row is expanded. */
@@ -55,8 +55,8 @@ interface ResultListProps {
   state?: StatusBadgeState;
   /** Progress note, e.g. "after the 2nd run · 8 of 24 finished" (`resultsProgress`). */
   progress?: string;
-  /** Data age in the status line; `undefined` = the page does not follow the event live. */
-  receivedAt?: number | null;
+  /** The status line shows the data age of the page (FrameAge); off = the page does not follow the event live. */
+  showDataAge?: boolean;
 }
 
 const EMPTY_SET = new Set<string>();
@@ -89,7 +89,7 @@ function ResultListImpl({
   favoritesCount = 0,
   state,
   progress,
-  receivedAt,
+  showDataAge = false,
 }: ResultListProps) {
   const { t } = useI18n();
   const rows = useMemo(() => view.rows.map((m) => m.row), [view.rows]);
@@ -138,10 +138,10 @@ function ResultListImpl({
   }
 
   const status =
-    progress || receivedAt !== undefined ? (
+    progress || showDataAge ? (
       <>
-        {receivedAt !== undefined && <DataAge receivedAt={receivedAt} />}
-        {receivedAt !== undefined && progress && ' · '}
+        {showDataAge && <FrameDataAge />}
+        {showDataAge && progress && ' · '}
         {progress}
       </>
     ) : undefined;
