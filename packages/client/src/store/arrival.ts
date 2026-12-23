@@ -8,11 +8,13 @@ import type { PublicStreamMessage } from '@opencanoetiming/c123-contract';
 
 const arrivals = new WeakMap<object, number>();
 
-/** Notes `at` for the `outcome` a message carries, if it carries one. */
+/** Notes `at` for the `outcome` of every Attempt a message carries: one update, or a replaced scope. */
 export function noteArrival(message: PublicStreamMessage, at: number): void {
-  if (message.type !== 'attempt.updated') return;
-  const outcome = (message.fields as { outcome?: unknown }).outcome;
-  if (typeof outcome === 'object' && outcome !== null) arrivals.set(outcome, at);
+  const note = (outcome: unknown) => {
+    if (typeof outcome === 'object' && outcome !== null) arrivals.set(outcome, at);
+  };
+  if (message.type === 'attempt.updated') note((message.fields as { outcome?: unknown }).outcome);
+  else if (message.type === 'scope.replaced') for (const a of message.attempts) note(a.outcome);
 }
 
 /** The instant the message that carried `outcome` arrived; `undefined` = not from a message. */
