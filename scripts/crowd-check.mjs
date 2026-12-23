@@ -3,7 +3,7 @@
 // reads the event, then the entries and standings of every class, the Attempts of every Phase and the on-course set, then holds the stream)
 // against a local service started by this script, in two situations: a cold start, and a service restart with every client connected.
 //   node scripts/crowd-check.mjs [--clients 100,300] [--scenarios cold,restart] [--waits plain|spread] [--classes 12] [--phases 29]
-//     [--down 3] [--timeout 240] [--runs 1] [--probe] [--json]
+//     [--down 3] [--timeout 240] [--runs 1] [--min-idle 0] [--probe] [--json]
 // --waits plain is the client's wait rule without a random spread, spread is the client with it (the logic is in crowd-check-core.mjs).
 // The service takes its limits from the environment as in production (PUBLIC_RATE_BURST, PUBLIC_RATE_PER_SECOND, STREAM_CAP_PER_ADDRESS,
 // STREAM_CAP_TOTAL), so a different setting is tried by exporting it; the default of one page load is 55 reads (12 classes, 29 Phases).
@@ -25,7 +25,7 @@ import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { UsageError, aggregate, createRecorder, idlePercent, parseArgs, restartTimes, runClient, summarise } from './crowd-check-core.mjs'
+import { UsageError, aggregate, createRecorder, idlePercent, parseArgs, restartTimes, runClient, summarise, untilIdle } from './crowd-check-core.mjs'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const MASTER = 'crowd-check-master'
@@ -136,10 +136,13 @@ async function untilLive(recorder, clients, from, deadline) {
 }
 
 async function scenario(name, clients, o, dir, run) {
-  // How idle the machine was just before this run: a run on a busy machine shows in the range of its case.
-  const statBefore = await readFile('/proc/stat', 'utf8')
-  await sleep(2_000)
-  const startIdlePercent = idlePercent(statBefore, await readFile('/proc/stat', 'utf8'))
+  // How idle the machine was just before this run (2 s of /proc/stat); with --min-idle the run waits, by sampling again, for a quiet machine.
+  const sampleIdle = async () => {
+    const before = await readFile('/proc/stat', 'utf8')
+    await sleep(2_000)
+    return idlePercent(before, await readFile('/proc/stat', 'utf8'))
+  }
+  const { idle: startIdlePercent } = await untilIdle(sampleIdle, o.minIdle, o.minIdle > 0 ? 90 : 1)
   const port = await freePort()
   const base = `http://127.0.0.1:${port}`
   const dbPath = join(dir, `${name}-${clients}-${run}.db`)
