@@ -13,6 +13,7 @@ import { registerCalendar } from './calendar.js'
 import { registerStream, type StreamLimits } from './stream.js'
 import { registerAdmin } from './admin.js'
 import { registerImage } from './image.js'
+import { createReadScheduler, type ReadScheduler } from './read-scheduler.js'
 import type { RateLimit } from './address-limiter.js'
 import { registerPublicLimit } from './public-limit.js'
 
@@ -22,6 +23,8 @@ export interface LiveContext {
   store: LiveStore
   bus: LiveBus
   clock: Clock
+  /** Runs the public reads in slices, so that the ingest is served between them. */
+  reads: ReadScheduler
   /** The calendar's snapshots of the order (CONTRACTS §8.4). */
   calendarGenerations: CalendarGenerations
   /** Overrides of the per-address limits; unset means the defaults. */
@@ -44,6 +47,8 @@ export interface LiveOptions {
   db: Kysely<Database>
   clock?: Clock
   bus?: LiveBus
+  /** The scheduler of the public reads; tests give their own. */
+  readScheduler?: ReadScheduler
   /** The service's master secrets (CONTRACTS §8.1); none leaves every master route `401`. */
   masterPasswords?: readonly string[]
   limits?: LiveLimits
@@ -59,6 +64,7 @@ export function registerLive(app: FastifyInstance, options: LiveOptions): LiveCo
     store: createLiveStore(options.db),
     bus: options.bus ?? createLiveBus(),
     clock: options.clock ?? systemClock,
+    reads: options.readScheduler ?? createReadScheduler(),
     calendarGenerations: createCalendarGenerations(),
     limits: options.limits,
   }

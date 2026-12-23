@@ -116,9 +116,10 @@ export function registerCalendar(app: FastifyInstance, ctx: LiveContext): void {
     const parsed = parseQuery(request.query)
     if (Array.isArray(parsed)) return sendError(reply, 'validation-failed', 'the calendar query is not valid', parsed)
     const { query, cursor } = parsed
-    const now = ctx.clock.now()
-    const generations = ctx.calendarGenerations
-    return ctx.store.transaction(async (tx): Promise<PublicEventsResponse> => {
+    return ctx.reads.run(() => ctx.store.transaction(async (tx): Promise<PublicEventsResponse> => {
+      // The time of the read is that of its turn, not of its arrival in the queue.
+      const now = ctx.clock.now()
+      const generations = ctx.calendarGenerations
       // The cursor's generation; a first page, or a generation that is gone, uses the newest.
       let generation = cursor?.generation === undefined ? undefined : generations.get(query.status, cursor.generation, now)
       generation ??= generations.fresh(query.status, now) ?? generations.add(query.status, await buildOrder(tx, query.status, now), now)
@@ -134,6 +135,6 @@ export function registerCalendar(app: FastifyInstance, ctx: LiveContext): void {
         events,
         nextCursor: next < generation.eventIds.length ? encodeCursor(generation.id, next) : null,
       }
-    })
+    }))
   })
 }

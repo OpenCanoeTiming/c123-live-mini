@@ -56,7 +56,7 @@ function inCourseOrder(attemptIds: readonly string[], stored: readonly Attempt[]
  */
 export function registerPublicReads(app: FastifyInstance, ctx: LiveContext): void {
   async function read<T extends object>(reply: FastifyReply, fn: (tx: LiveStoreReader) => Promise<T | NotFound>): Promise<T | FastifyReply> {
-    const result = await ctx.store.transaction(fn)
+    const result = await ctx.reads.run(() => ctx.store.transaction(fn))
     return typeof result === 'string' ? sendError(reply, result, MESSAGE[result]) : result
   }
 
