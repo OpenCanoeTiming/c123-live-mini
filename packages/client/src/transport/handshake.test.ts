@@ -391,6 +391,32 @@ describe('frames of the stream reach the page once per animation frame', () => {
     expect(transport.getState()).toEqual({ status: 'live', eventId: A, lastFrameAt: clock.now() });
   });
 
+  it('installs a timer for the frames of five seconds at ten a second about once for each fallback interval, not for each frame', async () => {
+    await openLive();
+    let installed = 0;
+    const install = clock.setTimeout.bind(clock);
+    clock.setTimeout = (callback, ms) => {
+      installed += 1;
+      return install(callback, ms);
+    };
+    for (let n = 0; n < 50; n += 1) {
+      deliver(heartbeat);
+      clock.advance(100);
+    }
+    expect(installed).toBeLessThanOrEqual(12);
+  });
+
+  it('still applies a frame within the fallback interval when an earlier frame left its timer running', async () => {
+    await openLive();
+    deliver(update(41));
+    clock.advance(300);
+    last().send(update(42));
+    clock.advance(499);
+    expect(calls.filter((c) => c === `apply ${A} 42`)).toHaveLength(0);
+    clock.advance(1);
+    expect(calls.filter((c) => c === `apply ${A} 42`)).toHaveLength(1);
+  });
+
   it('does not wait for an animation frame that never comes, as in a tab in the background', async () => {
     await openLive();
     last().send(update(41));
