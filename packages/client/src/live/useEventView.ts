@@ -75,7 +75,7 @@ export function useEventView(
   if (read && state.eventId === eventId && state.event !== null && drawn !== eventId) setDrawn(eventId);
   const firstView = drawn !== eventId;
   useEffect(() => transport.want(needs), [transport, needs]);
-  const loading = read ? undefined : firstView ? 'page' : 'race';
+  const loading = read ? undefined : firstView ? 'page' : satisfied(state, needs, 'table') ? undefined : 'race';
   const favourites = useFavourites(eventId, state, !firstView);
 
   // The display-lifetime rules are re-evaluated on a Clock tick while anyone is listed.

@@ -169,13 +169,19 @@ function admits(state: EventState, m: StateMessage): boolean {
     }
     case 'entry.updated': {
       const classId = m.fields.classId;
-      return state.entries.has(m.entryId) || (classId !== undefined && loaded.entries.has(classId));
+      // One that moves into a class from one not read arrives with what changed only: not a whole Entry, so none is made of it.
+      return state.entries.has(m.entryId) || (classId !== undefined && loaded.entries.has(classId) && m.fields.displayName !== undefined);
     }
     case 'standing.updated':
       return state.standings.has(m.standing.standingKey) || loaded.standings.has(m.standing.classId);
     case 'scope.replaced': {
       const classId = state.phases.get(m.scope.phaseId)?.classId;
-      return loaded.attempts.has(m.scope.phaseId) || (classId !== undefined && loaded.standings.has(classId));
+      // The Attempts held from a Phase not read (a rider on course) are replaced with it, and a page that holds none takes nothing of it.
+      return (
+        loaded.attempts.has(m.scope.phaseId) ||
+        (classId !== undefined && loaded.standings.has(classId)) ||
+        [...state.attempts.values()].some((a) => a.phaseId === m.scope.phaseId)
+      );
     }
     default:
       return true;

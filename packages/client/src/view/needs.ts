@@ -19,6 +19,8 @@ export type Needs = {
   deciding: boolean;
   /** An Attempt of the on-course set is not held: the set is read again. */
   onCourse: boolean;
+  /** The class of the open race; `null` while it is undecided. */
+  openClass: string | null;
   /** Classes whose entries are needed. */
   entries: string[];
   /** Classes whose standings are needed. */
@@ -27,7 +29,7 @@ export type Needs = {
   attempts: string[];
 };
 
-export const NO_NEEDS: Needs = { deciding: false, onCourse: false, entries: [], standings: [], attempts: [] };
+export const NO_NEEDS: Needs = { deciding: false, onCourse: false, openClass: null, entries: [], standings: [], attempts: [] };
 
 /** The class of a Phase the event lists; `undefined` for a Phase not created yet (an Attempt can name one first). */
 function classOf(state: EventState, phaseId: string): string | undefined {
@@ -66,14 +68,18 @@ export function neededScopes(state: EventState, address: string | null): Needs {
     attempts.add(phase.phaseId);
     if (phase.pair?.role === 'second' && phase.pair.siblingPhaseId !== null) attempts.add(phase.pair.siblingPhaseId);
   }
-  return { deciding, onCourse, entries: [...entries], standings: [...standings], attempts: [...attempts] };
+  return { deciding, onCourse, openClass: phase?.classId ?? null, entries: [...entries], standings: [...standings], attempts: [...attempts] };
 }
 
-/** Whether everything the open view shows is read. */
-export function satisfied(state: EventState, needs: Needs): boolean {
+/**
+ * Whether everything the open view shows is read. `table`: only what the table of the open race
+ * draws from, not the entries of the other classes on course, whose riders appear when they are
+ * read and take nothing from the table the spectator has.
+ */
+export function satisfied(state: EventState, needs: Needs, only: 'all' | 'table' = 'all'): boolean {
   return (
     !needs.deciding &&
-    needs.entries.every((id) => isLoaded(state, 'entries', id)) &&
+    needs.entries.every((id) => (only === 'table' && id !== needs.openClass) || isLoaded(state, 'entries', id)) &&
     needs.standings.every((id) => isLoaded(state, 'standings', id)) &&
     needs.attempts.every((id) => isLoaded(state, 'attempts', id))
   );

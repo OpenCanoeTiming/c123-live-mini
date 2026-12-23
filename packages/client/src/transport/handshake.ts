@@ -89,6 +89,8 @@ type Session = {
   askedOnCourse: Set<string>;
   /** The wait before a read on demand is repeated, when no stream is held. */
   wantRetry: ClockHandle | null;
+  /** The event is read once and holds no stream (finished or official). */
+  noStream: boolean;
 };
 
 /** One read of what the page asked for: the messages that arrive meanwhile are kept for it. */
@@ -402,6 +404,7 @@ export function createTransport(options: TransportOptions): Transport {
     // A finished or official event is read once: no stream, no data age (as before the rebuild).
     if (event.body.status === 'finished' || event.body.status === 'official') {
       endAttempt();
+      s.noStream = true;
       return set({ status: 'read', eventId });
     }
     set({ status: 'live', eventId, lastFrameAt: s.lastFrameAt ?? clock.now() });
@@ -464,15 +467,19 @@ export function createTransport(options: TransportOptions): Transport {
     // The needs of a page that still shows the event it left are not those of this one.
     if (s === null || store.getState().eventId !== s.eventId) return;
     s.wanted = needs;
-    // Before the handshake has hydrated the store, its own reads cover what is wanted; a retry waits out its wait.
-    if (!s.shown || (attempt !== null && !attempt.hydrated) || s.wantRetry !== null) return;
+    // Before the handshake has hydrated the store, its own reads cover what is wanted. While a wait
+    // is out (a Retry-After, a backoff, the probe after a stream error) or with the stream down, the
+    // handshake that follows reads it, and no request goes out before then (CONTRACTS §8.4, RULINGS R-39).
+    if (!s.shown || s.wantRetry !== null || s.retry !== null || s.probe !== null) return;
+    if (attempt === null ? !s.noStream : !attempt.hydrated) return;
     const state = store.getState();
     if (state.event === null) return;
     const { inflight } = s.reading;
     const reads = readsOf(needs).filter((r) => !isLoaded(state, r.kind, r.id) && !inflight.has(keyOf(r)));
     const unheld = state.onCourse.attemptIds.filter((id) => !state.attempts.has(id));
     const onCourse = needs.onCourse && !inflight.has('oncourse') && unheld.some((id) => !s.askedOnCourse.has(id));
-    for (const id of unheld) s.askedOnCourse.add(id);
+    // Only what the read sent now can hold is marked asked: one listed while a read is out is not in it.
+    if (onCourse) for (const id of unheld) s.askedOnCourse.add(id);
     if (reads.length > 0 || onCourse) readMissing(s, reads, onCourse);
   }
 
@@ -492,6 +499,7 @@ export function createTransport(options: TransportOptions): Transport {
         reading: newReading(),
         askedOnCourse: new Set(),
         wantRetry: null,
+        noStream: false,
       };
       connect(session);
     },
