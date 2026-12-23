@@ -59,8 +59,11 @@ export function createRecorder() {
 
 /** The three numbers of a situation, counted from `from`: refused, time until every client is live, peak reads in one second. */
 export function summarise(data, { clients, from, until = Infinity }) {
-  const reads = data.reads.filter(([at]) => at >= from)
-  const streams = data.streams.filter(([at]) => at >= from)
+  const sent = data.reads.filter(([at]) => at >= from)
+  const streamsSent = data.streams.filter(([at]) => at >= from)
+  // What got no answer (the network, or the page's own time limit) is counted apart: it is not a read the service served or refused.
+  const reads = sent.filter(([, s]) => s !== 'network')
+  const streams = streamsSent.filter(([, s]) => s !== 'network')
   const probes = (data.probes ?? []).filter(([at]) => at >= from && at < until)
   const perSecond = new Map()
   for (const [at] of reads) perSecond.set(Math.floor((at - from) / 1000), (perSecond.get(Math.floor((at - from) / 1000)) ?? 0) + 1)
@@ -71,6 +74,7 @@ export function summarise(data, { clients, from, until = Infinity }) {
   return {
     reads: reads.length,
     refusedReads: reads.filter(([, s]) => s === 429).length,
+    networkFailures: sent.length - reads.length + streamsSent.length - streams.length,
     streamsOpened: streams.filter(([, s]) => s === 200).length,
     refusedStreams: streams.filter(([, s]) => s === 429).length,
     peakReadsPerSecond: Math.max(0, ...perSecond.values()),
@@ -88,98 +92,191 @@ const retryAfterOf = (response) => {
   return v != null && /^\d+$/.test(v.trim()) ? Number(v.trim()) : undefined
 }
 
+/** The time limits of the client (packages/client/src/view/livePolicy.ts) and the calendar's re-read; a test keeps them equal. */
+export const READ_LIMIT_MS = 20_000
+export const PROBE_LIMIT_MS = 10_000
+export const SILENCE_LIMIT_MS = 30_000
+export const CALENDAR_PERIOD_MS = 60_000
+export const CALENDAR_RETRY_AFTER_CAP_MS = 300_000
+export const CALENDAR_REFUSED_SPREAD = 0.5
+
 /**
- * One page, as the client's transport does it (packages/client/src/transport/handshake.ts): open the stream; once it is open read the
- * event, then the rest together; a refused or failed read ends the attempt and the whole handshake is repeated after the wait of the
- * rule; a stream that ends or is refused is followed by one read of the event, whose 429 sets the wait. Live when every read answered.
- * Runs until `signal` aborts. `fetch(path, { signal })` answers like fetch; `wait(ms, signal)` resolves after ms.
+ * One page, as the client does it (packages/client/src/transport/handshake.ts and live/useCalendarRefresh.ts): open the stream; once it
+ * is open read the event, then the rest together; a refused or failed read ends the attempt and the whole handshake is repeated after the
+ * wait of the rule; a stream that ends or is refused is followed by one read of the event, whose 429 sets the wait; a stream that says
+ * nothing for 30 s is lost. Every read has its time limit (20 s, the event read after a stream error 10 s). Alongside, the calendar is
+ * read on open and every 60 s (after a refusal, with the rule's spread). Live when every read of the handshake answered.
+ * Runs until `signal` aborts. `fetch(path, { signal })` answers like fetch; `wait(ms, signal)` resolves after ms; `timer(ms, signal)`
+ * resolves true after ms and false when `signal` aborts first.
  */
-export async function runClient({ id, eventId, fetch, wait, rule, random, now, record, signal }) {
+export async function runClient({ id, eventId, fetch, wait, timer, rule, random, now, record, signal }) {
   let failures = 0
   const base = `/public/events/${encodeURIComponent(eventId)}`
-  const read = async (path, attempt) => {
-    try {
-      const response = await fetch(path, { signal: attempt.signal })
-      record.read(now(), response.status)
-      return response
-    } catch {
+  const read = async (path, attempt, limitMs = READ_LIMIT_MS) => {
+    const own = new AbortController()
+    const cancel = () => own.abort()
+    attempt.signal.addEventListener('abort', cancel, { once: true })
+    const over = new AbortController()
+    const limit = timer(limitMs, over.signal).then((fired) => {
+      if (fired) own.abort()
       return null
+    })
+    let response = null
+    try {
+      response = await Promise.race([fetch(path, { signal: own.signal }), limit])
+    } catch {
+      response = null
+    } finally {
+      over.abort()
+      attempt.signal.removeEventListener('abort', cancel)
     }
+    if (response) record.read(now(), response.status)
+    else if (!attempt.signal.aborted) record.read(now(), 'network')
+    return response
   }
   const settle = async (retryAfter) => {
     const ms = waitAfterFailure(rule, { failures, retryAfter, random })
     failures += 1
     if (!signal.aborted) await wait(ms, signal)
   }
-  while (!signal.aborted) {
-    const attempt = new AbortController()
-    const stop = () => attempt.abort()
-    signal.addEventListener('abort', stop, { once: true })
-    try {
-      let stream = null
-      try {
-        stream = await fetch(`${base}/stream`, { signal: attempt.signal })
-        record.stream(now(), stream.status)
-      } catch {
-        stream = null
+  const drain = (response) => response?.text?.().catch(() => {})
+
+  async function calendar() {
+    while (!signal.aborted) {
+      const response = await read('/public/events', { signal })
+      await drain(response)
+      let ms = CALENDAR_PERIOD_MS
+      if (rule === 'spread' && response?.status === 429) {
+        const asked = Math.min(CALENDAR_RETRY_AFTER_CAP_MS, (retryAfterOf(response) ?? 0) * 1000)
+        ms = Math.max(CALENDAR_PERIOD_MS, asked) + random() * CALENDAR_PERIOD_MS * CALENDAR_REFUSED_SPREAD
       }
-      if (signal.aborted) break
-      if (stream === null || stream.status !== 200) {
-        // The stream's error says nothing of its cause: the event read tells a refusal from a lost connection.
-        const probe = await read(base, attempt)
-        if (probe) await probe.text?.().catch(() => {})
-        await settle(probe?.status === 429 ? retryAfterOf(probe) : undefined)
-        continue
-      }
-      const reader = stream.body.getReader()
-      const ended = (async () => {
-        try {
-          for (;;) if ((await reader.read()).done) return
-        } catch {
-          // an aborted or reset stream ends the same way
-        }
-      })()
-      const hydrated = await (async () => {
-        const first = await read(base, attempt)
-        if (!first || first.status !== 200) return { retryAfter: first?.status === 429 ? retryAfterOf(first) : undefined }
-        const event = await first.json()
-        const answers = await Promise.all(handshakeReads(eventId, event).rest.map((path) => read(path, attempt)))
-        let retryAfter
-        let failed = false
-        for (const r of answers) {
-          if (r === null || r.status !== 200) failed = true
-          if (r?.status === 429) {
-            const asked = retryAfterOf(r)
-            if (asked !== undefined) retryAfter = Math.max(retryAfter ?? 0, asked)
-          }
-          await r?.text?.().catch(() => {})
-        }
-        return failed ? { retryAfter } : null
-      })()
-      if (signal.aborted) break
-      if (hydrated !== null) {
-        attempt.abort()
-        await settle(hydrated.retryAfter)
-        continue
-      }
-      record.live(id, now())
-      failures = 0
-      await ended
-      if (signal.aborted) break
-      const probe = await read(base, attempt)
-      if (probe) await probe.text?.().catch(() => {})
-      await settle(probe?.status === 429 ? retryAfterOf(probe) : undefined)
-    } finally {
-      signal.removeEventListener('abort', stop)
-      attempt.abort()
+      if (!(await timer(ms, signal))) return
     }
+  }
+
+  async function handshakes() {
+    while (!signal.aborted) {
+      const attempt = new AbortController()
+      const stop = () => attempt.abort()
+      signal.addEventListener('abort', stop, { once: true })
+      let silent = false
+      let quiet = new AbortController()
+      // The silence of the stream: every frame (the open, a heartbeat) starts the 30 s again.
+      const arm = () => {
+        quiet.abort()
+        quiet = new AbortController()
+        timer(SILENCE_LIMIT_MS, quiet.signal).then((fired) => {
+          if (!fired) return
+          silent = true
+          attempt.abort()
+        })
+      }
+      try {
+        arm()
+        let stream = null
+        try {
+          stream = await fetch(`${base}/stream`, { signal: attempt.signal })
+          record.stream(now(), stream.status)
+          arm()
+        } catch {
+          stream = null
+          if (!attempt.signal.aborted) record.stream(now(), 'network')
+        }
+        if (signal.aborted) break
+        if (stream === null || stream.status !== 200) {
+          // The stream's error says nothing of its cause: the event read tells a refusal from a lost connection.
+          const probe = await read(base, attempt, PROBE_LIMIT_MS)
+          await drain(probe)
+          await settle(probe?.status === 429 ? retryAfterOf(probe) : undefined)
+          continue
+        }
+        const reader = stream.body.getReader()
+        const ended = (async () => {
+          try {
+            for (;;) {
+              if ((await reader.read()).done) return
+              arm()
+            }
+          } catch {
+            // an aborted or reset stream ends the same way
+          }
+        })()
+        const hydrated = await (async () => {
+          const first = await read(base, attempt)
+          if (!first || first.status !== 200) return { retryAfter: first?.status === 429 ? retryAfterOf(first) : undefined }
+          const event = await first.json()
+          const answers = await Promise.all(handshakeReads(eventId, event).rest.map((path) => read(path, attempt)))
+          let retryAfter
+          let failed = false
+          for (const r of answers) {
+            if (r === null || r.status !== 200) failed = true
+            if (r?.status === 429) {
+              const asked = retryAfterOf(r)
+              if (asked !== undefined) retryAfter = Math.max(retryAfter ?? 0, asked)
+            }
+            await drain(r)
+          }
+          return failed ? { retryAfter } : null
+        })()
+        if (signal.aborted) break
+        if (hydrated !== null || silent) {
+          attempt.abort()
+          await settle(hydrated?.retryAfter)
+          continue
+        }
+        record.live(id, now())
+        failures = 0
+        await ended
+        if (signal.aborted) break
+        if (silent) {
+          await settle(undefined)
+          continue
+        }
+        const probe = await read(base, attempt, PROBE_LIMIT_MS)
+        await drain(probe)
+        await settle(probe?.status === 429 ? retryAfterOf(probe) : undefined)
+      } finally {
+        signal.removeEventListener('abort', stop)
+        quiet.abort()
+        attempt.abort()
+      }
+    }
+  }
+
+  await Promise.all([handshakes(), calendar()])
+}
+
+/** The time a restart took: the service down until it listened again, and of that its own start-up. */
+export function restartTimes({ killedAt, spawnedAt, listeningAt }) {
+  return { downMs: listeningAt - killedAt, startupMs: listeningAt - spawnedAt }
+}
+
+const rangeOf = (values) => {
+  const numbers = values.filter((v) => typeof v === 'number')
+  return numbers.length === 0 ? { min: null, max: null } : { min: Math.min(...numbers), max: Math.max(...numbers) }
+}
+
+/** The range of each number over the runs of one case, and how many runs had a client that never got live. */
+export function aggregate(runs) {
+  return {
+    runs: runs.length,
+    notConverged: runs.filter((r) => r.allLiveAfterMs === null).length,
+    allLiveAfterMs: rangeOf(runs.map((r) => r.allLiveAfterMs)),
+    medianLiveAfterMs: rangeOf(runs.map((r) => r.medianLiveAfterMs)),
+    refusedReads: rangeOf(runs.map((r) => r.refusedReads)),
+    networkFailures: rangeOf(runs.map((r) => r.networkFailures)),
+    peakReadsPerSecond: rangeOf(runs.map((r) => r.peakReadsPerSecond)),
+    serverCpuSeconds: rangeOf(runs.map((r) => r.serverCpuSeconds)),
+    ingestP50: rangeOf(runs.map((r) => r.ingest?.p50)),
+    ingestP99: rangeOf(runs.map((r) => r.ingest?.p99)),
+    ingestMax: rangeOf(runs.map((r) => r.ingest?.max)),
   }
 }
 
 const SCENARIOS = ['cold', 'restart']
 
 export function parseArgs(argv) {
-  const o = { clients: [100, 300], scenarios: [...SCENARIOS], waits: 'plain', classes: 12, phases: 29, down: 3, timeout: 240, json: false, probe: false }
+  const o = { clients: [100, 300], scenarios: [...SCENARIOS], waits: 'plain', classes: 12, phases: 29, down: 3, timeout: 240, json: false, probe: false, runs: 1 }
   const list = (v) => v.split(',').map((x) => x.trim()).filter(Boolean)
   for (let i = 0; i < argv.length; i += 1) {
     const a = argv[i]
@@ -193,12 +290,14 @@ export function parseArgs(argv) {
     else if (a === '--timeout') o.timeout = Number(next())
     else if (a === '--json') o.json = true
     else if (a === '--probe') o.probe = true
+    else if (a === '--runs') o.runs = Number(next())
     else throw new UsageError(`unknown argument ${a}`)
   }
   if (o.clients.length === 0 || o.clients.some((n) => !(n >= 1))) throw new UsageError('--clients is a list of positive numbers')
   if (o.scenarios.length === 0 || o.scenarios.some((s) => !SCENARIOS.includes(s))) throw new UsageError(`--scenarios is a list of ${SCENARIOS.join(', ')}`)
   if (o.waits !== 'plain' && o.waits !== 'spread') throw new UsageError('--waits is plain or spread')
   for (const k of ['classes', 'phases', 'timeout']) if (!(o[k] >= 1)) throw new UsageError(`--${k} must be a positive number`)
+  if (!(o.runs >= 1)) throw new UsageError('--runs must be a positive number')
   if (!(o.down >= 0)) throw new UsageError('--down must be zero or more seconds')
   return o
 }
