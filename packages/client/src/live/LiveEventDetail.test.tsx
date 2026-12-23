@@ -192,6 +192,7 @@ describe('the event page from a fixture', () => {
         listeners.forEach((l) => l());
       },
       close: () => transport.close(),
+      want: () => {},
       getState: () => state,
       subscribe(l) {
         listeners.add(l);

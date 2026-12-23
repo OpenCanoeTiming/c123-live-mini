@@ -13,6 +13,19 @@ export const RIDERS_ON_COURSE = ['3', '4', '5'];
 
 type Options = { classes?: number; riders?: number };
 
+/** The same event as the data the public reads are made of (test/publicServer). */
+export function busyData({ classes = 10, riders = 80 }: Options = {}) {
+  const h = busyHydration({ classes, riders });
+  return {
+    classes: h.event.classes,
+    phases: h.event.phases,
+    entries: h.entries.flatMap((b) => b.entries),
+    attempts: h.attempts.flatMap((b) => b.attempts),
+    standings: h.standings.flatMap((b) => b.standings),
+    onCourse: h.onCourse!.attempts,
+  };
+}
+
 export function busyHydration({ classes = 10, riders = 80 }: Options = {}): HydrationBodies {
   const classList = [];
   const phases = [];
