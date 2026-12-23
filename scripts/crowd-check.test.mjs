@@ -202,7 +202,7 @@ describe('one simulated page', () => {
     const stop = new AbortController()
     const fetch = async (url, init) => {
       calls.push(url)
-      return url.endsWith('/stream') ? hold(init.signal) : answer(200)
+      return url.endsWith('/stream') ? hold(init.signal) : { ...answer(200), json: async () => ({ classes: [{ classId: 'K1M' }], phases: [{ phaseId: 'p1', classId: 'K1M', kind: 'race' }] }) }
     }
     const done = runClient({ id: 'a', eventId: 'e1', race: 'p1', fetch, record: createRecorder(), rule: 'plain', random: () => 0, now: () => 0, signal: stop.signal, wait: async () => {} })
     await tick()
