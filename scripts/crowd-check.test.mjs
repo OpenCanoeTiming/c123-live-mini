@@ -72,6 +72,17 @@ describe('what a page reads', () => {
     )
   })
 
+  it('for a deep link reads the class and the run it names, and no standing of another class, whoever is on course', () => {
+    const view = viewReads('e1', event, { attempts: [] }, {}, 'c1')
+    expect(view.deciding).toBe(false)
+    expect(view.paths.sort()).toEqual(
+      ['/public/events/e1/classes/C1W/entries', '/public/events/e1/classes/C1W/standings', '/public/events/e1/phases/c1/attempts'].sort(),
+    )
+    const course = viewReads('e1', event, { attempts: [{ phaseId: 'k1' }] }, {}, 'c1')
+    expect(course.paths).toContain('/public/events/e1/classes/K1M/entries')
+    expect(course.paths).toContain('/public/events/e1/phases/c1/attempts')
+  })
+
   it('reads the first run of a pair with its second', () => {
     const pair = {
       classes: [{ classId: 'K1M' }],
@@ -186,6 +197,22 @@ describe('one simulated page', () => {
     await p.done
   })
 
+  it('on a deep link reads the event, the on-course set and the race it names, with no standing of other classes', async () => {
+    const calls = []
+    const stop = new AbortController()
+    const fetch = async (url, init) => {
+      calls.push(url)
+      return url.endsWith('/stream') ? hold(init.signal) : answer(200)
+    }
+    const done = runClient({ id: 'a', eventId: 'e1', race: 'p1', fetch, record: createRecorder(), rule: 'plain', random: () => 0, now: () => 0, signal: stop.signal, wait: async () => {} })
+    await tick()
+    expect(calls.slice(1).sort()).toEqual(
+      ['/public/events/e1', '/public/events/e1/oncourse', '/public/events/e1/classes/K1M/entries', '/public/events/e1/classes/K1M/standings', '/public/events/e1/phases/p1/attempts'].sort(),
+    )
+    stop.abort()
+    await done
+  })
+
   it('a read refused in the middle repeats the whole handshake, after the Retry-After it was given', async () => {
     let refused = false
     const p = page((url) => {
@@ -231,6 +258,13 @@ describe('one simulated page', () => {
     expect(p.waits.slice(0, 2)).toEqual([1_000, 2_000])
     p.stop.abort()
     await p.done
+  })
+})
+
+describe('the arguments of a deep link', () => {
+  it('takes the Phase the pages open on', () => {
+    expect(parseArgs([]).race).toBeNull()
+    expect(parseArgs(['--race', 'P0']).race).toBe('P0')
   })
 })
 
