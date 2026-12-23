@@ -1,12 +1,12 @@
 import { memo, type ComponentProps } from 'react';
 import {
   Avatar,
-  DataAge,
   EventHeader as DsEventHeader,
   StatusBadge,
 } from '@czechcanoe/rvp-design-system';
 import type { ConnectionStateView, EventHeaderView } from '../view/types';
 import { useI18n } from '../i18n';
+import { FrameDataAge } from './FrameAge';
 import { eventStatusBadge, liveConnection } from '../utils/eventHeader';
 
 interface EventHeaderProps {
@@ -16,8 +16,6 @@ interface EventHeaderProps {
   connectionState?: ConnectionStateView;
   /** The socket has opened at least once on this page. */
   hasConnected?: boolean;
-  /** `clock.now()` at the last data receipt (see EventDetailPage). */
-  receivedAt?: number | null;
   /** One-row variant once the page is scrolled. */
   condensed?: boolean;
   /** The DS EventHeader element (measured by useCondensedOnScroll). */
@@ -30,7 +28,6 @@ function EventHeaderImpl({
   live = false,
   connectionState = 'disconnected',
   hasConnected = false,
-  receivedAt = null,
   condensed = false,
   headerRef,
 }: EventHeaderProps) {
@@ -49,7 +46,7 @@ function EventHeaderImpl({
       subtitle={event.subtitle}
       backHref="#/"
       status={badge ? <StatusBadge state={badge.state} label={badge.label} /> : undefined}
-      dataAge={live ? <DataAge receivedAt={receivedAt} connection={connection} /> : undefined}
+      dataAge={live ? <FrameDataAge connection={connection} /> : undefined}
       logo={
         event.imageUrl ? (
           // Event posters are upright (5 : 7); the initials stay as the fallback of a broken image.

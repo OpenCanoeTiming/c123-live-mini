@@ -105,6 +105,11 @@ function header(state: EventState, calendarEntry: CalendarEntry | null, i18n: I1
   };
 }
 
+/** `clock.now()` at the last frame of the stream; `null` = none (the event is read, or not yet opened). */
+export function frameTimeOf(connection: ConnectionState): number | null {
+  return connection.status === 'live' || connection.status === 'stale' ? connection.lastFrameAt : null;
+}
+
 function connectionView(c: ConnectionState): ConnectionStateView {
   switch (c.status) {
     case 'live':
@@ -203,7 +208,7 @@ export function selectEventView(input: EventViewInput): EventDetailViewModel {
     live: connection.status !== 'read',
     connectionState: connectionView(connection),
     hasConnected: connection.status === 'live' || connection.status === 'stale',
-    receivedAt: connection.status === 'live' || connection.status === 'stale' ? connection.lastFrameAt : null,
+    receivedAt: frameTimeOf(connection),
     nav: EMPTY_NAV,
     selection: NO_SELECTION,
     dataView,

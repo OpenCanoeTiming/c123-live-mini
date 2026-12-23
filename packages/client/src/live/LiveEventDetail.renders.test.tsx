@@ -1,0 +1,177 @@
+/**
+ * @vitest-environment jsdom
+ *
+ * Tier 3: which parts of the open event page draw again for a stream frame, and for the one-second
+ * tick of the display-lifetime rules. A frame that changes a running time must draw the on-course
+ * panel and nothing else of the page's body; a tick must draw only what the Clock moved; a frame
+ * for a class that is not shown must draw no table. The page of a busy event (ten classes of
+ * eighty boats, three riders on course) is counted through the design system's own components, so
+ * a draw is counted where it costs: the table, its panel, the header, the on-course panel.
+ */
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { act, cleanup, render } from '@testing-library/react';
+import { Route, Router, Switch } from 'wouter';
+import { memoryLocation } from 'wouter/memory-location';
+import { ClockProvider, createTestClock } from '@czechcanoe/rvp-design-system';
+import type { PublicStreamMessage } from '@opencanoetiming/c123-contract';
+import { createEventStore } from '../store/eventStore';
+import type { ConnectionState, Transport } from '../transport/handshake';
+import { known } from '../test/builders';
+import { BUSY_EVENT_ID, OPEN_PHASE, busyHydration, runningFrames } from '../test/busyEvent';
+import { LiveEventDetail } from './LiveEventDetail';
+
+/** How often the page selected its view from the store. */
+const selected = vi.hoisted(() => ({ count: 0 }));
+
+vi.mock('../view/selectEventView', async (original) => {
+  const actual = await original<typeof import('../view/selectEventView')>();
+  return {
+    ...actual,
+    selectEventView: (...args: Parameters<typeof actual.selectEventView>) => {
+      selected.count += 1;
+      return actual.selectEventView(...args);
+    },
+  };
+});
+
+/** How often each counted component of the design system was drawn. */
+const draws = vi.hoisted(() => ({ ResultsTable: 0, ResultsPanel: 0, EventHeader: 0, OnCoursePanel: 0 }));
+
+vi.mock('@czechcanoe/rvp-design-system', async (original) => {
+  const actual = await original<typeof import('@czechcanoe/rvp-design-system')>();
+  return {
+    ...actual,
+    ResultsTable: (props: Parameters<typeof actual.ResultsTable>[0]) => {
+      draws.ResultsTable += 1;
+      return <actual.ResultsTable {...props} />;
+    },
+    ResultsPanel: (props: Parameters<typeof actual.ResultsPanel>[0]) => {
+      draws.ResultsPanel += 1;
+      return <actual.ResultsPanel {...props} />;
+    },
+    EventHeader: (props: Parameters<typeof actual.EventHeader>[0]) => {
+      draws.EventHeader += 1;
+      return <actual.EventHeader {...props} />;
+    },
+    OnCoursePanel: (props: Parameters<typeof actual.OnCoursePanel>[0]) => {
+      draws.OnCoursePanel += 1;
+      return <actual.OnCoursePanel {...props} />;
+    },
+  };
+});
+
+afterEach(() => {
+  cleanup();
+  selected.count = 0;
+  for (const name of Object.keys(draws) as (keyof typeof draws)[]) draws[name] = 0;
+});
+
+function mountBusyEvent() {
+  const clock = createTestClock({ now: Date.parse('2026-09-19T09:01:00.000Z') });
+  const store = createEventStore();
+  store.reset(BUSY_EVENT_ID);
+  store.hydrate(BUSY_EVENT_ID, busyHydration());
+  let connection: ConnectionState = { status: 'live', eventId: BUSY_EVENT_ID, lastFrameAt: clock.now() };
+  const listeners = new Set<() => void>();
+  const transport: Transport = {
+    open: () => {},
+    close: () => {},
+    want: () => {},
+    getState: () => connection,
+    subscribe: (l) => {
+      listeners.add(l);
+      return () => listeners.delete(l);
+    },
+  };
+  const location = memoryLocation({ path: `/events/${BUSY_EVENT_ID}/race/${OPEN_PHASE}` });
+  render(
+    <ClockProvider clock={clock}>
+      <Router hook={location.hook}>
+        <Switch>
+          <Route path="/events/:eventId/race/:raceId">
+            {(p) => (
+              <LiveEventDetail
+                eventId={p.eventId}
+                raceId={p.raceId}
+                store={store}
+                transport={transport}
+                calendarEntry={{ status: 'live', receiving: true }}
+              />
+            )}
+          </Route>
+        </Switch>
+      </Router>
+    </ClockProvider>,
+  );
+  /** One frame as the transport delivers it: the data age restarts, the message is applied. */
+  function deliver(message: PublicStreamMessage) {
+    act(() => {
+      clock.advance(100);
+      connection = { ...connection, lastFrameAt: clock.now() } as ConnectionState;
+      for (const l of listeners) l();
+      store.apply(BUSY_EVENT_ID, message);
+    });
+  }
+  /** Time passing with no frame: the timers of the Clock fire. */
+  const pass = (ms: number) => act(() => clock.advance(ms));
+  const reset = () => {
+    selected.count = 0;
+    for (const name of Object.keys(draws) as (keyof typeof draws)[]) draws[name] = 0;
+  };
+  return { deliver, pass, reset };
+}
+
+/** A boat of another class finishes its run: a result the page does not show. */
+const elsewhere = (n: number): PublicStreamMessage =>
+  ({
+    type: 'attempt.updated',
+    seq: 500 + n,
+    attemptId: 'C03_R2:7',
+    fields: { outcome: known({ kind: 'duration', runSeconds: 95 + n, penaltySeconds: 0, totalSeconds: 95 + n }) },
+  }) as unknown as PublicStreamMessage;
+
+describe('what a busy event page draws again', () => {
+  it('draws the on-course panel and not the results table for a frame that moves a running time', () => {
+    const page = mountBusyEvent();
+    expect(draws.ResultsTable).toBeGreaterThan(0);
+    page.reset();
+    for (const frame of runningFrames(12)) page.deliver(frame);
+    expect(draws.ResultsTable).toBe(0);
+    expect(draws.ResultsPanel).toBe(0);
+    expect(draws.EventHeader).toBe(0);
+    expect(draws.OnCoursePanel).toBeGreaterThan(0);
+  });
+
+  it('selects the table side of the view again for a frame that carries a result, not for one that moves a running time', () => {
+    const page = mountBusyEvent();
+    page.reset();
+    for (const frame of runningFrames(9)) page.deliver(frame);
+    expect(selected.count).toBe(0);
+    page.deliver({
+      type: 'attempt.updated',
+      seq: 900,
+      attemptId: `${OPEN_PHASE}:10`,
+      fields: { outcome: known({ kind: 'duration', runSeconds: 95, penaltySeconds: 2, totalSeconds: 97 }) },
+    } as unknown as PublicStreamMessage);
+    expect(selected.count).toBe(1);
+  });
+
+  it('draws only the on-course panel when a second passes with no frame', () => {
+    const page = mountBusyEvent();
+    page.reset();
+    page.pass(1000);
+    expect(draws.OnCoursePanel).toBeGreaterThan(0);
+    expect(draws.ResultsTable).toBe(0);
+    expect(draws.ResultsPanel).toBe(0);
+    expect(draws.EventHeader).toBe(0);
+  });
+
+  it('draws no table, panel or header for a frame of a class that is not shown', () => {
+    const page = mountBusyEvent();
+    page.reset();
+    for (let n = 0; n < 12; n += 1) page.deliver(elsewhere(n));
+    expect(draws.ResultsTable).toBe(0);
+    expect(draws.ResultsPanel).toBe(0);
+    expect(draws.EventHeader).toBe(0);
+  });
+});
