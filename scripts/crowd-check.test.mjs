@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import {
-  RECONNECT_BACKOFF_MS, RETRY_AFTER_CAP_MS, createRecorder, latencies, handshakeReads, parseArgs, runClient, summarise, waitAfterFailure, UsageError,
+  RECONNECT_BACKOFF_MS, RETRY_AFTER_CAP_MS, aggregate, createRecorder, latencies, restartTimes, handshakeReads, parseArgs, runClient, summarise, waitAfterFailure, UsageError,
 } from './crowd-check-core.mjs'
 
 // The crowd check runs N simulated pages behind one address against a local service. Its logic is held here without the load:
@@ -91,45 +91,90 @@ describe('one simulated page', () => {
     json: async () => event,
     text: async () => body,
   })
-  const hold = (signal) => ({
+  /** A stream that stays open and says nothing; `end()` closes it from the service's side. */
+  const hold = (signal, ended) => ({
     status: 200,
     ok: true,
     headers: { get: () => null },
     body: {
       getReader: () => ({
-        read: () => new Promise((_, reject) => signal.addEventListener('abort', () => reject(new Error('aborted')))),
+        read: () =>
+          new Promise((resolve, reject) => {
+            ended.push(() => resolve({ done: true }))
+            signal.addEventListener('abort', () => reject(new Error('aborted')))
+          }),
         cancel: async () => {},
       }),
     },
   })
+  const never = new Promise(() => {})
+  const handshakeOf = (calls) => calls.filter((c) => c !== '/public/events')
 
-  function page(script) {
+  function page(script, { rule = 'plain', random = () => 0 } = {}) {
     const calls = []
     const waits = []
+    const timers = []
+    const ended = []
     const recorder = createRecorder()
     const stop = new AbortController()
     const fetch = async (url, init) => {
       calls.push(url)
       const response = script(url, calls)
-      return response ?? (url.endsWith('/stream') ? hold(init.signal) : answer(200))
+      return response ?? (url.endsWith('/stream') ? hold(init.signal, ended) : answer(200))
     }
+    // The page's own timers (the calendar's period, the time limits of reads, the silence of the stream) are fired by the test.
+    const timer = (ms, signal) =>
+      new Promise((resolve) => {
+        timers.push({ ms, fire: () => resolve(true) })
+        signal?.addEventListener('abort', () => resolve(false))
+      })
     const done = runClient({
-      id: 'a', eventId: 'e1', fetch, record: recorder, rule: 'plain', random: () => 0, now: () => 0, signal: stop.signal,
+      id: 'a', eventId: 'e1', fetch, record: recorder, rule, random, now: () => 0, signal: stop.signal, timer,
       wait: async (ms) => { waits.push(ms) },
     })
-    return { calls, waits, recorder, stop, done }
+    const timerOf = (ms) => timers.filter((t) => t.ms === ms).at(-1)
+    const end = () => ended.splice(0).forEach((f) => f())
+    return { calls, waits, timers, timerOf, end, recorder, stop, done }
   }
   const tick = () => new Promise((r) => setTimeout(r, 20))
+  const finish = async (p) => {
+    p.stop.abort()
+    await p.done
+  }
 
   it('opens the stream first, then reads, and is live when every read has answered', async () => {
     const p = page(() => undefined)
     await tick()
-    expect(p.calls[0]).toBe('/public/events/e1/stream')
-    expect(p.calls[1]).toBe('/public/events/e1')
-    expect(p.calls).toHaveLength(2 + 4)
+    const calls = handshakeOf(p.calls)
+    expect(calls[0]).toBe('/public/events/e1/stream')
+    expect(calls[1]).toBe('/public/events/e1')
+    expect(calls).toHaveLength(2 + 4)
     expect(p.recorder.data().live).toEqual([['a', 0]])
-    p.stop.abort()
-    await p.done
+    await finish(p)
+  })
+
+  it('reads the calendar when the page opens and again every 60 s', async () => {
+    const p = page(() => undefined)
+    await tick()
+    expect(p.calls.filter((c) => c === '/public/events')).toHaveLength(1)
+    p.timerOf(60_000).fire()
+    await tick()
+    expect(p.calls.filter((c) => c === '/public/events')).toHaveLength(2)
+    await finish(p)
+  })
+
+  it('waits the longer of its period and Retry-After after a refused calendar read, plus a random share of half a period, once the client spreads', async () => {
+    const p = page((url) => (url === '/public/events' ? answer(429, '', { 'retry-after': '90' }) : undefined), { rule: 'spread', random: () => 0.5 })
+    await tick()
+    expect(p.timerOf(90_000 + 15_000)).toBeDefined()
+    await finish(p)
+  })
+
+  it('keeps its period after a refused calendar read when the client does not spread', async () => {
+    const p = page((url) => (url === '/public/events' ? answer(429, '', { 'retry-after': '90' }) : undefined))
+    await tick()
+    expect(p.timerOf(60_000)).toBeDefined()
+    await finish(p)
   })
 
   it('a read refused in the middle repeats the whole handshake, after the Retry-After it was given', async () => {
@@ -145,8 +190,7 @@ describe('one simulated page', () => {
     expect(p.calls.filter((c) => c.endsWith('/stream'))).toHaveLength(2)
     expect(p.calls.filter((c) => c === '/public/events/e1')).toHaveLength(2)
     expect(p.recorder.data().live).toHaveLength(1)
-    p.stop.abort()
-    await p.done
+    await finish(p)
   })
 
   it('a refused stream is followed by one read of the event, which sets the wait', async () => {
@@ -156,16 +200,15 @@ describe('one simulated page', () => {
         first = false
         return answer(429, '', { 'retry-after': '1' })
       }
-      if (url === '/public/events/e1' && calls.length === 2) return answer(429, '', { 'retry-after': '5' })
+      if (url === '/public/events/e1' && handshakeOf(calls).length === 2) return answer(429, '', { 'retry-after': '5' })
     })
     await tick()
     expect(p.waits[0]).toBe(5_000)
     expect(p.recorder.data().streams.map((s) => s[1])).toEqual([429, 200])
-    p.stop.abort()
-    await p.done
+    await finish(p)
   })
 
-  it('the wait grows with each failure in a row and starts again after the page was live', async () => {
+  it('the wait grows with each failure in a row, and starts again from the first step once the page was live', async () => {
     let down = 2
     const p = page((url) => {
       if (url.endsWith('/stream') && down > 0) {
@@ -174,9 +217,80 @@ describe('one simulated page', () => {
       }
     })
     await tick()
-    expect(p.waits.slice(0, 2)).toEqual([1_000, 2_000])
-    p.stop.abort()
-    await p.done
+    expect(p.waits).toEqual([1_000, 2_000])
+    expect(p.recorder.data().live).toHaveLength(1)
+    p.end() // the service closes the stream: a first failure again, not the third
+    await tick()
+    expect(p.waits).toEqual([1_000, 2_000, 1_000])
+    await finish(p)
+  })
+
+  it('gives up a read that does not answer in 20 s and counts it as a failure of the network, then repeats the handshake', async () => {
+    let silent = true
+    const p = page((url) => {
+      if (url.endsWith('/standings') && silent) {
+        silent = false
+        return never
+      }
+    })
+    await tick()
+    p.timerOf(20_000).fire()
+    await tick()
+    expect(p.recorder.data().reads.filter(([, s]) => s === 'network')).toHaveLength(1)
+    expect(p.waits).toEqual([1_000])
+    expect(p.recorder.data().live).toHaveLength(1)
+    await finish(p)
+  })
+
+  it('gives up the event read after a stream error in 10 s, and waits the ordinary step', async () => {
+    let first = true
+    const p = page((url) => {
+      if (url.endsWith('/stream') && first) {
+        first = false
+        throw new Error('connection refused')
+      }
+      if (url === '/public/events/e1' && first === false && p.waits.length === 0 && handshakeOf(p.calls).length === 2) return never
+    })
+    await tick()
+    p.timerOf(10_000).fire()
+    await tick()
+    expect(p.waits).toEqual([1_000])
+    await finish(p)
+  })
+
+  it('counts a stream that says nothing for 30 s as lost, and repeats the handshake without a read of the event', async () => {
+    const p = page(() => undefined)
+    await tick()
+    expect(p.recorder.data().live).toHaveLength(1)
+    p.timerOf(30_000).fire()
+    await tick()
+    expect(p.waits).toEqual([1_000])
+    expect(p.calls.filter((c) => c.endsWith('/stream'))).toHaveLength(2)
+    await finish(p)
+  })
+})
+
+describe('what is counted besides refusals', () => {
+  it('counts reads and streams that got no answer apart from the refused ones, and leaves them out of the reads per second', () => {
+    const r = createRecorder()
+    r.read(100, 200)
+    r.read(200, 'network')
+    r.read(300, 429)
+    r.stream(400, 'network')
+    r.stream(500, 200)
+    const s = summarise(r.data(), { clients: 1, from: 0 })
+    expect(s).toMatchObject({ reads: 2, refusedReads: 1, networkFailures: 2, peakReadsPerSecond: 2 })
+  })
+
+  it('tells the time the service was down and its start-up apart', () => {
+    expect(restartTimes({ killedAt: 1_000, spawnedAt: 4_000, listeningAt: 13_500 })).toEqual({ downMs: 12_500, startupMs: 9_500 })
+  })
+
+  it('gives the range of each number over the runs of one case, and how many runs did not converge', () => {
+    const run = (all, refused, max) => ({ allLiveAfterMs: all, medianLiveAfterMs: 5_000, refusedReads: refused, networkFailures: 0, peakReadsPerSecond: 900, serverCpuSeconds: 10, live: 100,
+      ingest: { p50: 5, p99: 50, max } })
+    const a = aggregate([run(8_000, 0, 200), run(12_000, 3, 900), run(null, 70, 7_000)])
+    expect(a).toMatchObject({ runs: 3, notConverged: 1, allLiveAfterMs: { min: 8_000, max: 12_000 }, refusedReads: { min: 0, max: 70 }, ingestMax: { min: 200, max: 7_000 } })
   })
 })
 
@@ -215,6 +329,12 @@ describe('the ingest probe: timing data must keep coming in while the crowd is s
     expect(s.ingest).toEqual({ count: 3, p50: 40, p99: 900, max: 900, refused: 1 })
     const idle = summarise(r.data(), { clients: 1, from: 0, until: 10_000 })
     expect(idle.ingest).toMatchObject({ count: 1, max: 3 })
+  })
+
+  it('takes a number of runs of each case, one by default', () => {
+    expect(parseArgs([]).runs).toBe(1)
+    expect(parseArgs(['--runs', '3']).runs).toBe(3)
+    expect(() => parseArgs(['--runs', '0'])).toThrow(UsageError)
   })
 
   it('is asked for with --probe', () => {
