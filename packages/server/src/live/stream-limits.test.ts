@@ -123,18 +123,8 @@ describe('the default caps', () => {
     expect(openStreamCount(ctx)).toBe(600)
   })
 
-  it('bound the bytes one address can leave unread to under 192 MiB, since every stream may hold up to its pending cap', () => {
-    expect(DEFAULT_STREAM_LIMITS.perAddress * DEFAULT_STREAM_LIMITS.maxPendingBytes).toBeLessThanOrEqual(192 * 1024 * 1024)
-  })
-
-  it('still let a frame the size of a large standing pass to a reader that has not taken what came before', () => {
-    const { socket } = fakeSocket({ writeResult: () => false })
-    const ctx = makeCtx(DEFAULT_STREAM_LIMITS)
-    const slot = reserveStream(ctx, 'e1', '10.0.0.1')
-    if (typeof slot === 'string') throw new Error(slot)
-    serveStream(ctx, 'e1', slot, socket, { birthDatePublication: 'year' }, 0, {}, () => undefined)
-    ctx.bus.publish('e1', { seq: 1, type: 'attempt.deleted', attemptId: 'x'.repeat(100 * 1024) } as never)
-    expect(socket.destroyed).toBe(false)
+  it('leave room as backlog for two of the largest recorded re-baselines (372 KiB each), so a healthy reader is never dropped for a big unit', () => {
+    expect(DEFAULT_STREAM_LIMITS.maxPendingBytes).toBeGreaterThanOrEqual(2 * 372 * 1024)
   })
 })
 
@@ -208,6 +198,24 @@ describe('a slow reader', () => {
     ctx.bus.publish('e1', message(99) as never)
     expect(written.length).toBe(writes)
     expect(logs).toHaveLength(1)
+  })
+
+  it('is not dropped for one frame bigger than the cap when nothing before it is unread: a frame is delivered whatever its size', () => {
+    const { socket, written } = fakeSocket({ writeResult: () => false })
+    const { ctx, logs } = serve(socket, { ...LIMITS, maxPendingBytes: 100 })
+    ctx.bus.publish('e1', { seq: 1, type: 'attempt.deleted', attemptId: 'x'.repeat(10_000) } as never)
+    expect(seqs(written)).toEqual([1])
+    expect(socket.destroyed).toBe(false)
+    expect(logs).toHaveLength(0)
+  })
+
+  it('is dropped at the next write when the frame before it, however big, is still unread', () => {
+    const { socket, written } = fakeSocket({ writeResult: () => false })
+    const { ctx } = serve(socket, { ...LIMITS, maxPendingBytes: 100 })
+    ctx.bus.publish('e1', { seq: 1, type: 'attempt.deleted', attemptId: 'x'.repeat(10_000) } as never)
+    ctx.bus.publish('e1', message(2) as never)
+    expect(socket.destroyed).toBe(true)
+    expect(seqs(written)).toEqual([1])
   })
 
   it('stays when it drains before the limits, and later messages arrive in seq order', () => {
