@@ -282,6 +282,21 @@ describe('a frame for something not read yet, then opening it', () => {
   });
 });
 
+describe('an entry that moves into the open class', () => {
+  it('is read with the class again at once, so the row has its name within one round trip', async () => {
+    await open({ path: `/events/${ID}/race/C00_R2` });
+    readsSince();
+    const moved = { ...(server.body(`${BASE}/classes/C00/entries`).entries as { entryId: string }[])[0]!, entryId: 'moved1', displayName: known('Moved Rider') };
+    server.set(`${BASE}/classes/C00/entries`, (b) => ((b.entries as unknown[]).push(moved), (b.asOfSeq = 170)));
+    server.streams[0]!.send({ type: 'entry.updated', seq: 170, entryId: 'moved1', fields: { classId: 'C00' } } as PublicStreamMessage);
+    clock.flushFrames();
+    await settle();
+    expect(readsSince()).toEqual([`${BASE}/classes/C00/entries`]);
+    expect(store.getState().entries.get('moved1')?.displayName).toEqual(known('Moved Rider'));
+    expect(rider(1)).toBeInTheDocument();
+  });
+});
+
 describe('the on-course view', () => {
   const onCourseUpdate = (seq: number, attemptIds: string[]): PublicStreamMessage => ({ type: 'oncourse.updated', seq, attemptIds, featuredByUpstream: null, asOf: AT });
 

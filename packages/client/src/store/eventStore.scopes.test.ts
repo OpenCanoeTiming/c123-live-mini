@@ -156,6 +156,8 @@ describe('a scope replacement and a moved entry', () => {
     store.load(EVENT_ID, zBodies(110), []);
     store.apply(EVENT_ID, { type: 'entry.updated', seq: 111, entryId: 'g9', fields: { classId: 'K1Z' } } as PublicStreamMessage);
     expect(store.getState().entries.has('g9')).toBe(false);
+    // The class's entries are read again, so the moved Entry comes whole.
+    expect(store.getState().loaded.reread.has('K1Z')).toBe(true);
     store.apply(EVENT_ID, { type: 'entry.updated', seq: 112, entryId: 'g8', fields: entry('g8', { classId: 'K1Z' }) } as PublicStreamMessage);
     expect(store.getState().entries.has('g8')).toBe(true);
   });
