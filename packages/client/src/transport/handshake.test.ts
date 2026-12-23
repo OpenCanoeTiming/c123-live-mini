@@ -443,6 +443,51 @@ describe('frames of the stream reach the page once per step', () => {
     }
   });
 
+  /** The receipt of the running value of `K1M_BR1:1` after its frames were applied, and when they arrived. */
+  async function receiptOfFrames(step: number, prepare?: () => void) {
+    const book = createReceiptBook(clock);
+    store.subscribe(() => book.observe(store.getState()));
+    await openLive();
+    prepare?.();
+    const arrived = clock.now();
+    for (const seq of [41, 42, 43]) last().send(update(seq));
+    clock.advance(step);
+    return { receivedAt: book.receipts().get('K1M_BR1:1')?.receivedAt, arrived };
+  }
+
+  it('stamps a running value with the instant its frame arrived, not the end of the step that applied it', async () => {
+    const { receivedAt, arrived } = await receiptOfFrames(FRAME_STEP_MS);
+    expect(receivedAt).toBe(arrived);
+  });
+
+  it('stamps it with the arrival in a tab that is not visible, whose step is half a second', async () => {
+    (globalThis as { document?: unknown }).document = Object.assign(new EventTarget(), { visibilityState: 'hidden' });
+    try {
+      const { receivedAt, arrived } = await receiptOfFrames(HIDDEN_STEP_MS);
+      expect(receivedAt).toBe(arrived);
+    } finally {
+      delete (globalThis as { document?: unknown }).document;
+    }
+  });
+
+  it('applies the held frames at once when a tab that was not visible becomes visible', async () => {
+    const doc = Object.assign(new EventTarget(), { visibilityState: 'hidden' });
+    (globalThis as { document?: unknown }).document = doc;
+    try {
+      await openLive();
+      last().send(update(41));
+      clock.advance(HIDDEN_STEP_MS / 2);
+      expect(calls.filter((c) => c === `apply ${A} 41`)).toHaveLength(0);
+      doc.visibilityState = 'visible';
+      doc.dispatchEvent(new Event('visibilitychange'));
+      expect(calls.filter((c) => c === `apply ${A} 41`)).toHaveLength(1);
+      clock.advance(HIDDEN_STEP_MS);
+      expect(calls.filter((c) => c === `apply ${A} 41`)).toHaveLength(1);
+    } finally {
+      delete (globalThis as { document?: unknown }).document;
+    }
+  });
+
   it('does not hold back the frames of a stream that ends: they are on the display when it is over', async () => {
     await openLive();
     last().send(update(41));
@@ -687,8 +732,11 @@ describe('a running value from a read (RULINGS R-31; CONTRACTS §2.6 "On live, a
     };
 
     await openLive();
-    for (const seq of [41, 42, 43]) deliver(update(seq)); // on course, running 0, in the set
-    // The running value was applied at the end of the step of its frame, and the next step has gone by since.
+    const arrived = clock.now();
+    for (const seq of [41, 42, 43]) last().send(update(seq)); // on course, running 0, in the set
+    clock.advance(FRAME_STEP_MS);
+    // The receipt is the instant the frames arrived, not the end of the step that applied them.
+    expect(book.receipts().get('K1M_BR1:1')?.receivedAt).toBe(arrived);
     expect(shown()).toEqual({ seconds: 0.1, ticking: true, stale: false, ageMs: FRAME_STEP_MS });
 
     // Meanwhile the server's reads carry a later running value of the athlete.

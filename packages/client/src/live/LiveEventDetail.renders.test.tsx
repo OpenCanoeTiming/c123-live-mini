@@ -195,7 +195,7 @@ describe('what a busy event page draws again', () => {
     expect(selected.count).toBe(1);
   });
 
-  it('draws the two data ages once for each step of frames and sets no timer of its own for them', () => {
+  it('draws the two data ages once for each step of frames', () => {
     const page = mountBusyEvent();
     page.reset();
     for (let n = 0; n < 10; n += 1) page.deliver(elsewhere(n));
