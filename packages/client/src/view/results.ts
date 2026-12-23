@@ -222,6 +222,37 @@ function toRow(ctx: RowContext, se: StandingEntry): ResultRowView {
   };
 }
 
+/**
+ * The row of a standing entry as it was last built, with what it was built from. A frame that
+ * touched one boat leaves the others' boat, entry and standings as they were, and their rows come
+ * back as the same objects, so nothing has to compare them afterwards.
+ */
+const builtRows = new WeakMap<StandingEntry, { from: readonly unknown[]; view: ResultRowView }>();
+
+function rowOf(ctx: RowContext, se: StandingEntry): ResultRowView {
+  const { state, round } = ctx;
+  const first = round.open.pair?.role === 'second' && round.first ? firstRunOf(ctx, se) : undefined;
+  const from = [
+    ctx.byBib.get(se.bib),
+    state.entries.get(se.entryId),
+    first,
+    round.open,
+    round.first,
+    ctx.i18n,
+    ctx.isFavorite?.(se.entryId) ?? false,
+    ctx.isFavorite !== undefined,
+    state.standings,
+    state.classes,
+    state.courses,
+    state.phases,
+  ];
+  const held = builtRows.get(se);
+  if (held && held.from.length === from.length && held.from.every((x, i) => x === from[i])) return held.view;
+  const view = toRow(ctx, se);
+  builtRows.set(se, { from, view });
+  return view;
+}
+
 /** Search (name, club, bib) and favourites only, as today. */
 export function matches(
   choices: TableChoices,
@@ -281,7 +312,7 @@ export function selectResults(state: EventState, phaseId: string, choices: Table
     firstRuns: round.first ? attemptsOf(state, round.first.phaseId) : [],
     isFavorite: choices.isFavorite,
   };
-  const all = standing.entries.map((se) => ({ se, view: toRow(ctx, se) }));
+  const all = standing.entries.map((se) => ({ se, view: rowOf(ctx, se) }));
   const rows = all
     .filter(({ se, view }) => matches(choices, se.entryId, { name: view.row.name, club: view.row.club, bib: String(view.row.bib) }))
     .map(({ view }) => view);
