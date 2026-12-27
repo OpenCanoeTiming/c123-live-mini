@@ -316,4 +316,4 @@ All time values are in **hundredths of a second** (centiseconds):
 
 ## OpenAPI Specification
 
-Full OpenAPI 3.1 spec available at: `specs/006-client-api/contracts/openapi.yaml`
+Full OpenAPI 3.1 spec: `specs/006-client-api/contracts/openapi.yaml` at tag `legacy-2026`.

@@ -102,6 +102,7 @@ The registration happens inside a nested `app.register(async instance => ...)` p
 3. **`setNotFoundHandler`** in the nested scope, for unknown paths:
    - If the URL is under `/api`, `/public` or `/ingest`, return a **JSON 404** (so client-side API error handling is predictable).
    - If the method is not GET/HEAD, return a JSON 404.
+   - If the request does not accept `text/html` (a stale hashed asset fetched by the page, for example), return a JSON 404.
    - Otherwise, serve `index.html` so the client-side router can handle the route.
 
 Cache headers:
@@ -132,4 +133,4 @@ How the tiers of `TEST-ARCHITECTURE.md` are met here, the guards and the two loc
 
 ## History
 
-The previous line (tag `legacy-2026`, branch `legacy/2026`) parsed Canoe123's XML itself, merged it with the TCP feed, ranked, judged the event's lifecycle and served a WebSocket under `/api/v1`. It was deleted from `main` in the rebuild (#300, #301). Its design is kept in `specs/` and in `docs/data-model.md` and `docs/api/client-api.md`, as history.
+The previous line (tag `legacy-2026`, branch `legacy/2026`) parsed Canoe123's XML itself, merged it with the TCP feed, ranked, judged the event's lifecycle and served a WebSocket under `/api/v1`. Live-mini 1.x deleted it from `main`. Its design is kept in `docs/data-model.md` and `docs/api/client-api.md`, as history, and its specifications (`specs/`) in the tag `legacy-2026`.

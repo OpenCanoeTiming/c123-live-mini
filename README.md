@@ -2,6 +2,8 @@
 
 Public live results for canoe slalom races timed with Canoe123: a small cloud service and a mobile-first web page for spectators at the venue and for anyone following the race remotely. It shows start lists, the athletes on course and results by class and age category, in a simple view for the public and a detailed one (gate penalties) for insiders. The organiser's on-site server pushes the data to it; the service stores it and serves the page.
 
+> **Versions:** live-mini 1.x goes with c123-server 2.x, c123-scoreboard 4.x and c123-penalty-check 2.x. The legacy line is live-mini up to 0.13.0, with c123-server 0.12.x.
+>
 > **Compatibility:** this release receives from the bridge of [c123-server](https://github.com/OpenCanoeTiming/c123-server) 2.x and serves the live tier of the contract package `@opencanoetiming/c123-contract` 0.6.0 ([`CONTRACTS.md`](https://github.com/OpenCanoeTiming/c123-server/blob/main/docs/arch/CONTRACTS.md) section 8). The previous line, fed by the legacy c123-server releases (releases up to v0.13.0, tag [`legacy-2026`](https://github.com/OpenCanoeTiming/c123-live-mini/tree/legacy-2026)), is the branch [`legacy/2026`](https://github.com/OpenCanoeTiming/c123-live-mini/tree/legacy/2026).
 
 ## How it fits with the other projects
@@ -23,7 +25,7 @@ c123-xml-tools           standalone browser tools for Canoe123 XML files
 
 ## How it works
 
-- **live-mini server** (`packages/server`): Fastify, SQLite (Kysely). It stores what the on-site server's bridge pushes, one resource at a time (`PUT`/`DELETE /ingest/v2/...`, authorised by the event's key), and serves it: the public reads under `/public/...` and a Server-Sent Events stream per event. It reads no Canoe123 data, ranks nothing and merges nothing: standings are assembled from the placements the venue pushes. Events are created and configured over its API with the master credential (`/admin/v1/...`); name, details, state and image can also be set with the event's key. It has no admin page of its own.
+- **live-mini server** (`packages/server`): Fastify, SQLite (Kysely). It stores what the on-site server's bridge pushes, one resource at a time (`PUT`/`DELETE /ingest/v2/...`, authorised by the event's key), and serves it: the public reads under `/public/...` and a Server-Sent Events stream per event. It reads no Canoe123 data, ranks nothing and merges nothing: standings are assembled from the placements the venue pushes. Events are created and configured over its API with the master credential (`/admin/v1/...`); name, details, state and image can also be set with the event's key. The page `/#/admin`, opened with the master credential, does the same without `curl`: it creates and configures events, issues and revokes keys, and sets state and image.
 - **live-mini client** (`packages/client`): React and Vite, styled with the CSK public design system [rvp-design-system](https://github.com/CzechCanoe/rvp-design-system) in its standalone ("satellite") variant. It hydrates from the public reads, follows the stream, and renders the calendar, start lists, results by class and age category, and who is on course.
 
 **An event** is one timing file at the venue: one live event with its own key. It is `upcoming` when created, becomes `live` with its first results and `finished` when its races are over, and `official` only when a person says so (CONTRACTS 8.3). A weekend that the timing runs as several files is several live events, each with its own key.
@@ -32,7 +34,7 @@ In production one Node.js process serves the API, the stream and the page from t
 
 ## Development
 
-Needs Node.js 20.19 or a newer 20.x (`.nvmrc`). `@opencanoetiming/c123-contract` and `@czechcanoe/rvp-design-system` come from GitHub Packages: set `NODE_AUTH_TOKEN` (a token with `read:packages`, e.g. `NODE_AUTH_TOKEN=$(gh auth token)`) before `npm ci`; see [`.npmrc.example`](.npmrc.example).
+Needs Node.js 20.19 or a newer 20.x (`.nvmrc`). `@opencanoetiming/c123-contract` and `@czechcanoe/rvp-design-system` come from GitHub Packages. Set `NODE_AUTH_TOKEN` to a classic token with `read:packages` from an account that can read both packages (after `gh auth refresh -s read:packages`, `NODE_AUTH_TOKEN=$(gh auth token)` works too) before `npm ci`; see [`.npmrc.example`](.npmrc.example).
 
 ```bash
 npm ci
@@ -64,19 +66,33 @@ Against a recording replayed through c123-server's dev environment, not in CI (t
 
 ## Environment variables
 
-| Variable | Default | Scope | Description |
-|----------|---------|-------|-------------|
-| `NODE_ENV` | *(empty)* | runtime | `production` turns on single-origin serving of the page, HSTS, and the start check of `MASTER_PASSWORDS`. |
-| `PORT` | `3000` | runtime | Server port. Railway sets it. |
-| `DATABASE_PATH` | `./data/live-mini.db` | runtime | SQLite database path. On Railway, point it at the mounted volume (`/data/live-mini.db`), otherwise data is lost on redeploy. |
-| `MASTER_PASSWORDS` | *(empty)* | runtime | Comma-separated master credentials, sent as `X-Master-Key` on `/admin/v1`. Empty: every master route answers `401`. Required in production: the server refuses to start without it. |
-| `CLIENT_DIST_PATH` | *(auto)* | runtime | Where the built page is; defaults to `packages/client/dist`. |
-| `LOG_LEVEL` | `info` | runtime | Fastify logger level. |
-| `NODE_AUTH_TOKEN` | *(empty)* | build | GitHub Packages token with `read:packages`, needed at install and build time (locally, CI, Railway build). |
+Read by the server at start:
+
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `NODE_ENV` | *(empty)* | `production` turns on single-origin serving of the page, HSTS, and the start check of `MASTER_PASSWORDS`. |
+| `PORT` | `3000` | Server port. Railway sets it. |
+| `DATABASE_PATH` | `./data/live-mini.db` | SQLite database path. On Railway, point it at the mounted volume (`/data/live-mini.db`), otherwise data is lost on redeploy. |
+| `MASTER_PASSWORDS` | *(empty)* | Comma-separated master credentials, sent as `X-Master-Key` on `/admin/v1`. Empty: every master route answers `401`. Required in production: the server refuses to start without it. |
+| `CLIENT_DIST_PATH` | `packages/client/dist` | Where the built page is. |
+| `TRUST_PROXY_HOPS` | `1` | Proxies in front of the process whose `X-Forwarded-For` is trusted. It decides whether the per-address limits see the visitor or the host's proxy. `0` trusts none. |
+| `PUBLIC_RATE_BURST`, `PUBLIC_RATE_PER_SECOND` | `20000`, `300` | Public reads and stream opening per client address. |
+| `STREAM_CAP_TOTAL`, `STREAM_CAP_PER_ADDRESS` | `5000`, `600` | Open public streams in total and per client address. |
+| `STREAM_MAX_PENDING_BYTES`, `STREAM_MAX_BLOCKED_MS` | `1048576`, `30000` | A stream whose reader does not take its messages is dropped past this many unsent bytes, or after a write blocked this long. |
+| `BAD_KEY_BURST`, `BAD_KEY_PER_SECOND` | `20`, `1` | Requests with an unknown or revoked ingest key per client address. |
+
+For the limits, a value that is not a positive number falls back to the default. What the limits rest on and when to change them: [docs/RUNBOOK.md](docs/RUNBOOK.md), "A crowd behind one address".
+
+Read at build time:
+
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `NODE_AUTH_TOKEN` | *(empty)* | GitHub Packages token with `read:packages`, needed by `npm ci` (locally, in CI, on Railway). |
+| `VITE_APP_NAME`, `VITE_APP_SUBTITLE`, `VITE_HOME_LINK`, `VITE_HOME_LINK_LABEL` | the page's own texts, `https://kanoe.cz` | Branding of the built page; see [docs/RUNBOOK.md](docs/RUNBOOK.md), "Build-time client branding". |
 
 ## Deployment
 
-The service runs on [Railway](https://railway.app/) as one Nixpacks-built Node.js service (`railway.toml`, `nixpacks.toml`). Two environments watch two branches: `staging` (work in progress, may be reset) and `production` (released by fast-forward). `main` deploys nothing. Each environment has its own volume at `/data` and its own `MASTER_PASSWORDS`. Operations, smoke tests and troubleshooting: [docs/RUNBOOK.md](docs/RUNBOOK.md).
+The service runs on [Railway](https://railway.app/) as one Nixpacks-built Node.js service (`railway.toml`, `nixpacks.toml`). Two environments watch two branches: `staging` (work in progress, never force-pushed) and `production` (released by fast-forward). `main` deploys nothing. Each environment has its own volume at `/data` and its own `MASTER_PASSWORDS`. The first deploy of this line onto an existing legacy database cannot be undone by redeploying the old version: read [docs/RUNBOOK.md](docs/RUNBOOK.md), "Deploy to production", first. Operations, smoke tests and troubleshooting are there too.
 
 **Local production check** before pushing:
 
@@ -96,7 +112,7 @@ curl -X POST https://<your-service>/admin/v1/events \
   -d '{"organiserName":"TJ Example","name":"Example slalom"}'
 ```
 
-The same call without `X-Master-Key` returns `401`. Everything else about events and keys: [docs/RUNBOOK.md](docs/RUNBOOK.md), "Running the new line".
+The same call without `X-Master-Key` returns `401`. Or open `https://<your-service>/#/admin`, enter the master credential and use "Create event"; the page shows the first key once. Everything else about events and keys: [docs/RUNBOOK.md](docs/RUNBOOK.md), "Running the new line".
 
 ## Documentation
 
@@ -104,11 +120,11 @@ The same call without `X-Master-Key` returns `401`. Everything else about events
 - [docs/TESTING.md](docs/TESTING.md) - the tiers, the guards, the two local checks
 - [docs/RUNBOOK.md](docs/RUNBOOK.md) - operating the service on Railway; creating and configuring events, keys, bridges
 - [c123-server `docs/arch`](https://github.com/OpenCanoeTiming/c123-server/tree/main/docs/arch) - the design and the contract (normative)
-- History of the previous line: `specs/`, [docs/data-model.md](docs/data-model.md), [docs/api/client-api.md](docs/api/client-api.md)
+- History of the previous line: [docs/data-model.md](docs/data-model.md), [docs/api/client-api.md](docs/api/client-api.md); its specifications are in the tag `legacy-2026`
 
 ## Scope
 
-The live site is a light public view for spectators of canoe slalom. Kayak Cross on live is a later goal and not part of the current rebuild.
+The live site is a light public view for spectators of canoe slalom. Kayak Cross is not covered yet.
 
 ## License
 
