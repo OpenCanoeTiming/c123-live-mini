@@ -50,6 +50,3 @@ _logs/
 
 # Git worktrees for parallel development
 .worktrees/
-
-# AI-skill design exploration (mockups, screenshots, throwaway scripts)
-docs/superpowers/

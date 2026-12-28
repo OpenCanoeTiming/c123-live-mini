@@ -7,7 +7,7 @@
  *
  * These columns are no longer needed as all code now uses the abstracted fields.
  *
- * Reference: specs/006-client-api cleanup
+ * Reference: specs/006-client-api cleanup, at tag legacy-2026
  */
 
 import type { Kysely } from 'kysely';

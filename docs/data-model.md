@@ -3,7 +3,7 @@
 > **History.** This page describes the legacy line (tag `legacy-2026`, branch `legacy/2026`), not `main`. The new line implements c123-server `docs/arch/CONTRACTS.md` §8; see [ARCHITECTURE.md](ARCHITECTURE.md). Kept read-only.
 
 **Version**: 1.0 | **Updated**: 2026-02-05
-**Source**: [c123-protocol-docs/c123-xml-format.md](../../c123-protocol-docs/c123-xml-format.md)
+**Source**: the XML format notes in the private c123-protocol-docs repository
 
 ## Entity-Relationship Diagram
 

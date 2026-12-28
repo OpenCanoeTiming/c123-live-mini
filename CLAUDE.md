@@ -6,20 +6,19 @@ C123 Live Mini - minimalistic live results for canoe slalom races timed with Can
 
 **GitHub:** OpenCanoeTiming/c123-live-mini | **License:** MIT
 
-**Status:** Rebuild 2026/27: `main` is the new line (M5 Live); the production service still runs `legacy-2026` (v0.13.0)
+**Versions:** `main` is live-mini 1.x, which goes with c123-server 2.x. The legacy line (up to 0.13.0, tag `legacy-2026`, branch `legacy/2026`) is kept for fixes only.
 
 ---
 
-## Rebuild 2026/27 — read first
+## Read first
 
-- **Design (normative):** c123-server `main`, `docs/arch/` — start at `README.md` (reading order, implementation sequence); then `CONTRACTS.md`, `DECISIONS/ADR-*`, `TEST-ARCHITECTURE.md`. Point to it, never restate it. A default for a case nobody recorded gets no rule; a maintainer ruling is one row in `docs/arch/RULINGS.md`.
-- **Legacy line:** venues run tag `legacy-2026`; branch `legacy/2026` takes `fix:` commits only. `main` is the rebuild, in place: replaced code is deleted, never kept beside the new.
-- **Releases:** rebuild releases are 0.x and reach no venue; `Release-As: 1.0.0` only when M6 Release 1.0 closes.
-- **Target:** the Jarní slalom, early April 2027, slalom only. Everything runs on the new line, the new live included: no shadow run, the legacy line is the fallback. Order of work: server shell → scoreboard → penalty-check → live-mini.
-- **Work items:** one issue each in project "Rebuild 2026/27" (https://github.com/orgs/OpenCanoeTiming/projects/3), milestones M2 Server shell · M3 Scoreboard · M4 Penalty-check · M5 Live · M6 Release 1.0 (Jarní slalom). The milestone `Hardening (after Jarní slalom)` is a parking place: nobody works on it before the race.
+- **Design (normative):** c123-server `main`, `docs/arch/` — start at `README.md` (reading order); then `CONTRACTS.md`, `DECISIONS/ADR-*`, `TEST-ARCHITECTURE.md`. Point to it, never restate it. A default for a case nobody recorded gets no rule; a maintainer ruling is one row in `docs/arch/RULINGS.md`.
+- **Legacy line:** tag `legacy-2026` (live-mini up to 0.13.0); branch `legacy/2026` takes `fix:` commits only. `main` replaced it in place: replaced code is deleted, never kept beside the new.
+- **Releases:** Release Please owns versions (see "Versioning & Releases"). Slalom only; Kayak Cross is not covered.
+- **Work items:** one GitHub issue each, with a PR that closes it.
 - **How a change is made:** c123-server `CONTRIBUTING.md`. The failing test is its own commit before the code that passes it; a review blocks only for a defect; no rule or test for a situation nobody recorded. Tiers and the `Clock` rule: `TEST-ARCHITECTURE.md` §3, §5.
 - **Client repos:** definition of done = `CLIENT-OBLIGATIONS.md` Common + "live-mini-server" + "live-mini-client". A wrong obligation is fixed in c123-server `docs/arch` (same PR as the cited section, or label `obligations-unchanged`), never by deviating here.
-- **Upstream provenance** stays in the private c123-protocol-docs repo; public repos state behaviour only, never how it was established.
+- **Upstream provenance** stays in the private c123-protocol-docs repository; public repositories state behaviour only, never how it was established.
 - **Git:** conventional commits; Release Please owns versions and CHANGELOG; squash merges; `git add <file>`, never commit `.claude/` or `.superpowers/`. Czech with the maintainer, English in code, commits and docs.
 
 ---
@@ -55,15 +54,15 @@ CONTRACTS §8: the bridge pushes one resource at a time (§8.3) with the event's
 
 | Purpose | Path |
 |---------|------|
-| **Definition of done (M5)** | `../c123-server/docs/arch/CLIENT-OBLIGATIONS.md` → Common + "live-mini-server" + "live-mini-client" |
+| **Definition of done** | `../c123-server/docs/arch/CLIENT-OBLIGATIONS.md` → Common + "live-mini-server" + "live-mini-client" |
 | **Architecture: server and client parts, credentials, the event's state** | `docs/ARCHITECTURE.md` |
 | **Tests, guards, the two local checks** | `docs/TESTING.md` |
-| **Runbook** (staging URL, Railway access, smoke tests, events, keys and bridges on the new line, troubleshooting) | `docs/RUNBOOK.md` |
+| **Runbook** (deploy to production, smoke tests, events, keys and bridges, troubleshooting) | `docs/RUNBOOK.md` |
 | **Post-mortems / lessons** | `DEVLOG.md` |
-| **C123 protocol (XML, TCP)** | `../c123-protocol-docs/` |
+| **C123 protocol (XML, TCP)** | the private c123-protocol-docs repository; not needed to build or test |
 | **c123-server (data source)** | `../c123-server/` |
 | **Design system** | [rvp-design-system](https://github.com/CzechCanoe/rvp-design-system/) |
-| **History of the legacy line** | `specs/` (features 001-010), `docs/data-model.md`, `docs/api/client-api.md`: read-only, not the new line |
+| **History of the legacy line** | `docs/data-model.md`, `docs/api/client-api.md`: read-only, not the current line; the old specifications are in the tag `legacy-2026` (`specs/`) |
 
 ---
 
@@ -72,7 +71,7 @@ CONTRACTS §8: the bridge pushes one resource at a time (§8.3) with the event's
 1. **Design system only** — Frontend must strictly use `@czechcanoe/rvp-design-system`. No inline styles or local overrides.
 2. **Events through live's own API** (§8.1): the master credential for everything about events and keys (the page `#/admin`, or `curl`), the event's key for its name, details, state and image. The venue's bridge sends race data only. Organiser corrections (CONTRACTS §8.5) are an authenticated API on live-mini itself, accepted whether or not the bridge is online.
 3. **Mobile-first** — Frontend optimized for spectators on phones at the venue.
-4. **Local installs need a token** — `@opencanoetiming/*` and `@czechcanoe/*` packages come from GitHub Packages. Run `gh auth refresh -s read:packages` once, then `NODE_AUTH_TOKEN=$(gh auth token) npm ci`. CI uses the repository secret `NODE_AUTH_TOKEN`.
+4. **Local installs need a token** — `@opencanoetiming/*` and `@czechcanoe/*` packages come from GitHub Packages. Set `NODE_AUTH_TOKEN` to a classic token with `read:packages` (see `.npmrc.example`); with the GitHub CLI, run `gh auth refresh -s read:packages` once, then `NODE_AUTH_TOKEN=$(gh auth token) npm ci`. CI uses the repository secret `NODE_AUTH_TOKEN`.
 5. **A comment or a test name says why, in words** — a ruling (R-nn) or a section of `docs/arch` may be named where it is the reason, beside the words; never an issue number, a pull request number or a review round. Issue numbers belong in commit messages and pull request bodies.
 
 ---
@@ -118,7 +117,7 @@ npm run check:live -- --onsite http://127.0.0.1:<onsite port> --live http://127.
 
 The recipe passes `--player`: the wait then also requires the player to report the end of the recording. Without it the script waits for quiet only. An on-site server with no classes fails the run.
 
-Exit 0: no difference; 1: differences printed; 2: usage or an unreachable address. A difference is never waived in the script; it compares by the contract's rules: nullable bare Phase fields (CONTRACTS 8.3: on-site non-`known` equals live `unavailable`/`not-applicable`), courses whose gates are known (2.12), each compared whole with `layout`, `slots` and `captions` (8.3: an on-site value that is not `known` equals live `not-yet`, since the bridge leaves it out), each Entry whole (`displayName`, `club`, `nation`, `eventBib`, `members`; the three nullable ones as a Phase's), no `asOf` of a Standing. While it waits it compares the order of the on-course set every second, at a moment the on-site set is steady and the bridge has nothing pending; with `--player` at least one such sample with two or more riders on course is required, so start it while the replay runs (step 3 right after step 2). Run it with a c123-server that pushes a Course's layout (c123-server#496 or later); an older one fails on the Course compare. The quiet signal is the live service's `asOfSeq` (the on-site one never rests: its heartbeat takes a sequence number every 10 s of its clock).
+Exit 0: no difference; 1: differences printed; 2: usage or an unreachable address. A difference is never waived in the script; it compares by the contract's rules: nullable bare Phase fields (CONTRACTS 8.3: on-site non-`known` equals live `unavailable`/`not-applicable`), courses whose gates are known (2.12), each compared whole with `layout`, `slots` and `captions` (8.3: an on-site value that is not `known` equals live `not-yet`, since the bridge leaves it out), each Entry whole (`displayName`, `club`, `nation`, `eventBib`, `members`; the three nullable ones as a Phase's), no `asOf` of a Standing. While it waits it compares the order of the on-course set every second, at a moment the on-site set is steady and the bridge has nothing pending; with `--player` at least one such sample with two or more riders on course is required, so start it while the replay runs (step 3 right after step 2). Run it with c123-server 2.x, which pushes a Course's layout; an older one fails on the Course compare. The quiet signal is the live service's `asOfSeq` (the on-site one never rests: its heartbeat takes a sequence number every 10 s of its clock).
 
 ### Check on a recording with the client open (`npm run check:race`)
 
@@ -150,9 +149,7 @@ Flags: `--late` opens the first tab after the replay (must pass too); `--self-te
 
 ### Railway access
 
-Railway CLI + MCP server (`@railway/mcp-server`) are wired up via `.mcp.json` (project-scoped, committed). Auth is shared with the local Railway CLI — run `railway login --browserless` once per machine to enable both.
-
-`railway link` should point at the env you're debugging — typically `staging`. Switch with `railway environment <name>`. From the MCP server you can read logs and variables for either env without changing the link (tools take an env arg).
+The Railway CLI and the MCP server (`@railway/mcp-server`, wired up in the committed `.mcp.json`) use your own Railway login: `railway login` once per machine. `railway link` should point at the environment you are debugging, typically `staging`; switch with `railway environment <name>`. Access, tokens and operations: `docs/RUNBOOK.md`.
 
 ---
 
@@ -197,8 +194,8 @@ Before any code, post an analysis comment to the issue:
 | Branch | Role | Deploys to | Rules |
 |---|---|---|---|
 | `main` | Clean trunk, source of truth | — | Only via merged PR. Linear history preferred. |
-| `staging` | WIP / experimental | Railway `staging` env | Free-for-all, force-push OK. Disposable — anything valuable must land in `main` via PR. |
-| `production` | Release | Railway `production` env | Fast-forward from `main` only. |
+| `staging` | Hosted check of a `main` commit | Railway `staging` env | Never force-pushed: bring it to `main` by a merge (`docs/RUNBOOK.md`, "Hosted check of the new line on staging"). Anything valuable lands in `main` via PR. |
+| `production` | Release | Railway `production` env | Fast-forward from `main` only; the first deploy of 1.x onto a legacy database has its own steps (`docs/RUNBOOK.md`, "Deploy to production"). |
 
 **Feature branches** (created from `main`):
 
@@ -207,9 +204,7 @@ Before any code, post an analysis comment to the issue:
 | Feature | `feat/{N}-{slug}` | `feat/103-category-status` |
 | Bug | `fix-{N}-{slug}` | `fix-99-ws-reconnect` |
 
-To test something on the live staging URL before opening a PR: push the feature branch to `staging` (`git push -f origin HEAD:staging`). Don't push WIP to `main`.
-
-When the Railway service is switched to `main` as the rebuild's dev host (its own issue), update this table and `docs/RUNBOOK.md` in the same PR.
+To test something on the hosted staging URL, bring `staging` to a `main` commit as the runbook describes. Don't push WIP to `main`.
 
 ---
 
@@ -257,15 +252,13 @@ This project uses **Release Please** (commit-based) for automatic versioning of 
 
 | Commit type | Bump | Shown in CHANGELOG |
 |---|---|---|
-| `feat:` / `feat(client):` / `feat(server):` | **minor** (see 0.x note) | ✓ Features |
+| `feat:` / `feat(client):` / `feat(server):` | **minor** | ✓ Features |
 | `fix:` / `perf:` | **patch** | ✓ Bug Fixes / Performance |
-| `feat!:` or `BREAKING CHANGE:` | **minor** (see 0.x note) | ✓ Features |
+| `feat!:` or `BREAKING CHANGE:` | **major** | ✓ Features |
 | `revert:` | none | ✓ Reverts |
 | `docs:` | none | hidden |
 | `chore:` / `ci:` / `test:` / `style:` / `refactor:` / `build:` | **none** | hidden |
 | `chore(deps):` / `chore(deps-dev):` (dependabot) | **none** | hidden |
-
-**0.x series note:** Project is configured with `bump-minor-pre-major: true`. While in 0.x, `feat!:` bumps **minor** instead of major so breaking changes don't accidentally promote to 1.0.0. See "Graduating to 1.0.0" below.
 
 ### Rules for agents preparing PRs
 
@@ -276,11 +269,3 @@ This project uses **Release Please** (commit-based) for automatic versioning of 
 5. **PR title should keep the commit prefix** (squash merges — ensure the final merged commit stays conventional).
 6. **Never commit skill state** — `.superpowers/` and `.claude/` are already in `.gitignore`. Still prefer `git add <file>` over `git add -A`.
 7. **Contract types come from `@opencanoetiming/c123-contract`** (pinned in both packages); nothing restates the contract, and nothing is imported from another repository (CLIENT-OBLIGATIONS, Common; `repoGuards.test.ts` in each package).
-
-### Graduating to 1.0.0
-
-1.0.0 is minted only on the commit that closes milestone M6 Release 1.0 (maintainer decision), with this footer:
-
-```
-Release-As: 1.0.0
-```
