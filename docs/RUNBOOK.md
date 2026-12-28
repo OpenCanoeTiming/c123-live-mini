@@ -37,7 +37,7 @@ This was tried on a scratch database with the legacy build (tag `legacy-2026`) a
 - `NODE_AUTH_TOKEN`: valid at build time, or the build stops with `401` at `npm ci` (that changes nothing in the database).
 - Already set for the legacy line and kept: `NODE_ENV=production`, `DATABASE_PATH=/data/live-mini.db`, `NPM_CONFIG_INCLUDE=dev,optional`.
 
-**2. Make the copies, while the legacy service still runs, at a time when no race is running.** Writes made after the copies are lost on the way back. Make two, from the file that `DATABASE_PATH` names: one dated and never written to again, and one that the way back runs on (the legacy build writes into the file it runs on). They are made inside the container, so `railway ssh` needs a running service, which is why this comes before the push. The volume needs room for both: free space of at least twice the size of the database with its `-wal` file, and the same again for every further attempt (`railway ssh --service c123-live-mini --environment production -- 'du -sh /data && df -h /data'`). The script uses SQLite's backup function, which is safe while the service runs and yields one complete file (a plain `cp` of `live-mini.db` alone is no backup), and it refuses a target that exists, so no copy is ever overwritten.
+**2. Make the copies, while the legacy service still runs, at a time when no race is running.** Writes made after the copies are lost on the way back. Make two, from the file that `DATABASE_PATH` names: one dated and never written to again, and one that the way back runs on (the legacy build writes into the file it runs on). They are made inside the container, so `railway ssh` needs a running service, which is why this comes before the push; if the service sleeps, wake it first with `curl $URL/health`. The volume needs room for both: free space of at least twice the size of the database with its `-wal` file, and the same again for every further attempt (`railway ssh --service c123-live-mini --environment production -- 'du -sh /data && df -h /data'`). The script uses SQLite's backup function, which is safe while the service runs and yields one complete file (a plain `cp` of `live-mini.db` alone is no backup), and it refuses a target that exists, so no copy is ever overwritten.
 
 ```bash
 SCRIPT=$(cat <<'EOF'
@@ -61,7 +61,7 @@ for T in kept run; do
 done
 ```
 
-Expect `integrity: ok` and the number of events you expect, twice. Write down `/data/backup/<stamp>-run.db`: it is the `DATABASE_PATH` of the way back. `<stamp>-kept.db` is never run on. The copies lie on the same volume, so keep one elsewhere too (the host's volume backup, or a file taken out of the volume): a lost volume takes all of them.
+Expect `integrity: ok` and the number of events you expect, twice. Write down `/data/backup/<stamp>-run.db`: it is the `DATABASE_PATH` of the way back. `<stamp>-kept.db` is never run on. Never clear `/data/backup/` when the volume fills: after a way back the live database is a file in it. The copies lie on the same volume, so keep one elsewhere too (the host's volume backup, or a file taken out of the volume): a lost volume takes all of them.
 
 **3. Choose the commit.** `git fetch origin`, then check that the commit to deploy (the head of `main`, normally the release commit) has a green CI run, that `production` is its ancestor, and write down where `production` points now: this is the way back.
 
@@ -108,7 +108,7 @@ and a `Server listening at ...` line. A later start prints `No pending migration
    git push origin $C:refs/heads/production
    ```
 
-2. Read the deploy log of the failed deployment (`railway logs --latest --deployment --service c123-live-mini --environment production`): it ends with the migration error. Set `DATABASE_PATH=/data/backup/<stamp>-run.db` on `production`, then review and **deploy** the staged change in the Dashboard: a variable change alone starts no deploy. Check in Deployments that the deploy builds the commit pushed in step 1. If it builds the 1.x commit, it would migrate the run copy: remove that deployment before it starts, and deploy the commit of step 1 again. Then check `/health` and the legacy page. The migrated `live-mini.db` and the dated copy stay untouched.
+2. Read the deploy log of the failed deployment (`railway logs --latest --deployment --service c123-live-mini --environment production`): it ends with the migration error. Set `DATABASE_PATH=/data/backup/<stamp>-run.db` on `production`, then review and **deploy** the staged change in the Dashboard: a variable change alone starts no deploy. Check in Deployments that the deploy builds the commit pushed in step 1. If it builds the 1.x commit, it would migrate the run copy: remove that deployment before it starts, and deploy the commit of step 1 again (command palette, "Deploy Latest Commit", on the connected branch). If the 1.x commit has already started on the run copy, that copy is migrated and useless: set `DATABASE_PATH` to the dated copy and deploy (it is then no longer clean, so once the legacy build runs, make a fresh copy of it by step 2), or, if the container runs, to a fresh copy of the dated copy. Then check `/health` and the legacy page. The migrated `live-mini.db` and the dated copy stay untouched. From now on the `Database path:` line of step 5 shows the run copy, not `/data/live-mini.db`.
 3. What the legacy line received between the copies and the push, and everything 1.x received, is not in the copy.
 
 **Going forward again.** `production` is no longer an ancestor of `main`, so the push of step 4 is refused. Before anything else repeat step 2 with a new stamp: it copies the database in use (the run copy, which holds what the legacy line received since), and it cannot overwrite the earlier copies. Keep `DATABASE_PATH` as it is, so that 1.x migrates the run copy; set it to the new `<stamp>-run.db` only for a further way back. Then bring `production` to `main` by a commit with `main`'s tree and both parents, as in "Hosted check of the new line on staging", step 1:
@@ -123,6 +123,46 @@ git push origin $C:refs/heads/production
 From then on `production` is never an ancestor of a later `main`, so every following deploy uses this commit instead of the fast-forward of step 4.
 
 Setting `DATABASE_PATH` before the push of step 4 on the first deploy would start the 1.x build on the copy and migrate that one too.
+
+---
+
+## Smoke test checklist
+
+Copy-paste to verify an environment after any deploy (`URL` is the staging or the production address from the table above):
+
+```bash
+URL="https://c123-live-mini-staging.up.railway.app"
+
+# 1. Health
+curl -sS -w "\nHTTP %{http_code}\n" "$URL/health"
+# expect: {"status":"ok"} + HTTP 200
+
+# 2. SPA shell (browser-like)
+curl -sS -H 'Accept: text/html' -I "$URL/" | grep -iE "HTTP|cache-control|content-type"
+# expect: HTTP 200, content-type text/html, cache-control: no-store, max-age=0
+
+# 3. SPA client-side route fallback
+curl -sS -H 'Accept: text/html' -I "$URL/events/live-mini" | grep -i "HTTP"
+# expect: HTTP 200
+
+# 4. Public calendar
+curl -sS -w "\nHTTP %{http_code}\n" "$URL/public/events"
+# expect: {"asOfSeq":…,"events":[…],"nextCursor":…} + HTTP 200
+
+# 5. Unknown API route → JSON 404
+curl -sS -w "\nHTTP %{http_code}\n" "$URL/public/nonexistent"
+# expect: a JSON error body + HTTP 404
+
+# 6. Stale asset fallback guard: a request that does not accept HTML gets JSON, never the page
+curl -sS -H 'Accept: */*' -w "\nHTTP %{http_code}\n" "$URL/assets/index-STALE123.js"
+# expect: JSON 404, NOT HTML
+
+# 7. Master credential enforcement
+curl -sS -X POST -H "Content-Type: application/json" \
+  -d '{"organiserName":"Test","name":"Test"}' \
+  -w "\nHTTP %{http_code}\n" "$URL/admin/v1/events"
+# expect: {"error":{"code":"unauthorized",…}} + HTTP 401 (no X-Master-Key header)
+```
 
 ---
 
@@ -210,13 +250,13 @@ The volume is mounted at `/data`. The database is `live-mini.db`, in WAL mode: w
 
 **Size and file listing:**
 ```bash
-railway ssh --service c123-live-mini --environment staging -- 'du -sh /data && ls -lah /data/'
+railway ssh --service c123-live-mini --environment staging -- 'du -sh /data && ls -lah /data/ /data/backup/'
 ```
 
 **SQLite schema / row counts / per-table disk usage** via better-sqlite3 in the container (the sqlite3 CLI is not installed in the Nixpacks image):
 ```bash
 SCRIPT=$(cat <<'EOF'
-const db = require('better-sqlite3')('/data/live-mini.db', { readonly: true });
+const db = require('better-sqlite3')(process.env.DATABASE_PATH || '/data/live-mini.db', { readonly: true });
 const tables = db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name").all();
 console.log('=== Tables ===');
 let total = 0;
