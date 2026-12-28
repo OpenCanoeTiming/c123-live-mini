@@ -33,7 +33,7 @@ This was tried on a scratch database with the legacy build (tag `legacy-2026`) a
 
 **1. Variables on `production`** (Railway dashboard, service variables):
 
-- `MASTER_PASSWORDS`: set, mandatory. The server migrates **first** and checks afterwards, so a start without it migrates the database and then exits with `[FATAL] NODE_ENV=production requires MASTER_PASSWORDS to be set.`: the database is past the point of return and the service is down. Generate one with `openssl rand -base64 24`; several are separated by commas.
+- `MASTER_PASSWORDS`: set, mandatory, and **deployed**: Railway stages a variable change until you review and deploy it in the Dashboard, so a value typed in but not deployed is not set. Deploy it before the push of step 4. The server migrates **first** and checks afterwards, so a start without it migrates the database and then exits with `[FATAL] NODE_ENV=production requires MASTER_PASSWORDS to be set.`: the database is past the point of return and the service is down. Generate one with `openssl rand -base64 24`; several are separated by commas.
 - `NODE_AUTH_TOKEN`: valid at build time, or the build stops with `401` at `npm ci` (that changes nothing in the database).
 - Already set for the legacy line and kept: `NODE_ENV=production`, `DATABASE_PATH=/data/live-mini.db`, `NPM_CONFIG_INCLUDE=dev,optional`.
 
@@ -71,7 +71,7 @@ git push origin origin/main:refs/heads/production
 
 Railway builds and deploys it once CI is green.
 
-**5. Watch the deploy** (Dashboard → Deployments → View Logs, or `railway logs --service c123-live-mini --environment production`). The build log has no `401` at `npm ci`. The deploy log reads:
+**5. Watch the deploy** (Dashboard → Deployments → View Logs, or `railway logs --latest --service c123-live-mini --environment production`, which reads the newest deployment, not the last successful one). The build log (Dashboard, or `railway logs <id> --build`) has no `401` at `npm ci`. The deploy log reads:
 
 ```text
 Running migrations...
@@ -101,8 +101,9 @@ and a `Server listening at ...` line. A later start prints `No pending migration
    git push origin $C:refs/heads/production
    ```
 
-2. When the deploy has failed with the migration error, set `DATABASE_PATH=/data/backup-legacy/live-mini.db` on `production`. Railway redeploys the legacy build on the copy; the migrated database stays untouched beside it. Check `/health` and the legacy page.
+2. When the deploy has failed with the migration error, make a second copy of the backup, so that the backup itself stays clean (the legacy build writes into the file it runs on): `railway ssh --service c123-live-mini --environment production -- 'cp /data/backup-legacy/live-mini.db /data/backup-legacy/live-mini-run.db'`. Set `DATABASE_PATH=/data/backup-legacy/live-mini-run.db` on `production`, then review and **deploy** the staged change in the Dashboard: a variable change alone does not start a deploy. Check in Deployments that the deploy builds the commit you pushed in step 1, not an older one. Then check `/health` and the legacy page. The migrated database stays untouched beside the copies.
 3. What the legacy line received between the copy and the push, and everything 1.x received, is not in the copy.
+4. After the way back `production` is no longer an ancestor of `main`, so the next 1.x deploy is not the fast-forward of step 4 above; it needs a merge of `main` into `production`.
 
 Setting `DATABASE_PATH` before step 1 would start the 1.x build on the copy and migrate that one too.
 
@@ -224,7 +225,7 @@ To operate the service you need an account on the Railway project, or a token fo
 
 **Dashboard:** Project → service `c123-live-mini` → Deployments → the active deployment → View Logs (live stream, severity filter).
 
-**CLI:** `railway logs --service c123-live-mini --environment staging` reads the deploy log; `railway logs --deployment <id>` a given deployment, build log included (ids are in the Dashboard's Deployments list). `railway ssh --service c123-live-mini --environment staging` opens a shell in the container.
+**CLI:** `railway logs --latest --service c123-live-mini --environment staging` reads the deploy log of the newest deployment (without `--latest` it is the last successful one); `railway logs <id> --build` reads the build log of a given deployment (ids are in the Dashboard's Deployments list). `railway ssh --service c123-live-mini --environment staging` opens a shell in the container.
 
 ### Inspecting the `/data` volume (SQLite DB)
 
@@ -271,7 +272,7 @@ Or push an empty commit to the branch the environment watches (`staging` for sta
 
 ### Inspecting and updating variables
 
-In the Dashboard: Project → service → Variables, select the environment. A change redeploys the service. The values of tokens and passwords are shown in clear: do not paste a screenshot or a listing anywhere public. A build-time variable (`NODE_AUTH_TOKEN`, `VITE_*`) is read by the next build, not by a restart.
+In the Dashboard: Project → service → Variables, select the environment. A change is staged: review and deploy it in the Dashboard for it to apply. The values of tokens and passwords are shown in clear: do not paste a screenshot or a listing anywhere public. A build-time variable (`NODE_AUTH_TOKEN`, `VITE_*`) is read by the next build, not by a restart.
 
 ---
 
@@ -337,7 +338,7 @@ The refill (300 a second) is a third of what the service serves, so one address 
 curl -4 -s -o /dev/null https://c123-live-mini.up.railway.app/public/events
 ```
 
-Then read the deployment log (`railway logs --service c123-live-mini --environment production`, or the Dashboard's View Logs) and find the request line of that call: `incoming request` with `"url":"/public/events"` and `"remoteAddress":"<address>"`. The check passes when `remoteAddress` is your own public address. If it is an address inside the host's network (a private `10.`, `100.64.` or `172.16-31.` address) or the same for requests from different machines, the service sees the proxy, not the visitor: `TRUST_PROXY_HOPS` does not match what is in front of the service, and the limits are shared by everyone.
+Then read the deployment log (`railway logs --latest --service c123-live-mini --environment production`, or the Dashboard's View Logs) and find the request line of that call: `incoming request` with `"url":"/public/events"` and `"remoteAddress":"<address>"`. The check passes when `remoteAddress` is your own public address. If it is an address inside the host's network (a private `10.`, `100.64.` or `172.16-31.` address) or the same for requests from different machines, the service sees the proxy, not the visitor: `TRUST_PROXY_HOPS` does not match what is in front of the service, and the limits are shared by everyone.
 
 **The largest `Retry-After` the service sends.** A refused public read answers `Retry-After: 1`; a stream over a cap answers `10`. The client waits a `Retry-After` up to 60 s on the handshake and 5 min on the calendar re-read, so both caps are above anything the service sends; a larger value here (a refill below one read a second, or a longer stream wait) must come with raising those caps in `packages/client`. A test keeps the service's values below them.
 
@@ -453,10 +454,10 @@ Full story: [DEVLOG 2026-04-10](../DEVLOG.md).
 
 Pull the full build log with the CLI (the Dashboard sometimes truncates):
 ```bash
-railway logs --deployment <id>
+railway logs <id> --build
 ```
 
-If the build phase is clean and the healthcheck times out, the server is probably crashing at start. Read the deploy log of the failed deployment (Dashboard → Deployments, or `railway logs --service c123-live-mini --environment <env>`).
+If the build phase is clean and the healthcheck times out, the server is probably crashing at start. Read the deploy log of the failed deployment (Dashboard → Deployments, or `railway logs --latest --service c123-live-mini --environment <env>`).
 
 Most common crashes:
 - `[FATAL] NODE_ENV=production requires MASTER_PASSWORDS` → env var missing / misspelled (the migrations have already run by then)
