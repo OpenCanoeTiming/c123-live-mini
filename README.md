@@ -112,4 +112,6 @@ The live site is a light public view for spectators of canoe slalom. Kayak Cross
 
 ## License
 
-[MIT](LICENSE)
+live-mini is [MIT](LICENSE). The design system it bundles (`@czechcanoe/rvp-design-system`) is MIT from 2.4.2. Its fonts (Barlow Semi Condensed, IBM Plex Sans, IBM Plex Mono) are under the SIL Open Font License 1.1. The logo of the Czech canoe union is covered by neither licence.
+
+The licence texts of what the built client bundles are in [THIRD-PARTY-NOTICES.md](packages/client/public/THIRD-PARTY-NOTICES.md), which the build serves at `/THIRD-PARTY-NOTICES.md`. The design system is read from GitHub Packages, which needs a token (`NODE_AUTH_TOKEN`) even for a public package.
