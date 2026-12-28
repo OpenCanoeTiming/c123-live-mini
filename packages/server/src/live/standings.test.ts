@@ -231,6 +231,18 @@ describe('standings: whole-class entries (§5 steps 2, 3)', () => {
     expect(byKey(s, `phase:${BR1}/all`)?.entries[1]).toMatchObject({ bib: '2', result: null, behindSeconds: null, rank: 2 })
   })
 
+  it('shows a second run that has not started (outcome not yet known) as pending, not null, as the on-site server does', () => {
+    const s = assembleStandings(
+      {
+        phase: phase(BR2, { pair: second(BR1) }),
+        attempts: [row(BR2, { bib: '1', placement: { rank: 1, order: 1 }, pairTotal: 80, status: 'not-started' })],
+      },
+      NOW,
+    )
+    expect(byKey(s, `pair:${BR2}/all`)?.entries[0]).toMatchObject({ result: { kind: 'pending' } })
+    expect(byKey(s, `phase:${BR2}/all`)?.entries[0]).toMatchObject({ result: { kind: 'pending' } })
+  })
+
   it('shows a second run pending or on course as pending, with the combined total in the pair standing', () => {
     const s = assembleStandings(
       {

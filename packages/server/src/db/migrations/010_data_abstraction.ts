@@ -7,7 +7,7 @@
  *
  * Also backfills existing data and transforms gates to self-describing format.
  *
- * Reference: specs/006-client-api/data-model.md
+ * Reference: specs/006-client-api/data-model.md at tag legacy-2026
  */
 
 import type { Kysely } from 'kysely';

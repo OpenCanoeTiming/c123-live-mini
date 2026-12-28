@@ -85,10 +85,13 @@ function isUntimed(a: Attempt): boolean {
   return a.outcome.state === 'unavailable' && a.outcome.reason === 'not-applicable'
 }
 
-/** `{ kind: 'pending' }` while pending or running, the outcome when it is a result, else null (§2.7). */
+/**
+ * `{ kind: 'pending' }` while pending, running or not yet known, the outcome when it is a result,
+ * null only for an untimed row (outcome unavailable, §2.7, §5 step 2).
+ */
 function result(a: Attempt): Outcome | null {
   const outcome = value(a.outcome)
-  if (outcome === undefined) return null
+  if (outcome === undefined) return a.outcome.state === 'unavailable' ? null : { kind: 'pending' }
   return outcome.kind === 'pending' || outcome.kind === 'running' ? { kind: 'pending' } : outcome
 }
 

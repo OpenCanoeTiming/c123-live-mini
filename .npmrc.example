@@ -1,37 +1,40 @@
-# GitHub Packages authentication for @czechcanoe/rvp-design-system
+# GitHub Packages authentication
 #
-# The committed .npmrc at the repo root declares the scope registry and
-# references `NODE_AUTH_TOKEN` via variable expansion. You need to provide
-# the token in your shell environment — do NOT put a literal token in this
-# file or in the committed .npmrc.
+# `@opencanoetiming/c123-contract` and `@czechcanoe/rvp-design-system` are
+# installed from GitHub Packages. The committed `.npmrc` declares both scope
+# registries and reads the token from the environment variable
+# `NODE_AUTH_TOKEN`. Put the token in your shell environment; never write a
+# literal token into this file or into the committed `.npmrc`.
 #
 # How to get a token:
-#   1. GitHub → Settings → Developer settings → Personal access tokens
-#   2. Create a "classic" token with scope `read:packages`
-#      (or a fine-grained token with Packages: Read)
-#   3. If your organization enforces SSO, click "Configure SSO" on the token
-#      and authorize it for the `CzechCanoe` organization.
+#   1. GitHub -> Settings -> Developer settings -> Personal access tokens
+#      -> Tokens (classic)
+#   2. Create a classic token with the scope `read:packages`. GitHub Packages
+#      does not accept fine-grained tokens. The account must be able to read
+#      both packages.
+#   3. If your organisation enforces SSO, click "Configure SSO" on the token
+#      and authorise it for the `CzechCanoe` and `OpenCanoeTiming`
+#      organisations.
+#   With the GitHub CLI, `gh auth refresh -s read:packages` once, then
+#   `gh auth token` prints a token that works the same way.
 #
 # How to use the token:
 #
-#   Option A — ad-hoc shell export (per session):
-#     bash/zsh:   export NODE_AUTH_TOKEN=ghp_yourTokenHere
-#     PowerShell: $env:NODE_AUTH_TOKEN = "ghp_yourTokenHere"
-#     cmd.exe:    set NODE_AUTH_TOKEN=ghp_yourTokenHere
+#   bash/zsh:   export NODE_AUTH_TOKEN=<token>      (add it to your shell
+#               profile to keep it between sessions)
+#   PowerShell: $env:NODE_AUTH_TOKEN = "<token>"
+#   cmd.exe:    set NODE_AUTH_TOKEN=<token>
 #
-#   Option B — persist in your user-level ~/.npmrc (recommended):
-#     Add the line (replace token):
-#       //npm.pkg.github.com/:_authToken=ghp_yourTokenHere
-#     Then npm ci will pick it up without any shell environment.
-#     On Windows the file lives at %USERPROFILE%\.npmrc
+# A token in the user-level `~/.npmrc` is not enough: the committed `.npmrc`
+# sets the token from `NODE_AUTH_TOKEN`, and with that variable unset
+# `npm ci` fails with 401.
 #
-# CI/CD and Railway builds:
-#   - GitHub Actions: add the token as a repository secret named
-#     `NODE_AUTH_TOKEN` (Settings → Secrets and variables → Actions).
-#   - Railway: add `NODE_AUTH_TOKEN` as a project variable, marked for the
-#     build phase.
+# CI and Railway builds:
+#   - GitHub Actions: a repository secret named `NODE_AUTH_TOKEN`
+#     (Settings -> Secrets and variables -> Actions).
+#   - Railway: a service variable `NODE_AUTH_TOKEN`, available at build time.
 #
 # Verification:
-#   After setting the token, running `npm ci` at the repo root should pull
-#   `@czechcanoe/rvp-design-system` successfully. If you get an opaque 401,
-#   the token is missing or does not have SSO authorization.
+#   `npm ci` at the repository root installs both packages. An opaque 401
+#   means the variable is unset, the token lacks `read:packages`, or SSO is
+#   not authorised for it.
