@@ -112,4 +112,4 @@ The live site is a light public view for spectators of canoe slalom. Kayak Cross
 
 ## License
 
-MIT, as declared in `package.json`.
+[MIT](LICENSE)
