@@ -37,7 +37,7 @@ This was tried on a scratch database with the legacy build (tag `legacy-2026`) a
 - `NODE_AUTH_TOKEN`: valid at build time, or the build stops with `401` at `npm ci` (that changes nothing in the database).
 - Already set for the legacy line and kept: `NODE_ENV=production`, `DATABASE_PATH=/data/live-mini.db`, `NPM_CONFIG_INCLUDE=dev,optional`.
 
-**2. Make the copies, while the legacy service still runs, at a time when no race is running.** Writes made after the copies are lost on the way back. Make two, from the file that `DATABASE_PATH` names: one dated and never written to again, and one that the way back runs on (the legacy build writes into the file it runs on). They are made inside the container, so `railway ssh` needs a running service, which is why this comes before the push; if the service sleeps, wake it first with `curl $URL/health`. The volume needs room for both: free space of at least twice the size of the database with its `-wal` file, and the same again for every further attempt (`railway ssh --service c123-live-mini --environment production -- 'du -sh /data && df -h /data'`). The script uses SQLite's backup function, which is safe while the service runs and yields one complete file (a plain `cp` of `live-mini.db` alone is no backup), and it refuses a target that exists, so no copy is ever overwritten.
+**2. Make the copies, while the legacy service still runs, at a time when no race is running.** Writes made after the copies are lost on the way back. Make two, from the file that `DATABASE_PATH` names: one dated and never written to again, and one that the way back runs on (the legacy build writes into the file it runs on). They are made inside the container, so `railway ssh` needs a running service, which is why this comes before the push; if the service sleeps, wake it first with `curl https://c123-live-mini.up.railway.app/health`. The volume needs room for both: free space of at least twice the size of the database with its `-wal` file, and the same again for every further attempt (`railway ssh --service c123-live-mini --environment production -- 'du -sh /data && df -h /data'`). The script uses SQLite's backup function, which is safe while the service runs and yields one complete file (a plain `cp` of `live-mini.db` alone is no backup), and it refuses a target that exists, so no copy is ever overwritten.
 
 ```bash
 SCRIPT=$(cat <<'EOF'
@@ -63,14 +63,15 @@ done
 
 Expect `integrity: ok` and the number of events you expect, twice. Write down `/data/backup/<stamp>-run.db`: it is the `DATABASE_PATH` of the way back. `<stamp>-kept.db` is never run on. Never clear `/data/backup/` when the volume fills: after a way back the live database is a file in it. The copies lie on the same volume, so keep one elsewhere too (the host's volume backup, or a file taken out of the volume): a lost volume takes all of them.
 
-**3. Choose the commit.** `git fetch origin`, then check that the commit to deploy (the head of `main`, normally the release commit) has a green CI run, that `production` is its ancestor, and write down where `production` points now: this is the way back.
+**3. Choose the commit.** `git fetch origin`, then check that the commit to deploy (the head of `main`, normally the release commit) has a green CI run, that `production` is its ancestor, and keep where `production` points now in `OLD`: this is the way back (a new shell needs it set again).
 
 ```bash
 git merge-base --is-ancestor origin/production origin/main && echo "fast-forward"
-git rev-parse origin/production      # note it
+OLD=$(git rev-parse origin/production)
+echo "${OLD:?}"                      # note it
 ```
 
-**4. Push.** A fast-forward only; git refuses anything else without `--force`, and no force is needed:
+**4. Push.** A fast-forward only; git refuses anything else without `--force`, and no force is needed. `production` has a ruleset on GitHub, so the push needs an account that may bypass it:
 
 ```bash
 git push origin origin/main:refs/heads/production
@@ -96,20 +97,20 @@ Master passwords configured: <number of passwords>
 
 and a `Server listening at ...` line. A later start prints `No pending migrations`. The line `Production mode: client dist directory not found; SPA static hosting disabled` must not appear: it means the page was not built, the service answers its API but the page answers 404.
 
-**6. Smoke test** with `URL=https://c123-live-mini.up.railway.app` (see "Smoke test checklist"). On a database that the legacy line wrote, `/public/events` answers `{"asOfSeq":0,"events":[],"nextCursor":null}`, `GET /api/v1/events` answers `404` (the legacy routes are gone), and `GET /admin/v1/events` with a master credential answers `200 {"events":[]}`. Then create the first event ("Running the new line") and open `$URL/#/admin`.
+**6. Smoke test.** Set `URL=https://c123-live-mini.up.railway.app` first (see "Smoke test checklist"). On a database that the legacy line wrote, `/public/events` answers `{"asOfSeq":0,"events":[],"nextCursor":null}`, `GET /api/v1/events` answers `404` (the legacy routes are gone), and `GET /admin/v1/events` with a master credential answers `200 {"events":[]}`. Then create the first event ("Running the new line") and open `$URL/#/admin`.
 
 **The way back.** Only with the copies of step 2. The legacy build fails once on the migrated database; that is expected.
 
-1. Put the `production` branch back on the legacy build without a force push: a new commit with the old tree on top of the current branch. `OLD` is the commit noted in step 3.
+1. Put the `production` branch back on the legacy build without a force push: a new commit with the old tree on top of the current branch. `OLD` is the commit noted in step 3. `${C:?}` and `${OLD:?}` stop the push when a variable is empty: with an empty `C` the push would delete the branch.
 
    ```bash
    git fetch origin
-   C=$(git commit-tree "$OLD^{tree}" -p origin/production -m "revert: back to the legacy build")
-   git push origin $C:refs/heads/production
+   C=$(git commit-tree "${OLD:?}^{tree}" -p origin/production -m "revert: back to the legacy build")
+   git push origin "${C:?}:refs/heads/production"
    ```
 
-2. Read the deploy log of the failed deployment (`railway logs --latest --deployment --service c123-live-mini --environment production`): it ends with the migration error. Set `DATABASE_PATH=/data/backup/<stamp>-run.db` on `production`, then review and **deploy** the staged change in the Dashboard: a variable change alone starts no deploy. Check in Deployments that the deploy builds the commit pushed in step 1. If it builds the 1.x commit, it would migrate the run copy: remove that deployment before it starts, and deploy the commit of step 1 again (command palette, "Deploy Latest Commit", on the connected branch). If the 1.x commit has already started on the run copy, that copy is migrated and useless: set `DATABASE_PATH` to the dated copy and deploy (it is then no longer clean, so once the legacy build runs, make a fresh copy of it by step 2), or, if the container runs, to a fresh copy of the dated copy. Then check `/health` and the legacy page. The migrated `live-mini.db` and the dated copy stay untouched. From now on the `Database path:` line of step 5 shows the run copy, not `/data/live-mini.db`.
-3. What the legacy line received between the copies and the push, and everything 1.x received, is not in the copy.
+2. Read the deploy log of the failed deployment (`railway logs --latest --deployment --service c123-live-mini --environment production`): it ends with the migration error. Set `DATABASE_PATH=/data/backup/<stamp>-run.db` on `production`, then review and **deploy** the staged change in the Dashboard: a variable change alone starts no deploy. Check in Deployments that the deploy builds the commit pushed in step 1. If it builds the 1.x commit, it would migrate the run copy: remove that deployment before it starts, and deploy the commit of step 1 again (command palette, "Deploy Latest Commit", on the connected branch), and check in Deployments again which commit it builds. If the 1.x commit has already started on the run copy, that copy is migrated and useless: set `DATABASE_PATH` to the dated copy and deploy (it is then no longer clean, so once the legacy build runs, make a fresh copy of it by step 2). Then check `/health` and the legacy page. The migrated `live-mini.db` and the dated copy stay untouched. From now on the `Database path:` line of step 5 shows the run copy, not `/data/live-mini.db`.
+3. What the legacy line received between the copies and the push, and everything 1.x received, is not in the copy: events and keys created on 1.x before the way back have to be created again.
 
 **Going forward again.** `production` is no longer an ancestor of `main`, so the push of step 4 is refused. Before anything else repeat step 2 with a new stamp: it copies the database in use (the run copy, which holds what the legacy line received since), and it cannot overwrite the earlier copies. Keep `DATABASE_PATH` as it is, so that 1.x migrates the run copy; set it to the new `<stamp>-run.db` only for a further way back. Then bring `production` to `main` by a commit with `main`'s tree and both parents, as in "Hosted check of the new line on staging", step 1:
 
@@ -117,7 +118,7 @@ and a `Server listening at ...` line. A later start prints `No pending migration
 git fetch origin
 C=$(git commit-tree 'origin/main^{tree}' -p origin/production -p origin/main -m "chore: bring production to main")
 git diff --stat $C origin/main   # prints nothing: the commit has main's tree
-git push origin $C:refs/heads/production
+git push origin "${C:?}:refs/heads/production"
 ```
 
 From then on `production` is never an ancestor of a later `main`, so every following deploy uses this commit instead of the fast-forward of step 4.
@@ -176,7 +177,7 @@ How the current `main` gets onto `staging`, how an event is created there and ho
 git fetch origin
 C=$(git commit-tree 'origin/main^{tree}' -p origin/staging -p origin/main -m "chore: bring staging to main")
 git diff --stat $C origin/main   # prints nothing: the merge has main's tree
-git push origin $C:refs/heads/staging
+git push origin "${C:?}:refs/heads/staging"
 ```
 
 Only a `main` commit whose CI run is green (no CI runs on `staging`, see "Environments"). Railway deploys the push by itself. Watch it read-only: the build log has no `401`/`403` at `npm ci` (the project variable `NODE_AUTH_TOKEN` reads `@opencanoetiming` and `@czechcanoe`), the deploy log lists the migrations it applied and `Server listening`, and `/health` answers 200. The legacy tables stay in the database untouched; nothing reads them.
@@ -250,7 +251,7 @@ The volume is mounted at `/data`. The database is `live-mini.db`, in WAL mode: w
 
 **Size and file listing:**
 ```bash
-railway ssh --service c123-live-mini --environment staging -- 'du -sh /data && ls -lah /data/ /data/backup/'
+railway ssh --service c123-live-mini --environment staging -- 'du -sh /data && ls -lah /data/; ls -lah /data/backup/ 2>/dev/null || true'
 ```
 
 **SQLite schema / row counts / per-table disk usage** via better-sqlite3 in the container (the sqlite3 CLI is not installed in the Nixpacks image):

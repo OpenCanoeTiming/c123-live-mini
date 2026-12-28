@@ -12,7 +12,7 @@ C123 Live Mini - minimalistic live results for canoe slalom races timed with Can
 
 ## Read first
 
-- **Design (normative):** c123-server `main`, `docs/arch/` — start at `README.md` (reading order, implementation sequence); then `CONTRACTS.md`, `DECISIONS/ADR-*`, `TEST-ARCHITECTURE.md`. Point to it, never restate it. A default for a case nobody recorded gets no rule; a maintainer ruling is one row in `docs/arch/RULINGS.md`.
+- **Design (normative):** c123-server `main`, `docs/arch/` — start at `README.md` (reading order); then `CONTRACTS.md`, `DECISIONS/ADR-*`, `TEST-ARCHITECTURE.md`. Point to it, never restate it. A default for a case nobody recorded gets no rule; a maintainer ruling is one row in `docs/arch/RULINGS.md`.
 - **Legacy line:** tag `legacy-2026` (live-mini up to 0.13.0); branch `legacy/2026` takes `fix:` commits only. `main` replaced it in place: replaced code is deleted, never kept beside the new.
 - **Releases:** Release Please owns versions (see "Versioning & Releases"). Slalom only; Kayak Cross is not covered.
 - **Work items:** one GitHub issue each, with a PR that closes it.
