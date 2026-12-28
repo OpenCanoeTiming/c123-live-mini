@@ -63,7 +63,7 @@ done
 
 Expect `integrity: ok` and the number of events you expect, twice. Write down `/data/backup/<stamp>-run.db`: it is the `DATABASE_PATH` of the way back. `<stamp>-kept.db` is never run on. Never clear `/data/backup/` when the volume fills: after a way back the live database is a file in it. The copies lie on the same volume, so keep one elsewhere too (the host's volume backup, or a file taken out of the volume): a lost volume takes all of them.
 
-**3. Choose the commit.** `git fetch origin`, then check that the commit to deploy (the head of `main`, normally the release commit) has a green CI run, that `production` is its ancestor, and keep where `production` points now in `OLD`: this is the way back (a new shell needs it set again).
+**3. Choose the commit.** `git fetch origin`, then check that the commit to deploy (the head of `main`, normally the release commit) has a green CI run, that `production` is its ancestor, and keep where `production` points now in `OLD`: this is the way back (in a new shell set it to the noted commit, `OLD=<commit>`; do not run this block again after the push of step 4).
 
 ```bash
 git merge-base --is-ancestor origin/production origin/main && echo "fast-forward"
@@ -117,7 +117,7 @@ and a `Server listening at ...` line. A later start prints `No pending migration
 ```bash
 git fetch origin
 C=$(git commit-tree 'origin/main^{tree}' -p origin/production -p origin/main -m "chore: bring production to main")
-git diff --stat $C origin/main   # prints nothing: the commit has main's tree
+git diff --stat "${C:?}" origin/main   # prints nothing: the commit has main's tree
 git push origin "${C:?}:refs/heads/production"
 ```
 
@@ -176,7 +176,7 @@ How the current `main` gets onto `staging`, how an event is created there and ho
 ```bash
 git fetch origin
 C=$(git commit-tree 'origin/main^{tree}' -p origin/staging -p origin/main -m "chore: bring staging to main")
-git diff --stat $C origin/main   # prints nothing: the merge has main's tree
+git diff --stat "${C:?}" origin/main   # prints nothing: the merge has main's tree
 git push origin "${C:?}:refs/heads/staging"
 ```
 
