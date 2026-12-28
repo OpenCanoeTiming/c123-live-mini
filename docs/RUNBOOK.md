@@ -27,7 +27,7 @@ The first deploy of live-mini 1.x onto a production database that the legacy lin
 
 **What the first start does.** Before anything else, the server applies the migrations the database lacks. A legacy database has 001 to 013; 1.x applies 014 to 019: 014 creates the `live_*` tables, 015 to 019 add columns and the image table to them. The legacy tables (`events`, `results`, ...) keep their data and 1.x never reads them, so events of the legacy line do not appear on the page.
 
-**The legacy build does not start on the migrated database.** It stops at start with `Migration failed: Error: corrupted migrations: previously executed migration 014_live_store is missing`. After the first start of 1.x, redeploying the old version or moving the `production` branch back leaves the service down, whatever the branch holds. The way back is a copy of the database made before the push.
+**The legacy build does not start on the migrated database.** It stops at start with `Migration failed: Error: corrupted migrations: previously executed migration 014_live_store is missing`. After the first start of 1.x, redeploying the old version or moving the `production` branch back leaves the service down, whatever the branch holds. The way back is a copy of the database made before the push (step 2).
 
 This was tried on a scratch database with the legacy build (tag `legacy-2026`) and the 1.x build: the legacy build created it (13 migrations, one event); 1.x applied 014 to 019 and kept the event; the legacy build then failed with the line above. Two more findings from the same run: the database runs in WAL mode, so its newest writes are in `live-mini.db-wal`, and a copy of `live-mini.db` alone held no tables at all; and a copy made with SQLite's backup function while the database was in use passed `integrity_check` and started the legacy build again.
 
@@ -37,24 +37,31 @@ This was tried on a scratch database with the legacy build (tag `legacy-2026`) a
 - `NODE_AUTH_TOKEN`: valid at build time, or the build stops with `401` at `npm ci` (that changes nothing in the database).
 - Already set for the legacy line and kept: `NODE_ENV=production`, `DATABASE_PATH=/data/live-mini.db`, `NPM_CONFIG_INCLUDE=dev,optional`.
 
-**2. Back up the database, at a time when no race is running.** Writes made after the copy are lost on the way back. The volume needs room for a second copy (`railway ssh --service c123-live-mini --environment production -- 'du -sh /data && df -h /data'`). Copy with SQLite itself, which is safe while the service runs and yields one complete file. A plain `cp` of `live-mini.db` alone is not a backup; with the service stopped, a `cp` of all three files `live-mini.db`, `live-mini.db-wal` and `live-mini.db-shm` is.
+**2. Make the copies, while the legacy service still runs, at a time when no race is running.** Writes made after the copies are lost on the way back. Make two, from the file that `DATABASE_PATH` names: one dated and never written to again, and one that the way back runs on (the legacy build writes into the file it runs on). They are made inside the container, so `railway ssh` needs a running service, which is why this comes before the push. The volume needs room for both: free space of at least twice the size of the database with its `-wal` file, and the same again for every further attempt (`railway ssh --service c123-live-mini --environment production -- 'du -sh /data && df -h /data'`). The script uses SQLite's backup function, which is safe while the service runs and yields one complete file (a plain `cp` of `live-mini.db` alone is no backup), and it refuses a target that exists, so no copy is ever overwritten.
 
 ```bash
 SCRIPT=$(cat <<'EOF'
 const D = require('better-sqlite3');
-require('fs').mkdirSync('/data/backup-legacy', { recursive: true });
-const src = new D('/data/live-mini.db', { readonly: true });
-src.backup('/data/backup-legacy/live-mini.db').then(() => {
-  const b = new D('/data/backup-legacy/live-mini.db', { readonly: true });
-  console.log('integrity:', b.pragma('integrity_check', { simple: true }), '| events:', b.prepare('SELECT COUNT(*) AS c FROM events').get().c);
+const fs = require('fs');
+const src = process.env.DATABASE_PATH;
+const dst = process.argv[2];
+if (!src || !dst) { console.error('DATABASE_PATH and a target are needed'); process.exit(2); }
+if (fs.existsSync(dst)) { console.error('refusing, the target exists: ' + dst); process.exit(1); }
+fs.mkdirSync(require('path').dirname(dst), { recursive: true });
+new D(src, { readonly: true }).backup(dst).then(() => {
+  const b = new D(dst, { readonly: true });
+  console.log('integrity:', b.pragma('integrity_check', { simple: true }), '| events:', b.prepare('SELECT COUNT(*) AS c FROM events').get().c, '|', dst);
 });
 EOF
 )
 B64=$(echo "$SCRIPT" | base64 -w0)
-railway ssh --service c123-live-mini --environment production -- "cd /app && echo $B64 | base64 -d | node"
+STAMP=$(date -u +%Y%m%dT%H%M%SZ)
+for T in kept run; do
+  railway ssh --service c123-live-mini --environment production -- "cd /app && echo $B64 | base64 -d | node - /data/backup/$STAMP-$T.db"
+done
 ```
 
-Expect `integrity: ok` and the number of events you expect. The copy lies on the same volume, so keep a second one elsewhere too (the host's volume backup, or the file taken out of the volume): a lost volume takes both.
+Expect `integrity: ok` and the number of events you expect, twice. Write down `/data/backup/<stamp>-run.db`: it is the `DATABASE_PATH` of the way back. `<stamp>-kept.db` is never run on. The copies lie on the same volume, so keep one elsewhere too (the host's volume backup, or a file taken out of the volume): a lost volume takes all of them.
 
 **3. Choose the commit.** `git fetch origin`, then check that the commit to deploy (the head of `main`, normally the release commit) has a green CI run, that `production` is its ancestor, and write down where `production` points now: this is the way back.
 
@@ -71,7 +78,7 @@ git push origin origin/main:refs/heads/production
 
 Railway builds and deploys it once CI is green.
 
-**5. Watch the deploy** (Dashboard → Deployments → View Logs, or `railway logs --latest --service c123-live-mini --environment production`, which reads the newest deployment, not the last successful one). The build log (Dashboard, or `railway logs <id> --build`) has no `401` at `npm ci`. The deploy log reads:
+**5. Watch the deploy** (Dashboard → Deployments → View Logs, or `railway logs --latest --deployment --service c123-live-mini --environment production`). The build log (Dashboard, or `railway logs <id> --build`) has no `401` at `npm ci`. The deploy log reads:
 
 ```text
 Running migrations...
@@ -91,9 +98,9 @@ and a `Server listening at ...` line. A later start prints `No pending migration
 
 **6. Smoke test** with `URL=https://c123-live-mini.up.railway.app` (see "Smoke test checklist"). On a database that the legacy line wrote, `/public/events` answers `{"asOfSeq":0,"events":[],"nextCursor":null}`, `GET /api/v1/events` answers `404` (the legacy routes are gone), and `GET /admin/v1/events` with a master credential answers `200 {"events":[]}`. Then create the first event ("Running the new line") and open `$URL/#/admin`.
 
-**The way back.** Only with the copy of step 2. The legacy build fails once on the migrated database; that is expected.
+**The way back.** Only with the copies of step 2. The legacy build fails once on the migrated database; that is expected.
 
-1. Put the `production` branch back on the legacy build without a force push: a new commit with the old tree on top of the current branch, then push it. `OLD` is the commit noted in step 3.
+1. Put the `production` branch back on the legacy build without a force push: a new commit with the old tree on top of the current branch. `OLD` is the commit noted in step 3.
 
    ```bash
    git fetch origin
@@ -101,51 +108,21 @@ and a `Server listening at ...` line. A later start prints `No pending migration
    git push origin $C:refs/heads/production
    ```
 
-2. When the deploy has failed with the migration error, make a second copy of the backup, so that the backup itself stays clean (the legacy build writes into the file it runs on): `railway ssh --service c123-live-mini --environment production -- 'cp /data/backup-legacy/live-mini.db /data/backup-legacy/live-mini-run.db'`. Set `DATABASE_PATH=/data/backup-legacy/live-mini-run.db` on `production`, then review and **deploy** the staged change in the Dashboard: a variable change alone does not start a deploy. Check in Deployments that the deploy builds the commit you pushed in step 1, not an older one. Then check `/health` and the legacy page. The migrated database stays untouched beside the copies.
-3. What the legacy line received between the copy and the push, and everything 1.x received, is not in the copy.
-4. After the way back `production` is no longer an ancestor of `main`, so the next 1.x deploy is not the fast-forward of step 4 above; it needs a merge of `main` into `production`.
+2. Read the deploy log of the failed deployment (`railway logs --latest --deployment --service c123-live-mini --environment production`): it ends with the migration error. Set `DATABASE_PATH=/data/backup/<stamp>-run.db` on `production`, then review and **deploy** the staged change in the Dashboard: a variable change alone starts no deploy. Check in Deployments that the deploy builds the commit pushed in step 1. If it builds the 1.x commit, it would migrate the run copy: remove that deployment before it starts, and deploy the commit of step 1 again. Then check `/health` and the legacy page. The migrated `live-mini.db` and the dated copy stay untouched.
+3. What the legacy line received between the copies and the push, and everything 1.x received, is not in the copy.
 
-Setting `DATABASE_PATH` before step 1 would start the 1.x build on the copy and migrate that one too.
-
----
-
-## Smoke test checklist
-
-Copy-paste to verify an environment after any deploy (`URL` is the staging or the production address from the table above):
+**Going forward again.** `production` is no longer an ancestor of `main`, so the push of step 4 is refused. Before anything else repeat step 2 with a new stamp: it copies the database in use (the run copy, which holds what the legacy line received since), and it cannot overwrite the earlier copies. Keep `DATABASE_PATH` as it is, so that 1.x migrates the run copy; set it to the new `<stamp>-run.db` only for a further way back. Then bring `production` to `main` by a commit with `main`'s tree and both parents, as in "Hosted check of the new line on staging", step 1:
 
 ```bash
-URL="https://c123-live-mini-staging.up.railway.app"
-
-# 1. Health
-curl -sS -w "\nHTTP %{http_code}\n" "$URL/health"
-# expect: {"status":"ok"} + HTTP 200
-
-# 2. SPA shell (browser-like)
-curl -sS -H 'Accept: text/html' -I "$URL/" | grep -iE "HTTP|cache-control|content-type"
-# expect: HTTP 200, content-type text/html, cache-control: no-store, max-age=0
-
-# 3. SPA client-side route fallback
-curl -sS -H 'Accept: text/html' -I "$URL/events/live-mini" | grep -i "HTTP"
-# expect: HTTP 200
-
-# 4. Public calendar
-curl -sS -w "\nHTTP %{http_code}\n" "$URL/public/events"
-# expect: {"asOfSeq":…,"events":[…],"nextCursor":…} + HTTP 200
-
-# 5. Unknown API route → JSON 404
-curl -sS -w "\nHTTP %{http_code}\n" "$URL/public/nonexistent"
-# expect: a JSON error body + HTTP 404
-
-# 6. Stale asset fallback guard: a request that does not accept HTML gets JSON, never the page
-curl -sS -H 'Accept: */*' -w "\nHTTP %{http_code}\n" "$URL/assets/index-STALE123.js"
-# expect: JSON 404, NOT HTML
-
-# 7. Master credential enforcement
-curl -sS -X POST -H "Content-Type: application/json" \
-  -d '{"organiserName":"Test","name":"Test"}' \
-  -w "\nHTTP %{http_code}\n" "$URL/admin/v1/events"
-# expect: {"error":{"code":"unauthorized",…}} + HTTP 401 (no X-Master-Key header)
+git fetch origin
+C=$(git commit-tree 'origin/main^{tree}' -p origin/production -p origin/main -m "chore: bring production to main")
+git diff --stat $C origin/main   # prints nothing: the commit has main's tree
+git push origin $C:refs/heads/production
 ```
+
+From then on `production` is never an ancestor of a later `main`, so every following deploy uses this commit instead of the fast-forward of step 4.
+
+Setting `DATABASE_PATH` before the push of step 4 on the first deploy would start the 1.x build on the copy and migrate that one too.
 
 ---
 
@@ -225,7 +202,7 @@ To operate the service you need an account on the Railway project, or a token fo
 
 **Dashboard:** Project → service `c123-live-mini` → Deployments → the active deployment → View Logs (live stream, severity filter).
 
-**CLI:** `railway logs --latest --service c123-live-mini --environment staging` reads the deploy log of the newest deployment (without `--latest` it is the last successful one); `railway logs <id> --build` reads the build log of a given deployment (ids are in the Dashboard's Deployments list). `railway ssh --service c123-live-mini --environment staging` opens a shell in the container.
+**CLI:** `railway logs --latest --deployment --service c123-live-mini --environment staging` reads the deploy log of the newest deployment (without `--latest` it is the last successful one; without `--deployment` a failed deployment shows its build log); `railway logs <id> --build` reads the build log of a given deployment (ids are in the Dashboard's Deployments list). `railway ssh --service c123-live-mini --environment staging` opens a shell in the container.
 
 ### Inspecting the `/data` volume (SQLite DB)
 
@@ -308,7 +285,7 @@ The page has five languages (Czech, English, German, Italian, Polish). A set val
 To change branding for an environment:
 
 1. Edit the variable in the Dashboard (Project → service → Variables → select environment).
-2. Trigger a redeploy (see "Forcing a redeploy").
+2. Review and deploy the staged change in the Dashboard (a variable edit alone starts no deploy, and a redeploy without it builds the old value).
 3. Verify the new value at the public URL.
 
 Local-dev override: copy `packages/client/.env.example` → `packages/client/.env.local` and edit, or pass inline like `VITE_APP_NAME="Foo" npx vite`.
@@ -457,7 +434,7 @@ Pull the full build log with the CLI (the Dashboard sometimes truncates):
 railway logs <id> --build
 ```
 
-If the build phase is clean and the healthcheck times out, the server is probably crashing at start. Read the deploy log of the failed deployment (Dashboard → Deployments, or `railway logs --latest --service c123-live-mini --environment <env>`).
+If the build phase is clean and the healthcheck times out, the server is probably crashing at start. Read the deploy log of the failed deployment (Dashboard → Deployments, or `railway logs --latest --deployment --service c123-live-mini --environment <env>`, which shows the deploy log where a failed deployment would otherwise show its build log).
 
 Most common crashes:
 - `[FATAL] NODE_ENV=production requires MASTER_PASSWORDS` → env var missing / misspelled (the migrations have already run by then)
