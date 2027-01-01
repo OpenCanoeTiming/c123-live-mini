@@ -16,7 +16,7 @@
     "@czechcanoe/rvp-design-system": "^2.4.2",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
-    "wouter": "^3.10.0"
+    "wouter": "^3.13.0"
   },
   "devDependencies": {
     "@opencanoetiming/c123-contract": "0.6.0",
