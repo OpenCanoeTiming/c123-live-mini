@@ -25,8 +25,8 @@
   "devDependencies": {
     "@opencanoetiming/c123-contract": "0.6.0",
     "@types/better-sqlite3": "^7.6.12",
-    "@types/node": "^26.6.1",
-    "tsx": "^4.22.3",
+    "@types/node": "^26.6.12",
+    "tsx": "^4.23.16",
     "typescript": "^5.7.3"
   }
 }
