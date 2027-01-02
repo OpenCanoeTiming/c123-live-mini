@@ -33,7 +33,7 @@ This was tried on a scratch database with the legacy build (tag `legacy-2026`) a
 
 **1. Variables on `production`** (Railway dashboard, service variables):
 
-- `MASTER_PASSWORDS`: set, mandatory, and **deployed**: Railway stages a variable change until you review and deploy it in the Dashboard, so a value typed in but not deployed is not set. Deploy it before the push of step 4. The server migrates **first** and checks afterwards, so a start without it migrates the database and then exits with `[FATAL] NODE_ENV=production requires MASTER_PASSWORDS to be set.`: the database is past the point of return and the service is down. Generate one with `openssl rand -base64 24`; several are separated by commas.
+- `MASTER_PASSWORDS`: set, mandatory, and **deployed**: Railway stages a variable change until you review and deploy it in the Dashboard, so a value typed in but not deployed is not set. Deploy it before the push of step 4. The server checks it **before** it opens and migrates the database, so a start without it exits with `[FATAL] NODE_ENV=production requires MASTER_PASSWORDS to be set.` and leaves the database as it was; the service is down until the variable is deployed. Generate one with `openssl rand -base64 24`; several are separated by commas.
 - `NODE_AUTH_TOKEN`: valid at build time, or the build stops with `401` at `npm ci` (that changes nothing in the database).
 - Already set for the legacy line and kept: `NODE_ENV=production`, `DATABASE_PATH=/data/live-mini.db`, `NPM_CONFIG_INCLUDE=dev,optional`.
 
@@ -478,7 +478,7 @@ railway logs <id> --build
 If the build phase is clean and the healthcheck times out, the server is probably crashing at start. Read the deploy log of the failed deployment (Dashboard → Deployments, or `railway logs --latest --deployment --service c123-live-mini --environment <env>`, which shows the deploy log where a failed deployment would otherwise show its build log).
 
 Most common crashes:
-- `[FATAL] NODE_ENV=production requires MASTER_PASSWORDS` → env var missing / misspelled (the migrations have already run by then)
+- `[FATAL] NODE_ENV=production requires MASTER_PASSWORDS` → env var missing / misspelled (the server exits before it opens the database, which stays untouched)
 - `Migration failed: ... previously executed migration 014_live_store is missing` → the legacy build started on a database that 1.x migrated; see "Deploy to production", the way back
 - `EACCES /data/...` → volume not mounted or misconfigured
 
