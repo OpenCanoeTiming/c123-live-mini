@@ -12,20 +12,14 @@ function numberFrom(name: string, fallback: number): number {
 
 const start = async () => {
   try {
-    // Initialize database
-    const dbPath = process.env.DATABASE_PATH ?? './data/live-mini.db';
-    const db = createDatabase(dbPath);
-
-    // Run migrations on startup (FR-007)
-    await runMigrations(db);
-
     // Parse master passwords from environment
     const masterPasswords = (process.env.MASTER_PASSWORDS ?? '')
       .split(',')
       .map((p) => p.trim())
       .filter(Boolean);
 
-    // Admin API safety: in production, MASTER_PASSWORDS is mandatory.
+    // Admin API safety: in production, MASTER_PASSWORDS is mandatory, checked before the database is
+    // opened so that a forgotten variable cannot migrate it while the service stays down.
     // Refuse to start with an empty password list to prevent accidentally
     // deploying a public URL with an open admin API.
     if (process.env.NODE_ENV === 'production' && masterPasswords.length === 0) {
@@ -37,6 +31,13 @@ const start = async () => {
       );
       process.exit(1);
     }
+
+    // Initialize database
+    const dbPath = process.env.DATABASE_PATH ?? './data/live-mini.db';
+    const db = createDatabase(dbPath);
+
+    // Run migrations on startup (FR-007)
+    await runMigrations(db);
 
     // Create and configure app
     // Per-address limits (RULINGS R-39) and the host's proxy hops, so `request.ip` is the visitor's.
